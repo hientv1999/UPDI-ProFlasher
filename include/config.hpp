@@ -16,4 +16,19 @@
   ON_MCU(); \
 } while(0)
 
+
+#define LOGLN(x) Serial.println(x)
+#define LOG(x) Serial.print(x)
+#define LOGLNHEX(x) { \
+    Serial.print("0x"); \
+    if (x < 16) Serial.print("0"); \
+    Serial.println(x, HEX); \
+}
+#define LOGHEX(x) { \
+    Serial.print("0x"); \
+    if ((x) < 16) Serial.print("0"); \
+    Serial.print((x), HEX); \
+}
+#define LOGF(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
+
 #endif
