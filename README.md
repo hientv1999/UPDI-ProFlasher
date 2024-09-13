@@ -1,7 +1,5 @@
 # UPDI-ProFlasher
 
-# UPDI Standalone Programmer with Screen, OTA Update, and USB-C Charging
-
 ## Overview
 
 This project is a **UPDI (Unified Program and Debug Interface) standalone programmer** designed for ease of use and flexibility. Equipped with a **screen**, **over-the-air (OTA) update** capability, and **battery-powered with USB-C charging**, it allows users to program AVR microcontrollers without needing a PC connection. The programmer supports **multiple firmware versions**, and users can easily switch between firmware via a web interface.
