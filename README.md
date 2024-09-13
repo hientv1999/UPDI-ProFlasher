@@ -16,8 +16,8 @@ This project is a **UPDI (Unified Program and Debug Interface) standalone progra
 
 ### How It Works:
 1. **Power Up**: Connect the programmer to a power source via USB-C or use the built-in battery.
-2. **Program a Device**: Select the firmware from the display and program the connected AVR microcontroller via UPDI.
-3. **Switch Firmware**: Use the web interface to browse available firmware versions and choose the one you need.
+2. **Program a Device**: Click the onboard button to program the connected AVR microcontroller via UPDI.
+3. **Switch Firmware**: Hold the program button then press reset to enter WiFi mode. Use the self-hosted web interface to browse available firmware versions and choose the one you need.
 4. **OTA Updates**: Wirelessly update the programmer's firmware when a new version is released.
 5. **Charge the Device**: Recharge the built-in battery using the USB-C port for long-term use.
 
@@ -31,4 +31,4 @@ This project is a **UPDI (Unified Program and Debug Interface) standalone progra
 - AVR microcontrollers with UPDI interface.
 - Access to Wi-Fi for OTA updates and firmware switching.
 - Compatible OLED display.
-
+- Hex file and eep file to upload to AVR MCU
