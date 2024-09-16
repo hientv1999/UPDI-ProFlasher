@@ -167,7 +167,7 @@ void Screen::printScrollHorizontalTextInRestrictedArea(const char* text, const i
 void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical){
     int16_t left_x = left_x_raw + 1;
     int16_t right_x = right_x_raw - 1;
-    int16_t top_y = top_y_raw + 1;
+    int16_t top_y = top_y_raw;
     uint8_t width_field = right_x - left_x;
     uint8_t height_field = bottom_y - top_y;
     int16_t current_cursor = top_y;
