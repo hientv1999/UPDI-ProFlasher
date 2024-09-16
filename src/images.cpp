@@ -2,7 +2,7 @@
 
 const image_t PROGMEM PL = {
     // Sketch name, only used for serial printing
-    {"FIR_00010_V1.2.1"},
+    {"FIR_00010 V1.2.1"},
     
     // Chip name, only used for serial printing
     {"attiny816"},
@@ -436,7 +436,7 @@ const image_t PROGMEM PL = {
 
 const image_t PROGMEM KL = {
     // Sketch name, only used for serial printing
-    {"FIR_00009_V1.2.1"},
+    {"FIR_00009 V1.2.1"},
     
     // Chip name, only used for serial printing
     {"attiny816"},

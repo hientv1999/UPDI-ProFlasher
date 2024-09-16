@@ -1,0 +1,63 @@
+#ifndef SCREEN_H
+#define SCREEN_H
+
+#include <Adafruit_GFX.h>
+#include <Adafruit_SSD1306.h>
+#include <U8g2_for_Adafruit_GFX.h>
+#include "config.hpp"
+
+#define SCREEN_WIDTH 128 // Screen display width, in pixels
+#define SCREEN_HEIGHT 64 // Screen display height, in pixels
+
+#define OLED_ADDR 0x3C  
+
+#define CHAR_HEIGHT 16
+
+class Screen {
+    private:
+        Adafruit_SSD1306* display;
+        U8G2_FOR_ADAFRUIT_GFX u8g2;
+        int8_t PRINT_OFFSET_Y;
+        int8_t PRINT_OFFSET_X;
+
+        uint8_t lengthOfCurrentChar(const char byte);
+        uint16_t pixelLengthOfCurrentChar(const char* text, uint16_t index, uint8_t lengthOfChar);
+        uint16_t indexOfLastCharFitInField(const char* text, uint16_t width_field);
+        uint16_t indexOfFirstCharOutsideField(const char* text, uint16_t width_field);
+        uint16_t occupiedHeight(const char* text, uint16_t screen_width); 
+        
+
+
+    public:
+        explicit Screen(){
+            Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
+            display = new Adafruit_SSD1306(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire);
+            u8g2.begin(*display);
+            u8g2.setFont(u8g2_font_unifont_t_vietnamese1);
+            PRINT_OFFSET_Y = u8g2.getFontAscent() - u8g2.getFontDescent() + 2;
+            PRINT_OFFSET_X = u8g2.getFontDescent() + 2;
+            TickType_t start_time = xTaskGetTickCount();
+            bool connection = display->begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+            while(!connection && xTaskGetTickCount() - start_time <= configTICK_RATE_HZ) { // Address 0x3D for 128x64
+                vTaskDelay(0.1*configTICK_RATE_HZ);
+                connection = display->begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+            }
+            if (connection){
+                // xEventGroupSetBits(device_flag, SCREEN_AVAIL_FLAG);
+                display->setTextColor(SSD1306_WHITE);
+                display->setTextSize(2);
+                display->setTextWrap(false);
+                display->clearDisplay();
+                display->display();
+                // changeLanguageScreen();
+            } else {
+                // xEventGroupClearBits(device_flag, SCREEN_AVAIL_FLAG);
+            }
+        }
+
+        void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
+        void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
+        
+};
+
+#endif

@@ -1,0 +1,247 @@
+#include "screen.hpp"
+
+uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
+    uint16_t index = 0;
+    uint8_t charLength = 0;
+    uint8_t lastCharLength = 0;
+    char copied[strlen(text)+1] = "";
+    while (text[index] != '\0') {
+        charLength = lengthOfCurrentChar(text[index]);
+        strncpy(copied, text, index + charLength);
+        copied[index + charLength + 1] = '\0';
+        if (u8g2.getUTF8Width(copied) > width_field){
+            break;
+        }
+        index += charLength;
+        lastCharLength = charLength;
+    }
+    return index - lastCharLength;
+}
+
+uint16_t Screen::indexOfFirstCharOutsideField(const char* text, uint16_t width_field) {
+    uint16_t index = indexOfLastCharFitInField(text, width_field);
+    if (index == 0 && pixelLengthOfCurrentChar(text, 0, lengthOfCurrentChar(text[0])) > width_field){
+        return 0;   // the width field is even shorter than the first char in string
+    }
+    return index + lengthOfCurrentChar(text[index]);
+}
+
+
+uint8_t Screen::lengthOfCurrentChar(const char byte){
+    if ((byte & 0x80) == 0x00) {
+        // Single-byte character
+        return 1;
+    } else if ((byte & 0xE0) == 0xC0) {
+        // Two-byte character
+        return 2;
+    } else if ((byte & 0xF0) == 0xE0) {
+        // Three-byte character
+        return 3;
+    } else if ((byte & 0xF8) == 0xF0) {
+        // Four-byte character
+        return 4;
+    }
+    return 1;
+}
+
+uint16_t Screen::pixelLengthOfCurrentChar(const char* text, uint16_t index, uint8_t lengthOfChar){
+    char substring[lengthOfChar + 1];
+    strncpy(substring, text + index, lengthOfChar);
+    substring[lengthOfChar] = '\0';
+    return u8g2.getUTF8Width(substring);          
+}
+
+uint16_t Screen::occupiedHeight(const char* text, uint16_t screen_width) {
+    uint16_t occupied_height = 0;  // Start with one line
+    std::string buffer_line = "";
+    std::string future_buffer = "";
+    uint16_t index = 0;
+    uint8_t lengthOfChar = 0;
+    uint8_t lengthOfLastChar = 0;
+    while (text[index] != '\0'){
+        lengthOfChar = lengthOfCurrentChar(text[index]);
+        future_buffer = buffer_line + std::string(text + index, text + index + lengthOfChar);
+        // line will overflow if adding current char
+        if (u8g2.getUTF8Width(future_buffer.c_str()) > screen_width){
+            if (text[index] == ' '){    // current char is space so ignore it
+                occupied_height += CHAR_HEIGHT;
+                buffer_line = "";
+            } else {
+                uint16_t sub_index = 0;
+                size_t lastSpace = buffer_line.find_last_of(" ");
+                if (lastSpace != std::string::npos){      // keep the longest complete sentence
+                    buffer_line = buffer_line.substr(lastSpace+1);
+                    occupied_height += CHAR_HEIGHT;                    
+                } else {                            // this is a long word so we print all
+                    buffer_line = "";
+                    occupied_height += CHAR_HEIGHT;
+                }
+            }
+        }
+        for (int i=0; i < lengthOfChar; i++){
+            buffer_line.push_back(text[index+i]);
+        }
+        index += lengthOfChar;
+        lengthOfLastChar = lengthOfChar;
+    }
+    if (buffer_line != ""){
+        occupied_height += CHAR_HEIGHT;
+    } 
+    return occupied_height;
+}
+
+
+void Screen::printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor){
+    int left_x = left_x_raw + 1;
+    int right_x = right_x_raw - 1;
+    int16_t y = y_center - CHAR_HEIGHT/2;
+    uint8_t width_field = right_x - left_x;
+    
+    // std::string processedText = filterNonPrintableChar(raw_text);
+    // char text[processedText.length() + 1];
+    // strcpy(text, processedText.c_str());
+    uint16_t string_pixel_length = u8g2.getUTF8Width(text);
+    display->fillRect(left_x_raw, y, right_x_raw - left_x_raw, CHAR_HEIGHT, SSD1306_BLACK);
+    if (width_field <= 0){
+        return;
+    }
+    if (string_pixel_length > (right_x_raw - 1) - (left_x_raw + 1)){
+        cursor ++;
+        if (cursor > width_field){
+            if (cursor >= string_pixel_length+width_field){
+                cursor = 0;
+            } else {
+                // find the width of split char + any space between 2 adjacent chars
+                uint8_t indexOfBeforeSplitChar = indexOfLastCharFitInField(text, cursor-width_field);
+                uint16_t lengthOfBeforeSplitChar = lengthOfCurrentChar(text[indexOfBeforeSplitChar]);
+                uint16_t indexOfSplitChar = indexOfBeforeSplitChar + lengthOfCurrentChar(text[indexOfBeforeSplitChar]);
+                std::string beforeSplitString = std::string(text, text + indexOfSplitChar + 1);
+                if (indexOfBeforeSplitChar == 0 && pixelLengthOfCurrentChar(text, 0, lengthOfBeforeSplitChar) > cursor-width_field){
+                    indexOfSplitChar = 0;   // the width field is even shorter than the first char in string
+                } else {
+                    if (u8g2.getUTF8Width(beforeSplitString.c_str()) == cursor - width_field){
+                        indexOfSplitChar = indexOfBeforeSplitChar;
+                    }
+                }
+                uint8_t lengthOfSplitChar = lengthOfCurrentChar(text[indexOfSplitChar]);
+                uint16_t sub_cursor = indexOfSplitChar + lengthOfSplitChar;
+                std::string sub_string = std::string(text + sub_cursor);
+                // find pixel length of cutOutString
+                uint16_t lengthOfAfterSplitChar = lengthOfCurrentChar(text[sub_cursor]);
+                char cutOutString[sub_cursor + lengthOfAfterSplitChar + 1];
+                strncpy(cutOutString, text, sub_cursor + lengthOfAfterSplitChar);
+                cutOutString[sub_cursor + lengthOfAfterSplitChar] = '\0';
+
+                // find the cursor x
+                uint16_t cursor_x = right_x - (cursor + pixelLengthOfCurrentChar(text, sub_cursor, lengthOfAfterSplitChar) - u8g2.getUTF8Width(cutOutString));
+                u8g2.setCursor(cursor_x + PRINT_OFFSET_X, y + PRINT_OFFSET_Y);
+                if (u8g2.getUTF8Width(sub_string.c_str()) > left_x-cursor_x){
+                    uint16_t lastCharIndex = indexOfFirstCharOutsideField(sub_string.c_str(), width_field-cursor_x+left_x);
+                    std::string sub_text = sub_string.substr(0, lastCharIndex);
+                    u8g2.print(sub_text.c_str());
+                } else {
+                    u8g2.print(&text[sub_cursor]);
+                }
+            }
+        } else {
+            u8g2.setCursor(right_x-cursor+PRINT_OFFSET_X,y+PRINT_OFFSET_Y);
+            uint16_t indexEndOfString = indexOfFirstCharOutsideField(text, cursor);
+            std::string sub_text = std::string(text, indexEndOfString);
+            uint8_t indexOfSplitChar = indexOfFirstCharOutsideField(sub_text.c_str(), cursor);
+            u8g2.print(sub_text.substr(0, indexOfSplitChar).c_str());
+        }
+    } else {
+        u8g2.setCursor((width_field-string_pixel_length)/2+left_x+PRINT_OFFSET_X,y+PRINT_OFFSET_Y); 
+        if (string_pixel_length > width_field){
+            uint16_t indexOfSplitChar = indexOfFirstCharOutsideField(text, width_field);
+            std::string sub_text = std::string(text, indexOfSplitChar);
+            u8g2.setCursor((width_field-string_pixel_length)/2+left_x+PRINT_OFFSET_X,y+PRINT_OFFSET_Y); 
+            u8g2.print(sub_text.c_str());
+        } else {
+            u8g2.print(text);
+        }
+        
+    }
+}
+
+void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical){
+    int16_t left_x = left_x_raw + 1;
+    int16_t right_x = right_x_raw - 1;
+    int16_t top_y = top_y_raw + 1;
+    uint8_t width_field = right_x - left_x;
+    uint8_t height_field = bottom_y - top_y;
+    int16_t current_cursor = top_y;
+    std::string buffer_line = "";
+    std::string future_buffer = "";
+    uint8_t index = 0;
+    uint8_t height_occupied_text = occupiedHeight(text, width_field);
+    uint8_t lengthOfChar = 0;
+    uint8_t lengthOfLastChar = 0;
+    display->fillRect(left_x, top_y, width_field, height_field, SSD1306_BLACK);
+    // the entire string may fit in 1 screen
+    if (height_occupied_text <= height_field){ 
+        current_cursor = top_y + (height_field - height_occupied_text)/2;
+    } else {
+        current_cursor = bottom_y-cursor_vertical-(height_field%CHAR_HEIGHT);
+        cursor_vertical += 2;
+        if (current_cursor + height_occupied_text - CHAR_HEIGHT < top_y){
+            cursor_vertical = 0;
+        }
+    }
+    while (text[index] != '\0'){
+        lengthOfChar = lengthOfCurrentChar(text[index]);
+        future_buffer = buffer_line + std::string(text + index, text + index + lengthOfChar);
+        if (u8g2.getUTF8Width(future_buffer.c_str()) > width_field){
+            if (text[index] == ' '){    // current char is space so ignore it
+                if (current_cursor >= top_y && current_cursor + CHAR_HEIGHT <= bottom_y){
+                    u8g2.setCursor(left_x + (width_field - u8g2.getUTF8Width(buffer_line.c_str()))/2+PRINT_OFFSET_X, current_cursor + PRINT_OFFSET_Y);
+                    u8g2.print(buffer_line.c_str());
+                }
+                buffer_line = "";
+                current_cursor += CHAR_HEIGHT;
+                index += lengthOfChar;
+                lengthOfLastChar = lengthOfChar;
+                continue;
+            } else {
+                uint16_t sub_index = 0;
+                size_t lastSpace = buffer_line.find_last_of(" ");
+                if (lastSpace != std::string::npos){      // keep the longest complete sentence by removing trailing space
+                    std::string current_line = buffer_line.substr(0, lastSpace);
+                    size_t lastNonSpace = current_line.find_last_not_of(" \t\r\n");
+                    if (lastNonSpace != std::string::npos) {
+                       current_line = current_line.substr(0, lastNonSpace + 1);
+                    }
+                    if (current_cursor >= top_y && current_cursor + CHAR_HEIGHT <= bottom_y){
+                        u8g2.setCursor(left_x + (width_field - u8g2.getUTF8Width(current_line.c_str()))/2+PRINT_OFFSET_X, current_cursor + PRINT_OFFSET_Y);
+                        u8g2.print(current_line.c_str());
+                    }
+                    buffer_line = buffer_line.substr(lastSpace+1);
+                } else {                            // this is a long word so we print all
+                    if (current_cursor >= top_y && current_cursor + CHAR_HEIGHT <= bottom_y){
+                        u8g2.setCursor(left_x + (width_field - u8g2.getUTF8Width(buffer_line.c_str()))/2+PRINT_OFFSET_X, current_cursor + PRINT_OFFSET_Y);
+                        u8g2.print(buffer_line.c_str());
+                    }   
+                    buffer_line = "";
+                }
+            }
+            current_cursor += CHAR_HEIGHT;
+        }
+        for (int i=0; i < lengthOfChar; i++){
+            buffer_line.push_back(text[index+i]);
+        }
+        index += lengthOfChar;
+        lengthOfLastChar = lengthOfChar;
+    }
+    // process whatever left over in buffer_line
+    if (buffer_line != ""){
+        size_t lastNonSpace = buffer_line.find_last_not_of(" \t\r\n");
+        if (lastNonSpace != std::string::npos) {
+            buffer_line = buffer_line.substr(0, lastNonSpace + lengthOfCurrentChar(text[lastNonSpace]));
+        }
+        if (current_cursor >= top_y && current_cursor + CHAR_HEIGHT <= bottom_y){
+            u8g2.setCursor(left_x + (width_field - u8g2.getUTF8Width(buffer_line.c_str()))/2+PRINT_OFFSET_X, current_cursor + PRINT_OFFSET_Y);
+            u8g2.print(buffer_line.c_str());
+        }
+    }
+    display->display();
+}

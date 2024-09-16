@@ -3,10 +3,13 @@
 
 #define AVR_POWER 4
 #define LED_PIN   27
-#define BUTTON    33
+#define BUTTON    0
 
 #define RX_UDPI   21
 #define TX_UPDI   22
+
+#define SCL_SCREEN       19 
+#define SDA_SCREEN       18
 
 #define ON_MCU()  digitalWrite(AVR_POWER, HIGH)
 #define OFF_MCU() digitalWrite(AVR_POWER, LOW)

@@ -1,5 +1,5 @@
-#ifndef LEDS_H
-#define LEDS_H
+#ifndef LED_H
+#define LED_H
 
 #include <FastLED.h>
 #include "config.hpp"
