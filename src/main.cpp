@@ -2,6 +2,7 @@
 
 #include <HardwareSerial.h>
 #include "Adafruit_AVRProg.h"
+#include "Button.h"
 #include "leds.hpp"
 #include "screen.hpp"
 #include "config.hpp"
@@ -10,10 +11,15 @@
 Adafruit_AVRProg *avrprog;
 LED *led;
 Screen *screen;
-extern const image_t *images[];
-bool button_pressed = false;
-uint32_t last_pressed = 0;
+Button* prog_btn;
+Button* pcb_detect;
+Button* usb_detect;
+
+bool wifi_mode = false;
+bool usb_connected = false;
 bool enter_prog = false;
+
+extern const image_t *images[];
 
 TickType_t last_blink = 0;
 bool led_state = false;
@@ -22,6 +28,24 @@ uint16_t text_cursor;
 const image_t *targetimage = images[1];
 char** error_code = error_full;
 char** progress_description = progress_full;
+
+int32_t debounce_press_ms = 50;
+
+void progBtnCb(void *button_handle, void *usr_data){
+  if (!wifi_mode){
+    // start programming
+    enter_prog = true;
+  }
+}
+
+void usbPlugCb(void *button_handle, void *usr_data){
+  usb_connected = true;
+}
+
+void usbUnplugCb(void *button_handle, void *usr_data){
+  usb_connected = false;
+}
+
 
 bool programming(){
   LOGLN("------------------------------");
@@ -153,10 +177,22 @@ void setup() {
   Serial.begin(115200);
   LOGLN("\nJLG Programmer");
   pinMode(AVR_POWER, OUTPUT);
-  pinMode(BUTTON, INPUT);
   digitalWrite(AVR_POWER, HIGH);
   led = new LED();
   screen = new Screen();
+  prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), true);
+  prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  prog_btn->attachSingleClickEventCb(&progBtnCb, NULL);
+
+  pcb_detect = new Button(static_cast<gpio_num_t>(PCB_DETECT), true);
+  pcb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  pcb_detect->attachSingleClickEventCb(&progBtnCb, NULL);
+
+  usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), true);
+  usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  usb_detect->attachPressDownEventCb(&usbPlugCb, NULL);
+  usb_detect->attachPressUpEventCb(&usbUnplugCb, NULL);
+
   avrprog = new Adafruit_AVRProg();
   Serial2.setPins(RX_UDPI, TX_UPDI);
   avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
@@ -165,18 +201,9 @@ void setup() {
 }
 
 void loop() {
-  if (button_pressed){
-    if (millis() - last_pressed > 100){
-      enter_prog = true;
-    }
-  } else {
-    last_pressed = millis();
-  }
-  button_pressed = (digitalRead(BUTTON) == LOW);
   if (enter_prog){
     last_programming_status = programming();
     enter_prog = false;
-    button_pressed = false;
     delay(2000);
   } else { 
     screen->printScrollVerticalTextInRestrictedArea(targetimage->image_name , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
@@ -197,9 +224,21 @@ void loop() {
   }
 }
 
-// Purple: WiFi mode
-// Red: Programming failed:
-//      no connection 
-//      mismatch chip
-//      verified hex or eeprom failed
-// Blue: Start programming
+// Device will sleeps after 15 mins of no use
+//    _Press button to wake up device
+//    -Short press again to program manually or
+//    _Clip on JLG board to start programming automatically from sleep mode
+//    _Unclip will sleep the device and change LED back to flashing green
+//    _Long press for 5 seconds to enter WiFi mode (blue LED on) while not programming
+//    _Exit WiFi mode on 5-sec long press or auto exit after 15 minutes
+
+// LED patterns:
+//          _Solid Blue:  WiFi mode
+//          _Solid Purple: programming
+//          _Flashing Green: Programming successful
+//          _Flashing Red: Programming failed:
+//                _no connection 
+//                _cannot read fuses
+//                _mismatch chip
+//                _verified hex or eeprom failed
+//          _Flashing White: device is ready to program
