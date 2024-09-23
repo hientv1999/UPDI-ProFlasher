@@ -4,7 +4,6 @@
 #define AVR_POWER         4
 #define LED_PIN           27
 #define PROG_BTN          0
-#define PCB_DETECT        15
 #define USB_DETECT        16
 
 

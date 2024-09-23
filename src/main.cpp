@@ -12,7 +12,6 @@ Adafruit_AVRProg *avrprog;
 LED *led;
 Screen *screen;
 Button* prog_btn;
-Button* pcb_detect;
 Button* usb_detect;
 
 bool wifi_mode = false;
@@ -25,13 +24,14 @@ TickType_t last_blink = 0;
 bool led_state = false;
 bool last_programming_status = true;
 uint16_t text_cursor;
-const image_t *targetimage = images[1];
+const image_t *targetimage = images[0];
 char** error_code = error_full;
 char** progress_description = progress_full;
 
 int32_t debounce_press_ms = 50;
 
 void progBtnCb(void *button_handle, void *usr_data){
+  LOGLN("button press");
   if (!wifi_mode){
     // start programming
     enter_prog = true;
@@ -182,11 +182,7 @@ void setup() {
   screen = new Screen();
   prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), true);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
-  prog_btn->attachSingleClickEventCb(&progBtnCb, NULL);
-
-  pcb_detect = new Button(static_cast<gpio_num_t>(PCB_DETECT), true);
-  pcb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
-  pcb_detect->attachSingleClickEventCb(&progBtnCb, NULL);
+  prog_btn->attachPressDownEventCb(&progBtnCb, NULL);
 
   usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), true);
   usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
