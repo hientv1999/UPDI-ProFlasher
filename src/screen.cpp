@@ -165,6 +165,7 @@ void Screen::printScrollHorizontalTextInRestrictedArea(const char* text, const i
 }
 
 void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical){
+    
     int16_t left_x = left_x_raw + 1;
     int16_t right_x = right_x_raw - 1;
     int16_t top_y = top_y_raw;
@@ -243,5 +244,30 @@ void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int
             u8g2.print(buffer_line.c_str());
         }
     }
+}
+
+void Screen::refresh(){
     display->display();
+}
+
+void Screen::clearDisplay(){
+    display->clearDisplay();
+}
+
+void Screen::displayFinishProgramIcon(bool success){
+    if (success){
+        display->drawBitmap(0, 0, ok_icon, 64, 64, SSD1306_WHITE);
+    } else {
+        display->drawBitmap(0, 0, error_icon, 64, 64, SSD1306_WHITE);
+    }
+}
+
+void Screen::displayProgressBar(uint8_t perc, uint8_t &frame){
+    display->clearDisplay();
+    frame %= sizeof(loading)/sizeof(loading[0]);
+    display->drawBitmap(0, 0, loading[frame], 64, 64, SSD1306_WHITE);
+    frame++;
+    uint16_t cursor;
+    printScrollHorizontalTextInRestrictedArea((String(perc*10+10) + "%").c_str(), 64, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor);
+
 }

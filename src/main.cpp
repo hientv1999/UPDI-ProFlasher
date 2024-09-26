@@ -7,218 +7,302 @@
 #include "screen.hpp"
 #include "config.hpp"
 #include "languages.hpp"
+#include "globals.h"
 
-Adafruit_AVRProg *avrprog;
 LED *led;
-Screen *screen;
-Button* prog_btn;
-Button* usb_detect;
-
-bool wifi_mode = false;
-bool usb_connected = false;
-bool enter_prog = false;
 
 extern const image_t *images[];
-
-TickType_t last_blink = 0;
-bool led_state = false;
-bool last_programming_status = true;
-uint16_t text_cursor;
 const image_t *targetimage = images[0];
-char** error_code = error_full;
-char** progress_description = progress_full;
 
-int32_t debounce_press_ms = 50;
+void programming_task(void *arg){
+  LOGLN("start programming task");
+  Serial2.setPins(RX_UDPI, TX_UPDI);
+  Adafruit_AVRProg *avrprog = new Adafruit_AVRProg();
+  avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
+  last_programming_status = false;
+  while(!last_programming_status){
+    LOGLN("------------------------------");
+    LOG("Firmware ");
+    LOGLN(targetimage->image_name);
+    // check UPDI connection
+    ADD_PROGRAM_SCREEN(0);
+    LOG(" - Checking UPDI connection...");
+    uint32_t stamp = millis();
+    if (!avrprog->startUPDI()){
+      LOGLN("Failed!");
+      ADD_FINISH_SCREEN(0);
+      break;
+    }
+    LOGLN("OK!");
+    ADD_PROGRAM_SCREEN(1);
+    // check device Signature
+    uint16_t signature = 0;
+    for(;;) {
+      LOG(" - Reading signature...");
+      signature = avrprog->readSignature();
+      if (avrprog->g_updi.initialized && !avrprog->g_updi.unlocked) {
+        LOGLN("OK but the chip is locked!");
+        avrprog->UPDIunlock();
+        LOGLN("Unlocked chip");
+      } else if ((signature != 0) && signature != 0xFFFF) {
+        LOGLN("OK");
+        LOG("\t");
+        DeviceIdentification* device = avrprog->updi_chip_lookup(signature, (char*)targetimage->image_chipname);
+        LOGLN(device->longname);
+        break;
+      } else {
+        LOGLN("Failed!");
+        ADD_FINISH_SCREEN(1);
+        break;
+      }
+      delay(10);
+    }
+    ADD_PROGRAM_SCREEN(2);
+    // Signature checking with image
+    LOG(" - Checking signature...");
+    if (targetimage->image_chipsig != signature) {
+      LOG("Failed!");
+      
+      LOG(" from chip vs ");
+      LOGHEX(targetimage->image_chipsig);
+      LOGLN(" from image");
+      ADD_FINISH_SCREEN(2);
+      break;
+    }
+    LOGLN("OK!");
+    ADD_PROGRAM_SCREEN(3);
+    // check fuse
+    LOG(" - Reading fuses...");
+    uint8_t fuses[10];
+    if (! avrprog->readFuses(fuses, 10)) {
+      ADD_FINISH_SCREEN(3);
+      LOGLN("Failed!");
+      break;
+    }
+    LOGLN("OK!");
+    LOG("\t");
+    for (uint8_t i=0; i<10; i++) {
+      LOGHEX(fuses[i]);
+      if (i < 9){
+        LOG(", ");
+      } else {
+        LOG("\n");
+      }
+    }
+    ADD_PROGRAM_SCREEN(4);
+    // chip erase
+    LOG(" - Erasing chip...");
+    if (! avrprog->eraseChip()) {
+      LOGLN("Failed!");
+      ADD_FINISH_SCREEN(4);
+      break;
+    }
+    LOGLN("OK!");
+    ADD_PROGRAM_SCREEN(5);
+    // write hex
+    LOG(" - Writing hex to chip...");
+    if (!avrprog->writeImage(targetimage->image_hexcode,
+                            pgm_read_byte(&targetimage->image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
+                            pgm_read_word(&targetimage->chipsize))) {
+      LOGLN("Failed!");
+      ADD_FINISH_SCREEN(5);
+      break;
+    }
+    LOGLN("OK!");
+    ADD_PROGRAM_SCREEN(6);
+    // verify hex
+    LOG(" - Verifying hex...");
+    if (!avrprog->verifyImage(targetimage->image_hexcode)){
+      LOGLN("Failed!");
+      ADD_FINISH_SCREEN(6);
+      break;
+    }
+    LOGLN("OK!");
+    ADD_PROGRAM_SCREEN(7);
+    // Write EEPROM
+    LOG(" - Writing eeprom to chip...");
+    if (!avrprog->writeEEPROM(targetimage->eeprom_code,
+                            pgm_read_byte(&targetimage->eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
+                            pgm_read_word(&targetimage->eeprom_size))) {
+      LOGLN("Failed!");
+      ADD_FINISH_SCREEN(7);
+      break;
+    }
+    LOGLN("OK!");
+    ADD_PROGRAM_SCREEN(8);
+    // Verify EEPROM
+    LOG(" - Verifying eeprom...");
+    if (!avrprog->verifyEEPROM(targetimage->eeprom_code)) {
+      LOGLN("Failed!");
+      ADD_FINISH_SCREEN(8);
+      break;
+    }
+    LOGLN("OK!");
+    
+    LOG("\nTook (ms): "); 
+    LOGLN(millis()-stamp);
+    POWER_CYCLE();
+    last_programming_status = true;
+    ADD_FINISH_SCREEN(9);
+  }
+  enter_prog = false;
+  if (!button_state){
+    ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+  }
+  // ADD CODE change to main screen
+  vTaskDelete(NULL);
+}
+
+void screen_task(void *arg){
+  LOGLN("start screen task");
+  Screen *screen = new Screen();
+  TickType_t xLastWakeTime = xTaskGetTickCount();
+  uint8_t frame = 0;
+  for (;;){
+    switch (current_screen.screen){
+      case screenWindow::WELCOME:
+        skip = false;
+        screen->printScrollVerticalTextInRestrictedArea("Sure Grip Controls Inc.'s Proprietary Programmer", 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+        screen->refresh();
+        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
+          vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        // wait until next screen
+        while(!get_next_screen()){
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+      case screenWindow::READY_TO_PROGRAM:
+        while(!get_next_screen()){
+          screen->printScrollVerticalTextInRestrictedArea(targetimage->image_name , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+
+      case screenWindow::PROGRAM:
+        if (debug_mode){
+          while(!get_next_screen()){
+            screen->printScrollVerticalTextInRestrictedArea(progress_description[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->refresh();
+            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
+        } else {
+          while(!get_next_screen()){
+            screen->displayProgressBar(current_screen.programming_stage, frame);
+            screen->refresh();
+            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
+          
+        }
+        
+      break;
+
+      case screenWindow::FINISH_PROGRAM:
+        skip = false;
+        xLastWakeTime = xTaskGetTickCount();
+        if (!debug_mode){
+          // normal mode
+          screen->clearDisplay();
+          screen->displayFinishProgramIcon(last_programming_status);
+          while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->refresh();
+            vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
+          // wait until next screen
+          while(!get_next_screen()){
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->refresh();
+            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
+        } else {
+          // debug mode
+          while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
+            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->refresh();
+            vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
+          // wait until next screen
+          while(!get_next_screen()){
+            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->refresh();
+            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
+        }
+        
+      break;
+    }
+  }
+  vTaskDelete(NULL);
+}
 
 void progBtnCb(void *button_handle, void *usr_data){
   LOGLN("button press");
-  if (!wifi_mode){
+  skip = true;
+  button_state = true;
+  if (!wifi_mode && current_screen.screen != screenWindow::WELCOME && !enter_prog){
     // start programming
     enter_prog = true;
+    xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
   }
 }
 
+void endprogBtnCb(void *button_handle, void *usr_data){
+  LOGLN("button release");
+  button_state = false;
+  if (!wifi_mode){
+    if (!enter_prog){
+      ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+      // ADD CODE change to main screen
+    }
+  }
+}
+
+
 void usbPlugCb(void *button_handle, void *usr_data){
+  LOGLN("usb plug");
   usb_connected = true;
 }
 
 void usbUnplugCb(void *button_handle, void *usr_data){
+  LOGLN("usb unplug");
   usb_connected = false;
 }
 
 
-bool programming(){
-  LOGLN("------------------------------");
-  LOG("Firmware ");
-  LOGLN(targetimage->image_name);
-  // check UPDI connection
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[0], 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  LOG(" - Checking UPDI connection...");
-  uint32_t stamp = millis();
-  if (!avrprog->startUPDI()){
-    LOGLN("Failed!");
-    screen->printScrollVerticalTextInRestrictedArea(error_code[0] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    return false;
-  }
-  LOGLN("OK!");
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[1] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // check device Signature
-  uint16_t signature = 0;
-  while (1) {
-    LOG(" - Reading signature...");
-    signature = avrprog->readSignature();
-    if (avrprog->g_updi.initialized && !avrprog->g_updi.unlocked) {
-      LOGLN("OK but the chip is locked!");
-      avrprog->UPDIunlock();
-      LOGLN("Unlocked chip");
-    } else if ((signature != 0) && signature != 0xFFFF) {
-      LOGLN("OK");
-      LOG("\t");
-      DeviceIdentification* device = avrprog->updi_chip_lookup(signature, (char*)targetimage->image_chipname);
-      LOGLN(device->longname);
-      break;
-    } else {
-      LOGLN("Failed!");
-      screen->printScrollVerticalTextInRestrictedArea(error_code[1] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-      return false;
-    }
-    delay(10);
-  }
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[2] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // Signature checking with image
-  LOG(" - Checking signature...");
-  if (targetimage->image_chipsig != signature) {
-    LOG("Failed!");
-    
-    LOG(" from chip vs ");
-    LOGHEX(targetimage->image_chipsig);
-    LOGLN(" from image");
-    screen->printScrollVerticalTextInRestrictedArea(error_code[2] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    return false;
-  }
-  LOGLN("OK!");
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[3] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // check fuse
-  LOG(" - Reading fuses...");
-  uint8_t fuses[10];
-  if (! avrprog->readFuses(fuses, 10)) {
-    screen->printScrollVerticalTextInRestrictedArea(error_code[3] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    LOGLN("Failed!");
-    return false;
-  }
-  LOGLN("OK!");
-  LOG("\t");
-  for (uint8_t i=0; i<10; i++) {
-    LOGHEX(fuses[i]);
-    if (i < 9){
-       LOG(", ");
-    } else {
-       LOG("\n");
-    }
-  }
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[4] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // chip erase
-  LOG(" - Erasing chip...");
-  if (! avrprog->eraseChip()) {
-    LOGLN("Failed!");
-    screen->printScrollVerticalTextInRestrictedArea(error_code[4] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    return false;
-  }
-  LOGLN("OK!");
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[5] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // write hex
-  LOG(" - Writing hex to chip...");
-  if (!avrprog->writeImage(targetimage->image_hexcode,
-                          pgm_read_byte(&targetimage->image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
-                          pgm_read_word(&targetimage->chipsize))) {
-    LOGLN("Failed!");
-    screen->printScrollVerticalTextInRestrictedArea(error_code[5] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    return false;
-  }
-  LOGLN("OK!");
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[6] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // verify hex
-  LOG(" - Verifying hex...");
-  if (!avrprog->verifyImage(targetimage->image_hexcode)){
-    LOGLN("Failed!");
-    screen->printScrollVerticalTextInRestrictedArea(error_code[6] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    return false;
-  }
-  LOGLN("OK!");
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[7] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // Write EEPROM
-  LOG(" - Writing eeprom to chip...");
-  if (!avrprog->writeEEPROM(targetimage->eeprom_code,
-                          pgm_read_byte(&targetimage->eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
-                          pgm_read_word(&targetimage->eeprom_size))) {
-    LOGLN("Failed!");
-    screen->printScrollVerticalTextInRestrictedArea(error_code[7] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    return false;
-  }
-  LOGLN("OK!");
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[8], 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  // Verify EEPROM
-  LOG(" - Verifying eeprom...");
-  if (!avrprog->verifyEEPROM(targetimage->eeprom_code)) {
-    LOGLN("Failed!");
-    screen->printScrollVerticalTextInRestrictedArea(error_code[8] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    return false;
-  }
-  LOGLN("OK!");
-  
-  LOG("\nTook (ms): "); 
-  LOGLN(millis()-stamp);
-  POWER_CYCLE();
-  screen->printScrollVerticalTextInRestrictedArea(progress_description[9], 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  return true;
-}
-
 void setup() {
   Serial.begin(115200);
   LOGLN("\nJLG Programmer");
+  screenQueue = xQueueCreate(10, sizeof(screen_t));
+
   pinMode(AVR_POWER, OUTPUT);
+  pinMode(USB_DETECT, INPUT_PULLUP);
   digitalWrite(AVR_POWER, HIGH);
   led = new LED();
-  screen = new Screen();
-  prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), true);
+  if (digitalRead(PROG_BTN) == LOW){
+    button_state = true;
+  }
+  Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   prog_btn->attachPressDownEventCb(&progBtnCb, NULL);
+  prog_btn->attachPressUpEventCb(&endprogBtnCb, NULL);
 
-  usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), true);
+  Button* usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), false);
   usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   usb_detect->attachPressDownEventCb(&usbPlugCb, NULL);
   usb_detect->attachPressUpEventCb(&usbUnplugCb, NULL);
 
-  avrprog = new Adafruit_AVRProg();
-  Serial2.setPins(RX_UDPI, TX_UPDI);
-  avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
-  screen->printScrollVerticalTextInRestrictedArea("Sure Grip Controls Inc.'s Proprietary Programmer", 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-  delay(2000);
+  skip = false;
+  if (!wifi_mode){
+    ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+  }
+  xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
 }
 
-void loop() {
-  if (enter_prog){
-    last_programming_status = programming();
-    enter_prog = false;
-    delay(2000);
-  } else { 
-    screen->printScrollVerticalTextInRestrictedArea(targetimage->image_name , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-    // blink LED 
-    if (xTaskGetTickCount() - last_blink >= configTICK_RATE_HZ){
-      last_blink = xTaskGetTickCount();
-      led_state ^= 1;
-    }
-    if (led_state){
-      if (last_programming_status){
-        led->setColor(CRGB::Green);
-      } else {
-        led->setColor(CRGB::Red);
-      }
-    } else {
-      led->setColor(CRGB::Black);
-    }
-  }
-}
+void loop(){};
 
 // Device will sleeps after 15 mins of no use
 //    _Press button to wake up device

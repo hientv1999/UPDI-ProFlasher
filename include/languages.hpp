@@ -10,19 +10,20 @@ enum class Language {
 
 std::map<Language, const char**> translations; 
 
-char* err_short[] = {
-  "No connection detected",
-  "Error code 1",
-  "Error code 2",
-  "Error code 3",
-  "Error code 4",
-  "Error code 5",
-  "Error code 6",
-  "Error code 7",
-  "Error code 8",
+char* status_short[] = {
+  "Error 1",
+  "Error 2",
+  "Error 3",
+  "Error 4",
+  "Error 5",
+  "Error 6",
+  "Error 7",
+  "Error 8",
+  "Error 9",
+  "OK"
 };
 
-char* error_full[] = {
+char* status_full[] = {
   "No connection detected",
   "Reading signature failed",
   "Mismatched signature",
@@ -31,23 +32,12 @@ char* error_full[] = {
   "Writing hex failed",
   "Verifying hex failed",
   "Writing EEPROM failed",
-  "Verifying EEPROM failed"
+  "Verifying EEPROM failed",
+  "OK"
 };
 
-char* progress_short[] = {
-  "Checking connection...",
-  "Programming... 0%",
-  "Programming... 5%",
-  "Programming... 10%",
-  "Programming... 15%",
-  "Programming... 20%",
-  "Programming... 50%",
-  "Programming... 80%",
-  "Programming... 90%",
-  "Programmed Successfully"
-};
 
-char* progress_full[] = {
+char* progress_description[] = {
   "Checking connection...",
   "Reading signature...",
   "Checking signature...",
@@ -56,8 +46,7 @@ char* progress_full[] = {
   "Writing hex to chip...",
   "Verifying hex...",
   "Writing eeprom to chip...",
-  "Verifying eeprom...",
-  "Programmed Successfully"
+  "Verifying eeprom..."
 };
 
 #endif

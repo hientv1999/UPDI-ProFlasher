@@ -5,6 +5,7 @@
 #include <Adafruit_SSD1306.h>
 #include <U8g2_for_Adafruit_GFX.h>
 #include "config.hpp"
+#include "animations.hpp"
 
 #define SCREEN_WIDTH 128 // Screen display width, in pixels
 #define SCREEN_HEIGHT 64 // Screen display height, in pixels
@@ -54,10 +55,12 @@ class Screen {
                 // xEventGroupClearBits(device_flag, SCREEN_AVAIL_FLAG);
             }
         }
-
+        void refresh();
+        void clearDisplay();
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
-        
+        void displayFinishProgramIcon(bool success);
+        void displayProgressBar(uint8_t perc, uint8_t &frame);
 };
 
 #endif
