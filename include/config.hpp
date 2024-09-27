@@ -1,6 +1,9 @@
 #ifndef CONFIG_H
 #define CONFIG_H
 
+#include <Arduino.h>
+#include <cstring>
+
 #define AVR_POWER         4
 #define LED_PIN           27
 #define PROG_BTN          0
@@ -14,6 +17,12 @@
 #define SDA_SCREEN        18
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
+
+#define MAX_ELF_SIZE        100000
+#define MAX_HEX_SIZE        32768
+#define MAX_EEP_SIZE        1024
+#define MAX_CHIP_NAME       32
+#define MAX_FILE_IN_FOLDER  20
 
 #define ON_MCU()  digitalWrite(AVR_POWER, HIGH)
 #define OFF_MCU() digitalWrite(AVR_POWER, LOW)

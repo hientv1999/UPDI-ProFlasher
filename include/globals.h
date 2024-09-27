@@ -3,6 +3,12 @@
 
 #include "config.hpp"
 
+char* hexFile;
+char* eepFile;
+char* chipName;
+
+size_t hexDataSize, eepDataSize, chipNameSize;
+
 enum class screenWindow
 {
     WELCOME,

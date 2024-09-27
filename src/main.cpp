@@ -8,6 +8,10 @@
 #include "config.hpp"
 #include "languages.hpp"
 #include "globals.h"
+#include "elf_parser.hpp"
+#include "storage.hpp"
+// #include "FS.h"
+// #include <LITTLEFS.h>
 
 LED *led;
 
@@ -275,7 +279,9 @@ void usbUnplugCb(void *button_handle, void *usr_data){
 
 void setup() {
   Serial.begin(115200);
-  LOGLN("\nJLG Programmer");
+  LOGLN("--------------");
+  LOGLN("JLG Programmer");
+  
   screenQueue = xQueueCreate(10, sizeof(screen_t));
 
   pinMode(AVR_POWER, OUTPUT);
@@ -296,10 +302,50 @@ void setup() {
   usb_detect->attachPressUpEventCb(&usbUnplugCb, NULL);
 
   skip = false;
+  xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
+
+  // data preparation
+  uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
+  hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
+  eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
+  chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
+  // read saved firmware files
+  String fileList[MAX_FILE_IN_FOLDER];
+  uint8_t fileCount;
+  Storage* storage = new Storage();
+  if (storage->listFilesInFolder("firmware", fileList, &fileCount)){
+    if (fileCount > 0){
+      ELF_parser *elf = new ELF_parser();
+      // Parse the ELF file into .hex and .eep files
+      int i=0;
+      LOG("\nOpening file ");
+      LOGLN(fileList[i]);
+      size_t elfDataSize, hexUsage, eepUsage;
+      if (storage->readFile("firmware", fileList[i], elfFile, &elfDataSize)){
+        elf->parseELF(elfFile, elfDataSize, chipName, &chipNameSize, 
+                      hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
+      }
+      free(elfFile);
+      // free(hexFile);
+      // free(eepFile);
+      // free(chipName);
+    } else {
+      LOGLN("No firmware found");
+    }
+  } else {
+    LOGLN("Unexpected error when opening firmware folder");
+  }
+
+  // size_t usedBytes, totalBytes;
+  // float usedPercentage;
+  // storage->getUsage(&usedBytes, &totalBytes, &usedPercentage);
+
+  // device ready
   if (!wifi_mode){
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   }
-  xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
+  
+  
 }
 
 void loop(){};
@@ -309,7 +355,7 @@ void loop(){};
 //    -Short press again to program manually or
 //    _Clip on JLG board to start programming automatically from sleep mode
 //    _Unclip will sleep the device and change LED back to flashing green
-//    _Long press for 5 seconds to enter WiFi mode (blue LED on) while not programming
+//    _Reset + hold prog button to enter WiFi mode (busy LED solid on) while not programming
 //    _Exit WiFi mode on 5-sec long press or auto exit after 15 minutes
 
 // LED patterns:
