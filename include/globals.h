@@ -3,11 +3,19 @@
 
 #include "config.hpp"
 
+String firmwareName;
 char* hexFile;
 char* eepFile;
-char* chipName;
+char* expectedChipName;
 
 size_t hexDataSize, eepDataSize, chipNameSize;
+byte image_pagesize = 64;
+uint16_t chipsize = 8192;
+byte eeprom_pagesize = 128;
+uint8_t eeprom_size = 32;
+
+uint8_t selected_firmware = 0;
+
 
 enum class screenWindow
 {
@@ -29,11 +37,12 @@ QueueHandle_t screenQueue;
 bool debug_mode = false;
 bool wifi_mode = false;
 bool usb_connected = false;
+bool device_ready = false;
 bool enter_prog = false;
 bool skip = false;
 
 bool last_programming_status = true;
-uint16_t text_cursor;
+
 
 int32_t debounce_press_ms = 50;
 
@@ -60,5 +69,24 @@ screen_t current_screen;
 } while (0)
 
 #define get_next_screen() (xQueueReceive(screenQueue, &current_screen, 0) == pdTRUE)
+
+int compareStrings(const char* expect, const char* actual) {
+    // Convert both strings to lowercase
+    char lowerExpect[strlen(expect) + 1];
+    char lowerActual[strlen(actual) + 1];
+
+    for (int i = 0; expect[i]; i++) {
+        lowerExpect[i] = tolower(expect[i]);
+    }
+    lowerExpect[strlen(expect)] = '\0';
+
+    for (int i = 0; actual[i]; i++) {
+        lowerActual[i] = tolower(actual[i]);
+    }
+    lowerActual[strlen(actual)] = '\0';
+
+    // Check if actual is a substring of expect
+    return strstr(lowerExpect, lowerActual) != NULL;
+}
 
 #endif

@@ -15,8 +15,6 @@
 
 LED *led;
 
-extern const image_t *images[];
-const image_t *targetimage = images[0];
 
 void programming_task(void *arg){
   LOGLN("start programming task");
@@ -27,7 +25,7 @@ void programming_task(void *arg){
   while(!last_programming_status){
     LOGLN("------------------------------");
     LOG("Firmware ");
-    LOGLN(targetimage->image_name);
+    LOGLN(firmwareName);
     // check UPDI connection
     ADD_PROGRAM_SCREEN(0);
     LOG(" - Checking UPDI connection...");
@@ -41,6 +39,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(1);
     // check device Signature
     uint16_t signature = 0;
+    DeviceIdentification* device;
     for(;;) {
       LOG(" - Reading signature...");
       signature = avrprog->readSignature();
@@ -51,7 +50,7 @@ void programming_task(void *arg){
       } else if ((signature != 0) && signature != 0xFFFF) {
         LOGLN("OK");
         LOG("\t");
-        DeviceIdentification* device = avrprog->updi_chip_lookup(signature, (char*)targetimage->image_chipname);
+        device = avrprog->updi_chip_lookup(signature, NULL);
         LOGLN(device->longname);
         break;
       } else {
@@ -64,12 +63,9 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(2);
     // Signature checking with image
     LOG(" - Checking signature...");
-    if (targetimage->image_chipsig != signature) {
+    if (compareStrings(device->longname, expectedChipName)) {
       LOG("Failed!");
-      
-      LOG(" from chip vs ");
-      LOGHEX(targetimage->image_chipsig);
-      LOGLN(" from image");
+      LOGF("This chip is %s. The firmware is for %s", device->longname, expectedChipName);
       ADD_FINISH_SCREEN(2);
       break;
     }
@@ -105,9 +101,9 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(targetimage->image_hexcode,
-                            pgm_read_byte(&targetimage->image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
-                            pgm_read_word(&targetimage->chipsize))) {
+    if (!avrprog->writeImage((const byte*)hexFile,
+                            pgm_read_byte(&image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
+                            pgm_read_word(&chipsize))) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(5);
       break;
@@ -116,7 +112,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(targetimage->image_hexcode)){
+    if (!avrprog->verifyImage((const byte*)hexFile)){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -125,9 +121,9 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(7);
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
-    if (!avrprog->writeEEPROM(targetimage->eeprom_code,
-                            pgm_read_byte(&targetimage->eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
-                            pgm_read_word(&targetimage->eeprom_size))) {
+    if (!avrprog->writeEEPROM((const byte*)eepFile,
+                            pgm_read_byte(&eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
+                            pgm_read_word(&eeprom_size))) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(7);
       break;
@@ -136,7 +132,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(targetimage->eeprom_code)) {
+    if (!avrprog->verifyEEPROM((const byte*)eepFile)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
@@ -162,11 +158,12 @@ void screen_task(void *arg){
   Screen *screen = new Screen();
   TickType_t xLastWakeTime = xTaskGetTickCount();
   uint8_t frame = 0;
+  uint16_t cursor1, cursor2,cursor3, cursor4;
   for (;;){
     switch (current_screen.screen){
       case screenWindow::WELCOME:
         skip = false;
-        screen->printScrollVerticalTextInRestrictedArea("Sure Grip Controls Inc.'s Proprietary Programmer", 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+        screen->printScrollVerticalTextInRestrictedArea("Sure Grip Controls Inc.'s Proprietary Programmer", 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
         screen->refresh();
         while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
           vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -178,18 +175,30 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::READY_TO_PROGRAM:
-        while(!get_next_screen()){
-          screen->printScrollVerticalTextInRestrictedArea(targetimage->image_name , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
-          screen->refresh();
-          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        if (!debug_mode){
+          while(!get_next_screen()){
+            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->refresh();
+            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
+        } else {
+          while(!get_next_screen()){
+            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 0, 16, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(expectedChipName , 0, SCREEN_WIDTH, 16, 32, cursor2);
+            screen->printScrollVerticalTextInRestrictedArea((".hex: " + String(hexDataSize) + "B").c_str() , 0, SCREEN_WIDTH, 32, 48, cursor3);
+            screen->printScrollVerticalTextInRestrictedArea((".eep: " + String(eepDataSize) + "B").c_str() , 0, SCREEN_WIDTH, 48, 64, cursor4);
+            screen->refresh();
+            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+          }
         }
+        
       break;
 
 
       case screenWindow::PROGRAM:
         if (debug_mode){
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(progress_description[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->printScrollVerticalTextInRestrictedArea(progress_description[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -212,26 +221,26 @@ void screen_task(void *arg){
           screen->clearDisplay();
           screen->displayFinishProgramIcon(last_programming_status);
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
-            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
           // wait until next screen
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
         } else {
           // debug mode
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
-            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
           // wait until next screen
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, text_cursor);
+            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -260,11 +269,9 @@ void endprogBtnCb(void *button_handle, void *usr_data){
   if (!wifi_mode){
     if (!enter_prog){
       ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
-      // ADD CODE change to main screen
     }
   }
 }
-
 
 void usbPlugCb(void *button_handle, void *usr_data){
   LOGLN("usb plug");
@@ -275,7 +282,6 @@ void usbUnplugCb(void *button_handle, void *usr_data){
   LOGLN("usb unplug");
   usb_connected = false;
 }
-
 
 void setup() {
   Serial.begin(115200);
@@ -308,27 +314,35 @@ void setup() {
   uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
   hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
   eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
-  chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
+  expectedChipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
   // read saved firmware files
   String fileList[MAX_FILE_IN_FOLDER];
   uint8_t fileCount;
   Storage* storage = new Storage();
+  
   if (storage->listFilesInFolder("firmware", fileList, &fileCount)){
     if (fileCount > 0){
-      ELF_parser *elf = new ELF_parser();
-      // Parse the ELF file into .hex and .eep files
-      int i=0;
-      LOG("\nOpening file ");
-      LOGLN(fileList[i]);
-      size_t elfDataSize, hexUsage, eepUsage;
-      if (storage->readFile("firmware", fileList[i], elfFile, &elfDataSize)){
-        elf->parseELF(elfFile, elfDataSize, chipName, &chipNameSize, 
-                      hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
+      if (selected_firmware < fileCount){
+        ELF_parser *elf = new ELF_parser();
+        // Parse the ELF file into .hex and .eep files
+        firmwareName = fileList[selected_firmware];
+        LOG("\nOpening file ");
+        LOGLN(firmwareName);
+        size_t elfDataSize, hexUsage, eepUsage;
+        if (storage->readFile("firmware", firmwareName, elfFile, &elfDataSize)){
+          elf->parseELF(elfFile, elfDataSize, expectedChipName, &chipNameSize, 
+                        hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
+          LOGF("This firmware is for %s\n", expectedChipName);
+        }
+        free(elfFile);
+        // free(hexFile);
+        // free(eepFile);
+        // free(expectedChipName);
+
+        device_ready = true;
+      } else {
+        LOGLN("Selected firmware doesn't exist");
       }
-      free(elfFile);
-      // free(hexFile);
-      // free(eepFile);
-      // free(chipName);
     } else {
       LOGLN("No firmware found");
     }
@@ -341,11 +355,14 @@ void setup() {
   // storage->getUsage(&usedBytes, &totalBytes, &usedPercentage);
 
   // device ready
+  if (!device_ready){
+    wifi_mode = true;
+  }
   if (!wifi_mode){
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+  } else {
+    // turn on WiFi and show WiFi screen
   }
-  
-  
 }
 
 void loop(){};
