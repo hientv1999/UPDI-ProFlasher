@@ -3,11 +3,15 @@
 
 #include "config.hpp"
 #include "LittleFS.h"
+#include <Preferences.h>
 
+#define SELECTED_FIRMWARE  "selFir"
+#define FIRMWARE_FOLDER    "firmware"
 class Storage {
     private:
         bool folderExists(String folderName);
         void createFolder(String folderName);
+        Preferences preferences;
     public:
         explicit Storage(){
             // Mount LittleFS
@@ -16,15 +20,20 @@ class Storage {
                 return;
             }
             // Check if the folder exists
-            if (!folderExists("firmware")) {
+            if (!folderExists(FIRMWARE_FOLDER)) {
                 // Create the folder if it doesn't exist
-                createFolder("firmware");
+                createFolder(FIRMWARE_FOLDER);
             }
 
             // show storage usage
             LOGF("Storage usage: %.2f %%  (%.2f / %.2f KB)\n", (LittleFS.usedBytes())*100.0/LittleFS.totalBytes(), LittleFS.usedBytes()/1024.0, LittleFS.totalBytes()/1024.0);
+        
+            preferences.begin(DEVICE_NAME, false);
+            
         };
         bool listFilesInFolder(String folder, String fileList[], uint8_t* fileCount);
+        void updateSelectedFileName(String firmwareName);
+        String getSelectedFileName();
         bool readFile(String folderName, String fileName, uint8_t* fileData, size_t* fileSize);
         void getUsage(size_t* usedBytes, size_t* totalBytes, float* usedPercentage);
         

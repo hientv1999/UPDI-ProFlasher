@@ -4,6 +4,8 @@
 #include <Arduino.h>
 #include <cstring>
 
+#define DEVICE_NAME       "UPDI-ProFlasher"
+
 #define AVR_POWER         4
 #define LED_PIN           27
 #define PROG_BTN          0

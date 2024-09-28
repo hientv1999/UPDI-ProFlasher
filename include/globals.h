@@ -37,6 +37,8 @@ QueueHandle_t screenQueue;
 bool debug_mode = false;
 bool wifi_mode = false;
 bool usb_connected = false;
+bool charging = false;
+uint8_t battery_level = 0;
 bool device_ready = false;
 bool enter_prog = false;
 bool skip = false;

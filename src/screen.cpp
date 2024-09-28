@@ -1,4 +1,6 @@
 #include "screen.hpp"
+extern bool wifi_mode, debug_mode, usb_connected, charging;
+extern uint8_t battery_level;
 
 uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
     uint16_t index = 0;
@@ -254,20 +256,53 @@ void Screen::clearDisplay(){
     display->clearDisplay();
 }
 
+void Screen::showStatusBar(){
+    display->fillRect(0, 0, SCREEN_WIDTH, 16, SSD1306_BLACK);
+    uint8_t status_count = 0;
+    
+    // microphone status
+    if (wifi_mode){
+        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SSD1306_WHITE);
+        status_count ++;
+    }
+    
+
+    // warning icon
+    if (debug_mode){
+        display->drawBitmap(SCREEN_WIDTH-16-16*status_count, 0, debug_icon, 16, 16, SSD1306_WHITE);
+        status_count ++;
+    }
+
+    // plug status
+    if (usb_connected){
+        display->drawBitmap(SCREEN_WIDTH-16-16*status_count, 0, plug_status, 16, 16, SSD1306_WHITE);
+        status_count ++;
+    }
+    // battery and charging status
+    display->drawRoundRect(0 ,2, 20, 12, 1, SSD1306_WHITE);
+    display->fillRect(20, 4, 1, 8, SSD1306_WHITE);
+    display->fillRect(1, 3, 18*battery_level/100, 10, SSD1306_WHITE);
+    // charge icon
+    if (charging){
+        display->drawBitmap(SCREEN_WIDTH-34-16*status_count+4, 0, charging_status, 16, 16, SSD1306_WHITE);
+    }
+    u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
+    u8g2.print(String(battery_level));
+}
+
 void Screen::displayFinishProgramIcon(bool success){
     if (success){
-        display->drawBitmap(0, 0, ok_icon, 64, 64, SSD1306_WHITE);
+        display->drawBitmap(0, 16, ok_icon, 48, 48, SSD1306_WHITE);
     } else {
-        display->drawBitmap(0, 0, error_icon, 64, 64, SSD1306_WHITE);
+        display->drawBitmap(0, 16, error_icon, 48, 48, SSD1306_WHITE);
     }
 }
 
 void Screen::displayProgressBar(uint8_t perc, uint8_t &frame){
     display->clearDisplay();
     frame %= sizeof(loading)/sizeof(loading[0]);
-    display->drawBitmap(0, 0, loading[frame], 64, 64, SSD1306_WHITE);
+    display->drawBitmap(0, 16, loading[frame], 48, 48, SSD1306_WHITE);
     frame++;
     uint16_t cursor;
-    printScrollHorizontalTextInRestrictedArea((String(perc*10+10) + "%").c_str(), 64, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor);
-
+    printScrollVerticalTextInRestrictedArea((String(perc*10+10) + "%").c_str(), 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor);
 }

@@ -38,6 +38,14 @@ bool Storage::listFilesInFolder(String folder, String fileList[], uint8_t* fileC
   return true;
 }
 
+void Storage::updateSelectedFileName(String firmwareName){
+    preferences.putString(SELECTED_FIRMWARE, firmwareName);
+}
+
+String Storage::getSelectedFileName(){
+    return preferences.getString(SELECTED_FIRMWARE, "");
+}
+
 bool Storage::readFile(String folderName, String fileName, uint8_t* fileData, size_t* fileSize){
     // build the file directory
     String file_directory = "/";

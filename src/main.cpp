@@ -177,16 +177,17 @@ void screen_task(void *arg){
       case screenWindow::READY_TO_PROGRAM:
         if (!debug_mode){
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->showStatusBar();
+            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
         } else {
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 0, 16, cursor1);
-            screen->printScrollVerticalTextInRestrictedArea(expectedChipName , 0, SCREEN_WIDTH, 16, 32, cursor2);
-            screen->printScrollVerticalTextInRestrictedArea((".hex: " + String(hexDataSize) + "B").c_str() , 0, SCREEN_WIDTH, 32, 48, cursor3);
-            screen->printScrollVerticalTextInRestrictedArea((".eep: " + String(eepDataSize) + "B").c_str() , 0, SCREEN_WIDTH, 48, 64, cursor4);
+            screen->showStatusBar();
+            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 16, 32, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(expectedChipName , 0, SCREEN_WIDTH, 32, 48, cursor2);
+            screen->printScrollVerticalTextInRestrictedArea((".hex: " + String(hexDataSize) + "B | .epp: " + String(eepDataSize) + "B").c_str() , 0, SCREEN_WIDTH, 48, 64, cursor3);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -198,12 +199,14 @@ void screen_task(void *arg){
       case screenWindow::PROGRAM:
         if (debug_mode){
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(progress_description[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->showStatusBar();
+            screen->printScrollVerticalTextInRestrictedArea(progress_description[current_screen.programming_stage] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
         } else {
           while(!get_next_screen()){
+            screen->showStatusBar();
             screen->displayProgressBar(current_screen.programming_stage, frame);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -216,31 +219,34 @@ void screen_task(void *arg){
       case screenWindow::FINISH_PROGRAM:
         skip = false;
         xLastWakeTime = xTaskGetTickCount();
-        if (!debug_mode){
-          // normal mode
-          screen->clearDisplay();
-          screen->displayFinishProgramIcon(last_programming_status);
+        if (debug_mode){
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
-            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->showStatusBar();
+            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
           // wait until next screen
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->showStatusBar();
+            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
+          
         } else {
-          // debug mode
+          screen->clearDisplay();
+          screen->displayFinishProgramIcon(last_programming_status);
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
-            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->showStatusBar();
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 48, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
           // wait until next screen
           while(!get_next_screen()){
-            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->showStatusBar();
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 48, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -286,7 +292,7 @@ void usbUnplugCb(void *button_handle, void *usr_data){
 void setup() {
   Serial.begin(115200);
   LOGLN("--------------");
-  LOGLN("JLG Programmer");
+  LOGLN(DEVICE_NAME);
   
   screenQueue = xQueueCreate(10, sizeof(screen_t));
 
@@ -320,29 +326,30 @@ void setup() {
   uint8_t fileCount;
   Storage* storage = new Storage();
   
-  if (storage->listFilesInFolder("firmware", fileList, &fileCount)){
+  if (storage->listFilesInFolder(FIRMWARE_FOLDER, fileList, &fileCount)){
     if (fileCount > 0){
-      if (selected_firmware < fileCount){
-        ELF_parser *elf = new ELF_parser();
-        // Parse the ELF file into .hex and .eep files
-        firmwareName = fileList[selected_firmware];
-        LOG("\nOpening file ");
-        LOGLN(firmwareName);
-        size_t elfDataSize, hexUsage, eepUsage;
-        if (storage->readFile("firmware", firmwareName, elfFile, &elfDataSize)){
-          elf->parseELF(elfFile, elfDataSize, expectedChipName, &chipNameSize, 
-                        hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
-          LOGF("This firmware is for %s\n", expectedChipName);
-        }
-        free(elfFile);
-        // free(hexFile);
-        // free(eepFile);
-        // free(expectedChipName);
-
-        device_ready = true;
-      } else {
-        LOGLN("Selected firmware doesn't exist");
+      firmwareName = storage->getSelectedFileName();
+      if (firmwareName == ""){
+        // no firmware hasn't been selected. Choose 1st of the list for now
+        firmwareName = fileList[0];
+        storage->updateSelectedFileName(firmwareName);
       }
+      LOG("\nOpening file ");
+      LOGLN(firmwareName);
+      // Parse the ELF file into .hex and .eep files
+      ELF_parser *elf = new ELF_parser();
+      size_t elfDataSize, hexUsage, eepUsage;
+      if (storage->readFile("firmware", firmwareName, elfFile, &elfDataSize)){
+        elf->parseELF(elfFile, elfDataSize, expectedChipName, &chipNameSize, 
+                      hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
+        LOGF("This firmware is for %s\n", expectedChipName);
+      }
+      free(elfFile);
+      // free(hexFile);
+      // free(eepFile);
+      // free(expectedChipName);
+
+      device_ready = true;
     } else {
       LOGLN("No firmware found");
     }

@@ -44,21 +44,19 @@ class Screen {
                 connection = display->begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
             }
             if (connection){
-                // xEventGroupSetBits(device_flag, SCREEN_AVAIL_FLAG);
                 display->setTextColor(SSD1306_WHITE);
                 display->setTextSize(2);
                 display->setTextWrap(false);
                 display->clearDisplay();
                 display->display();
                 // changeLanguageScreen();
-            } else {
-                // xEventGroupClearBits(device_flag, SCREEN_AVAIL_FLAG);
             }
         }
         void refresh();
         void clearDisplay();
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
+        void showStatusBar();
         void displayFinishProgramIcon(bool success);
         void displayProgressBar(uint8_t perc, uint8_t &frame);
 };
