@@ -10,11 +10,27 @@
 #include "globals.h"
 #include "elf_parser.hpp"
 #include "storage.hpp"
+#include "server.hpp"
 // #include "FS.h"
 // #include <LITTLEFS.h>
 
 LED *led;
 
+void serverEvent(ServerEvent event){
+  switch (event){
+    case ServerEvent::CONNECTED:
+      ADD_SCREEN(screenWindow::WIFI_CONNECTED);
+    break;
+
+    case ServerEvent::DISCONNECTED:
+      ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
+    break;
+
+    case ServerEvent::ACCESSED:
+      ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
+    break;
+  }
+}
 
 void programming_task(void *arg){
   LOGLN("start programming task");
@@ -207,7 +223,8 @@ void screen_task(void *arg){
         } else {
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->displayProgressBar(current_screen.programming_stage, frame);
+            screen->displayLoading(frame);
+            screen->printScrollVerticalTextInRestrictedArea((String(current_screen.programming_stage*10+10) + "%").c_str(), 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -251,7 +268,54 @@ void screen_task(void *arg){
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
         }
-        
+      break;
+
+      case screenWindow::WIFI_UNCONNECTED:
+        connectedDeviceName = "Unknown device";
+        while(!get_next_screen()){
+          screen->showStatusBar();
+          screen->displayWiFi(frame);
+          screen->printScrollVerticalTextInRestrictedArea(WIFI_NAME , 0, SCREEN_WIDTH, 16, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          screen->printScrollVerticalTextInRestrictedArea(WIFI_PASS , 0, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, SCREEN_HEIGHT, cursor2);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+      case screenWindow::WIFI_CONNECTED:
+        xLastWakeTime = xTaskGetTickCount();
+        while(!get_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+          screen->showStatusBar();
+          screen->displayLoading(frame);
+          screen->printScrollVerticalTextInRestrictedArea((connectedDeviceName + " is connecting").c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        xLastWakeTime = xTaskGetTickCount();
+        while(!get_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+          screen->showStatusBar();
+          screen->displayLoading(frame);
+          screen->printScrollVerticalTextInRestrictedArea("still loading" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        while(!get_next_screen()){
+          screen->showStatusBar();
+          screen->displayLoading(frame);
+          screen->printScrollVerticalTextInRestrictedArea(localIP.c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+      case screenWindow::BROWSER_ACCESSED:
+        while(!get_next_screen()){
+          screen->showStatusBar();
+          screen->displayAccessed(frame);
+          screen->printScrollVerticalTextInRestrictedArea((connectedDeviceName + " is connected").c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
       break;
     }
   }
@@ -316,11 +380,6 @@ void setup() {
   skip = false;
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
 
-  // data preparation
-  uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
-  hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
-  eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
-  expectedChipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
   // read saved firmware files
   String fileList[MAX_FILE_IN_FOLDER];
   uint8_t fileCount;
@@ -338,6 +397,11 @@ void setup() {
       LOGLN(firmwareName);
       // Parse the ELF file into .hex and .eep files
       ELF_parser *elf = new ELF_parser();
+      // data preparation
+      uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
+      hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
+      eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
+      expectedChipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
       size_t elfDataSize, hexUsage, eepUsage;
       if (storage->readFile("firmware", firmwareName, elfFile, &elfDataSize)){
         elf->parseELF(elfFile, elfDataSize, expectedChipName, &chipNameSize, 
@@ -362,13 +426,18 @@ void setup() {
   // storage->getUsage(&usedBytes, &totalBytes, &usedPercentage);
 
   // device ready
-  if (!device_ready){
+  if (!device_ready && !wifi_mode){
     wifi_mode = true;
   }
   if (!wifi_mode){
+    // programmer mode
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   } else {
-    // turn on WiFi and show WiFi screen
+    Website* website = new Website();
+    website->start(serverEvent);
+    // WiFi mode
+    ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
+
   }
 }
 

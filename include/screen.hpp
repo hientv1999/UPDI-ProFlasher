@@ -58,7 +58,9 @@ class Screen {
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
         void showStatusBar();
         void displayFinishProgramIcon(bool success);
-        void displayProgressBar(uint8_t perc, uint8_t &frame);
+        void displayLoading(uint8_t &frame);
+        void displayWiFi(uint8_t &frame);
+        void displayAccessed(uint8_t &frame);
 };
 
 #endif

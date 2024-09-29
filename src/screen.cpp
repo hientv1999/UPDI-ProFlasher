@@ -298,11 +298,23 @@ void Screen::displayFinishProgramIcon(bool success){
     }
 }
 
-void Screen::displayProgressBar(uint8_t perc, uint8_t &frame){
-    display->clearDisplay();
+void Screen::displayLoading(uint8_t &frame){
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
     frame %= sizeof(loading)/sizeof(loading[0]);
     display->drawBitmap(0, 16, loading[frame], 48, 48, SSD1306_WHITE);
-    frame++;
-    uint16_t cursor;
-    printScrollVerticalTextInRestrictedArea((String(perc*10+10) + "%").c_str(), 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor);
+    frame++;    
+}
+
+void Screen::displayWiFi(uint8_t &frame){
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    frame %= sizeof(wifi)/sizeof(wifi[0]);
+    display->drawBitmap(0, 16, wifi[frame], 48, 48, SSD1306_WHITE);
+    frame++;  
+}
+
+void Screen::displayAccessed(uint8_t &frame){
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    frame %= sizeof(accessed)/sizeof(accessed[0]);
+    display->drawBitmap(0, 16, accessed[frame], 48, 48, SSD1306_WHITE);
+    frame++;  
 }

@@ -5,6 +5,11 @@
 #include <cstring>
 
 #define DEVICE_NAME       "UPDI-ProFlasher"
+#define DEVICE_ID         "0"
+
+#define WIFI_NAME         DEVICE_NAME "-" DEVICE_ID
+#define WIFI_PASS          "SureGrip"
+#define WIFI_CHANNEL      6
 
 #define AVR_POWER         4
 #define LED_PIN           27
@@ -20,11 +25,13 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 
-#define MAX_ELF_SIZE        100000
+#define MAX_ELF_SIZE        150000
 #define MAX_HEX_SIZE        32768
 #define MAX_EEP_SIZE        1024
 #define MAX_CHIP_NAME       32
 #define MAX_FILE_IN_FOLDER  20
+
+#define MAX_CLIENT          1           /// only 1 device connect to the WiFi
 
 #define ON_MCU()  digitalWrite(AVR_POWER, HIGH)
 #define OFF_MCU() digitalWrite(AVR_POWER, LOW)

@@ -1,0 +1,169 @@
+body {
+    font-family: Arial, sans-serif;
+    margin: 0;
+    padding: 0;
+    background-color: #121212;
+    color: #e0e0e0;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh; /* Ensure the body takes up the full viewport height */
+    max-width: 100%; /* Prevent body from expanding past 100% */
+    overflow-x: hidden; /* Hide horizontal overflow */
+}
+header {
+    background-color: #1c1c1c; /* Keep the original dark background */
+    color: #388e3c; /* Change text color to a vibrant green */
+    text-align: center;
+    padding: 1rem;
+    box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); /* Subtle shadow for depth */
+}
+nav {
+    display: flex;
+    justify-content: space-around;
+    background-color: #333;
+    padding: 1rem;
+    border-bottom: 3px solid #4caf50; /* Green bottom border */
+}
+nav a {
+    color: #e0e0e0;
+    text-decoration: none;
+    font-size: 1.2rem;
+    padding: 0.5rem 1rem;
+    border-radius: 4px;
+}
+nav a:hover {
+    background-color: #388e3c; /* Teal hover */
+    color: black;
+}
+nav a.active {
+    background-color: #4caf50; /* Green active */
+    color: black;
+}
+.tab-content {
+    display: none;
+    padding: 2rem;
+}
+.active-content {
+    display: block;
+}
+.file-list {
+    margin: 1rem 0;
+}
+.file-list table {
+    width: 100%; /* Make table responsive */
+    table-layout: auto; /* Allow table layout to adjust */
+    border-collapse: collapse; /* Remove grid lines */
+}
+.file-list th, .file-list td {
+    padding: 0.5rem;
+    text-align: left;
+}
+.header-row {
+    background-color: #444; /* Grey header row */
+    color: rgb(153, 248, 108); /* Black text for visibility */
+    font-weight: bold;
+    pointer-events: none; /* Disable hover effects */
+}
+.first-row {
+    background-color: #444; /* Grey color for the first row */
+}
+.file-list tr:hover {
+    background-color: #262626;
+}
+.file-list tr.selected {
+    background-color: #4caf50; /* Green selected */
+    color: black; /* Black text for visibility */
+}
+.delete-icon {
+    color: #ff5252; /* Red color for delete icon */
+    cursor: pointer;
+}
+#usageText {
+    text-align: center; /* Center the text */
+    margin-top: 1rem; /* Optional: add some spacing above */
+}
+.usage-section {
+    margin-top: 2rem;
+}
+.usage-bar {
+    height: 20px;
+    background-color: #444; /* Color for unused storage */
+    border-radius: 10px; /* Round corners of the usage bar */
+    position: relative; /* Allows absolute positioning of the fill */
+    overflow: hidden; /* Ensures the fill stays within the rounded corners */
+}
+
+.usage-fill {
+    height: 100%; /* Fill the full height of the usage bar */
+    background-color: #4caf50; /* Default color for fill (green) */
+    position: absolute; /* Position the fill relative to the usage bar */
+    left: 0; /* Align to the left */
+    top: 0; /* Align to the top */
+    transition: width 0.3s; /* Smooth transition for width */
+    border-radius: 10px; /* Round corners of the fill */
+}
+
+.usage-fill.warning {
+    background-color: #ff5252; /* Red fill for warning */
+}
+.upload-section {
+    margin-top: 2rem;
+}
+.drop-area {
+    border: 2px dashed #4caf50; /* Green dashed border */
+    border-radius: 5px;
+    padding: 1rem;
+    text-align: center;
+    background-color: #222;
+    color: #e0e0e0;
+    cursor: pointer;
+}
+.drop-area:hover {
+    background-color: #333;
+}
+
+footer {
+    position: absolute; /* Position it at the bottom */
+    bottom: 0; /* Align to the bottom */
+    left: 0; /* Align to the left */
+    width: 100%; /* Full width */
+    text-align: center; /* Center the text */
+    padding: 1rem; /* Padding for aesthetics */
+    background-color: #1c1c1c; /* Keep the original dark background */
+    color: #388e3c; /* Change text color to a vibrant green */
+    box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.5); /* Subtle shadow for depth */
+    font-weight: bold; /* Make the text bold */
+}
+
+/* Spinner animation */
+.spinner {
+    border: 4px solid rgba(255, 255, 255, 0.3); /* Light color */
+    border-top: 4px solid #3498db; /* Spinner color */
+    border-radius: 50%;
+    width: 20px; /* Adjust size as needed */
+    height: 20px; /* Adjust size as needed */
+    animation: spin 1s linear infinite; /* Spin animation */
+    display: inline-block; /* Keep it inline */
+    margin: auto; /* Center the spinner */
+}
+
+/* Keyframes for spin animation */
+@keyframes spin {
+    0% { transform: rotate(0deg); }
+    100% { transform: rotate(360deg); }
+}
+
+@media screen and (max-width: 600px) {
+    table {
+        font-size: 12px; /* Adjust the font size */
+        width: 100%; /* Ensure the table takes full width */
+    }
+
+    th, td {
+        word-wrap: break-word; /* Break long words to prevent overflow */
+    }
+
+    #fileList th {
+        white-space: nowrap; /* Prevent text wrapping in header */
+    }
+}

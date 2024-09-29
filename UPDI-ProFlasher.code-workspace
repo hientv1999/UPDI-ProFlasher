@@ -7,7 +7,10 @@
 	],
 	"settings": {
 		"files.associations": {
-			"cstring": "cpp"
+			"cstring": "cpp",
+			"*.tcc": "cpp",
+			"random": "cpp",
+			"new": "cpp"
 		}
 	}
 }

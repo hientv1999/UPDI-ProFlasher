@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UPDI-ProFlasher</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <header>
+      <h1>UPDI-ProFlasher</h1>
+  </header>
+
+  <nav>
+      <a href="#" id="fileManagerTab" class="active" onclick="openTab('file-manager', this)">File Manager</a>
+      <a href="#" id="firmwareUpdateTab" onclick="openTab('firmware-update', this)">Firmware Update</a>
+  </nav>
+
+  <div id="file-manager" class="tab-content active-content">
+      <div class="file-list">
+          <table>
+              <thead>
+                  <tr class="header-row">
+                    <th>File</th>
+                    <th>Size</th>
+                    <th>Flash</th>
+                    <th>EEPROM</th>
+                    <th>Chip</th>
+                    <th><!--for delete button--></th>
+                  </tr>
+              </thead>
+              <tbody id="fileList">
+                  <tr onclick="selectFile(this)">
+                      <td>config.hex</td>
+                      <td>2048 Bytes</td>
+                      <td>2048 Bytes</td>
+                      <td>1024 Bytes</td>
+                      <td>ATmega328</td>
+                      <td class="delete-icon" onclick="deleteFile(event, 'config.hex')">🗑️</td>
+                  </tr>
+                  <tr onclick="selectFile(this)">
+                      <td>data.eep</td>
+                      <td>2048 Bytes</td>
+                      <td>512 Bytes</td>
+                      <td>256 Bytes</td>
+                      <td>ATmega328</td>
+                      <td class="delete-icon" onclick="deleteFile(event, 'data.eep')">🗑️</td>
+                  </tr>
+                  <tr onclick="selectFile(this)">
+                      <td>logfile.hex</td>
+                      <td>2048 Bytes</td>
+                      <td>4096 Bytes</td>
+                      <td>2048 Bytes</td>
+                      <td>ATmega2560</td>
+                      <td class="delete-icon" onclick="deleteFile(event, 'logfile.hex')">🗑️</td>
+                  </tr>
+              </tbody>
+          </table>
+      </div>
+
+      <div class="upload-section">
+        <div id="dropArea" class="drop-area" ondrop="uploadFile(event)" ondragover="event.preventDefault()">
+          <p>Drag or click here to select file to program (150,000 Bytes maximum)</p>
+          <input type="file" id="fileInput" accept=".elf" multiple style="display: none;" />
+        </div>
+    </div>
+
+      <div class="usage-section">
+          <h3>Storage Usage</h3>
+          <div id="usageBar" class="usage-bar">
+            <div id="usageFill" class="usage-fill"></div>
+          </div>
+          <p id="usageText"></p>
+      </div>
+  </div>
+
+  <div id="firmware-update" class="tab-content">
+    <div id="firmwareVersionSection">
+      <h4>Current Firmware Version:</h4>
+      <p id="firmwareVersion">1.0.0</p> <!-- Display the current firmware version here -->
+    </div>  
+    <div class="upload-section">
+        <h3>Upload Firmware</h3>
+        <div id="firmwareDropArea" class="drop-area" ondrop="uploadFirmware(event)" ondragover="event.preventDefault()">
+            Drag or click here to select firmware to update
+            <input type="file" id="firmwareInput" accept=".bin" multiple style="display: none;" />
+        </div>
+    </div>
+  </div>
+
+  
+
+  <footer>
+      <p>Made by Van Hien To, 2024</p>
+  </footer>
+
+  <script src="scripts.js"></script>
+
+</body>
+</html>

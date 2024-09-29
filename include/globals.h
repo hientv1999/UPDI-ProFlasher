@@ -23,7 +23,10 @@ enum class screenWindow
     READY_TO_PROGRAM,
     NO_CONNECTION,
     PROGRAM,
-    FINISH_PROGRAM
+    FINISH_PROGRAM,
+    WIFI_UNCONNECTED,
+    WIFI_CONNECTED,
+    BROWSER_ACCESSED
 };
 
 typedef struct {
@@ -35,8 +38,10 @@ typedef struct {
 QueueHandle_t screenQueue;
 
 bool debug_mode = false;
-bool wifi_mode = false;
+bool wifi_mode = true;
 bool usb_connected = false;
+String connectedDeviceName;
+String localIP;
 bool charging = false;
 uint8_t battery_level = 0;
 bool device_ready = false;
