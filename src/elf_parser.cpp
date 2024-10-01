@@ -131,16 +131,59 @@ void ELF_parser::generateHexAndEepFiles(const uint8_t* data, size_t dataSize, co
     LOG("Generated .hex file with size: ");
     LOG(*hexUsage);
     LOGLN(" bytes");
-    // for (size_t i = 0; i < (*hexDataSize); ++i) {
-    //   LOG((char)hexData[i]);
-    // }
 
     LOG("Generated .eep file with size: ");
     LOG(*eepUsage);
     LOGLN(" bytes");
-    // for (size_t i = 0; i < (*eepDataSize); ++i) {
-    //   LOG((char)eepData[i]);
-    // }
+}
+
+void ELF_parser::getHexEepUsage(const uint8_t* data, size_t dataSize, const ElfHeader* header, size_t *hexUsage, size_t *eepUsage){
+    (*hexUsage) = 0;
+    (*eepUsage) = 0;
+    // Array for .hex sections
+    const char* hexSections[3] = { ".text", ".rodata", ".data" };
+
+    // First pass: Generate hex data for .text, .rodata, and .data sections
+    for (const char* sectionName : hexSections) {
+        for (size_t i = 0; i < header->e_shnum; ++i) {
+            SectionHeader section;
+            std::memcpy(&section, data + header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader));
+
+            // Retrieve the section name from the string table
+            SectionHeader strtab;
+            std::memcpy(&strtab, data + header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader));
+            const char* currentSectionName = reinterpret_cast<const char*>(data + strtab.sh_offset + section.sh_name);
+            if (strcmp(currentSectionName, sectionName) == 0) {
+                *hexUsage += section.sh_size;
+                break; // Move to the next section name after finding a match
+            }
+        }
+    }
+
+    // Second pass: Generate eep data for .eeprom section
+    for (size_t i = 0; i < header->e_shnum; ++i) {
+        SectionHeader section;
+        std::memcpy(&section, data + header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader));
+
+        // Retrieve the section name from the string table
+        SectionHeader strtab;
+        std::memcpy(&strtab, data + header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader));
+        const char* currentSectionName = reinterpret_cast<const char*>(data + strtab.sh_offset + section.sh_name);
+
+        if (strcmp(currentSectionName, ".eeprom") == 0) {
+          *eepUsage = section.sh_size;
+            break; // Found .eeprom section, no need to search further
+        }
+    }
+    // Print the hex and eep data
+    LOG(".hex file size: ");
+    LOG(*hexUsage);
+    LOGLN(" bytes");
+
+    LOG(".eep file size: ");
+    LOG(*eepUsage);
+    LOGLN(" bytes");
+
 }
 
 bool ELF_parser::parseELF(const uint8_t* data, const size_t dataSize, char* chipName, size_t *chipNameSize, char* hexData, size_t *hexDataSize, char* eepData, size_t *eepDataSize, size_t *hexUsage, size_t *eepUsage){
@@ -153,5 +196,15 @@ bool ELF_parser::parseELF(const uint8_t* data, const size_t dataSize, char* chip
 
     // Generate hex and eep files
     generateHexAndEepFiles(data, dataSize, &header, hexData, hexDataSize, eepData, eepDataSize, hexUsage, eepUsage);
+    return true;
+}
+
+bool ELF_parser::getInfo(const uint8_t* data, const size_t dataSize, String &chipName, size_t *hexUsage, size_t *eepUsage){
+    ElfHeader header;
+    std::memcpy(&header, data, sizeof(ElfHeader));
+    // Check if chip matches expected
+    chipName = getSectionBodyUTF8(data, dataSize, &header, ".note.gnu.avr.deviceinfo");
+
+    getHexEepUsage(data, dataSize, &header, hexUsage, eepUsage);
     return true;
 }

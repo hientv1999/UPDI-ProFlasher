@@ -4,6 +4,8 @@
 #include <Arduino.h>
 #include <cstring>
 
+#define FW_VERSION        "1.0.1"
+
 #define DEVICE_NAME       "UPDI-ProFlasher"
 #define DEVICE_ID         "0"
 

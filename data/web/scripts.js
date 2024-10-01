@@ -4,14 +4,13 @@ function pageBusy(busy){
         document.body.style.pointerEvents = 'none';
         document.body.style.opacity = '0.5'; // Dim the screen
         // Create a loading cell
-        const loadingCell = document.createElement('td');
-        loadingCell.className = "loading"; // Add a class for styling
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
+        const loadingCell = document.createElement('div');
+        loadingCell.className = "spinner"; // Add a class for styling
 
         // Insert the loading cell into the usage section
         const usageSection = document.querySelector('.usage-section'); // Adjust as needed
         usageSection.appendChild(loadingCell);
-        // Hide the usage barsss
+        // Hide the usage bar
         const usageBar = document.getElementById('usageBar');
         if (usageBar) {
             usageBar.style.display = 'none'; // Hide the usage bar
@@ -25,9 +24,13 @@ function pageBusy(busy){
         document.body.style.opacity = '1'; // Restore opacity
         
         // Remove the loading cell from the usage section
-        const loadingCells = document.querySelectorAll('.loading');
+        const spinnerCells = document.querySelectorAll('.spinner');
+        spinnerCells.forEach(cell => cell.remove()); // Remove all loading cells
+        
+        const loadingCells = document.querySelectorAll('.initialLoading');
         loadingCells.forEach(cell => cell.remove()); // Remove all loading cells
         
+
         // Restore the usage bar and text
         const usageBar = document.getElementById('usageBar');
         if (usageBar) {
@@ -38,7 +41,123 @@ function pageBusy(busy){
         if (usageText) {
             usageText.style.display = 'block'; // Show the usage text again
         }
+
+
     }
+}
+
+function uploadingBusy(busy){
+    const uploadSections = document.querySelectorAll('#uploadSection');
+    
+    uploadSections.forEach(uploadSection => {
+        uploadSection.style.display = busy ? 'none' : 'block'; // Toggle display based on busy state
+    });
+}
+
+function updateTable(fileDataArray, selectedFile) {
+    const fileList = document.getElementById('fileList'); // Get tbody element of the file table
+
+    // Clear the current table content
+    fileList.innerHTML = "";
+
+    // Loop through the provided file data array to populate the table
+    fileDataArray.forEach(fileData => {
+        addFileToTable(
+            fileData.fileName,  // File name
+            fileData.fileSize,  // File size in bytes
+            fileData.hexSize,   // .hex size
+            fileData.eepSize,   // .eep size
+            fileData.chipName   // Chip name
+        );
+    });
+
+    // Highlight the selected row
+    const rows = fileList.querySelectorAll('tr'); // Get all table rows
+    rows.forEach(row => {
+        const nameCell = row.querySelector('td'); // Get the first cell which contains the firmware name
+        if (nameCell && nameCell.textContent === selectedFile) {
+            selectFile(row); // Use the selectFile function to highlight the matching row
+        }
+    });
+}
+
+function updateRow(response){
+    // Get the table body element
+    const fileList = document.getElementById("fileList");
+
+    // Get all rows in the file list
+    const rows = fileList.querySelectorAll('tr'); // Get all table rows
+
+    // Loop through each row to find the one matching the file name
+    for (let i = 0; i < rows.length; i++) {
+        const cells = rows[i].querySelectorAll("td");
+
+        // Assuming the first cell contains the file name
+        if (cells.length > 0 && cells[0].innerText === response.fileName) {
+            // Update the cells with the new data
+            cells[1].innerText = formatBytes(response.fileSize) + " Bytes"; // Update size
+            cells[2].innerText = formatBytes(response.hexSize) + " Bytes"; // Update flash size
+            cells[3].innerText = formatBytes(response.eepSize) + " Bytes"; // Update EEPROM size
+            cells[4].innerText = response.chipName; // Update chip name if available
+            return; // Exit the function once the row is found and updated
+        }
+    }
+}
+
+function addFileToTable(fileName, fileSize, hexValue, eepValue, chipName) {
+    const fileList = document.getElementById('fileList'); // Get tbody
+
+    // Create a new row and cells
+    const newRow = document.createElement('tr');
+    newRow.onclick = function() { sendSelectFile(this); };
+
+    const nameCell = document.createElement('td');
+    nameCell.textContent = fileName;
+    newRow.appendChild(nameCell);
+
+    const sizeCell = document.createElement('td');
+    sizeCell.textContent = formatBytes(fileSize) + " Bytes"; // Format file size
+    newRow.appendChild(sizeCell);
+
+    if (hexValue === null){
+        const loadingCell = document.createElement('td');
+        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
+        newRow.appendChild(loadingCell);
+    } else {
+        const hexCell = document.createElement('td');
+        hexCell.textContent = formatBytes(hexValue) + " Bytes"; // Updated to accept hex value
+        newRow.appendChild(hexCell);
+    }
+    
+    if (eepValue === null){
+        const loadingCell = document.createElement('td');
+        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
+        newRow.appendChild(loadingCell);
+    } else {
+        const eepCell = document.createElement('td');
+        eepCell.textContent = formatBytes(eepValue) + " Bytes"; // Updated to accept eep value
+        newRow.appendChild(eepCell);
+    }
+    
+    if (chipName === null){
+        const loadingCell = document.createElement('td');
+        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
+        newRow.appendChild(loadingCell);
+    } else {
+        const chipCell = document.createElement('td');
+        chipCell.textContent = chipName; // Updated to accept chip name
+        newRow.appendChild(chipCell);
+    }
+    
+
+    const deleteCell = document.createElement('td');
+    deleteCell.className = "delete-icon";
+    deleteCell.innerHTML = "🗑️";
+    deleteCell.onclick = function(event) { deleteFile(event, fileName); };
+    newRow.appendChild(deleteCell);
+
+    // Append the new row to the file list
+    fileList.appendChild(newRow);
 }
 
 function openTab(tabName, element) {
@@ -52,10 +171,75 @@ function openTab(tabName, element) {
     element.classList.add('active');
 }
 
-function selectFile(row) {
+function selectFile(row){
     const rows = document.querySelectorAll('#fileList tr');
     rows.forEach(r => r.classList.remove('selected'));
     row.classList.add('selected');
+}
+
+function fetchInitialData() {
+    // Show loading indication
+    pageBusy(true);
+    uploadingBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('GET', '/initialData', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            // Parse the response JSON
+            const response = JSON.parse(xhr.responseText);
+
+            const debugMode = response.debugMode; // Debug mode status
+
+            updateTable(response.firmwareArray, response.selectedFirmware);
+            updateUsageBar(response.usedSpace, response.totalSpace); // Update with used and total bytes
+            document.getElementById('debugToggle').checked - response.debug;
+            updateFirmwareVersion("Current Firmware Version: " + response.fwVersion);
+            // You can now update your UI or perform further actions based on the data
+        } else {
+            alert('Failed to fetch initial data');
+        }
+        pageBusy(false); // Reset the page state
+        uploadingBusy(false);
+    };
+
+    xhr.onerror = function() {
+        alert('Error occurred during the request');
+        pageBusy(false); // Reset the page state
+        uploadingBusy(false);
+    };
+
+    xhr.send();
+}
+
+function sendSelectFile(row) {
+    pageBusy(true);
+    // Get the selected file name from the row
+    const selectedFileName = row.querySelector('td').innerText; // Assuming the file name is in the first <td> of the row
+
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/selectFile', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            // Update the selected file
+            selectFile(row);
+        } else {
+            alert('Failed to select the file');
+        }
+        pageBusy(false); // Reset the page state
+    };
+
+    xhr.onerror = function() {
+        alert('Error occurred during the request');
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        sel: selectedFileName  // Use the selected file name from the row
+    }));
 }
 
 function deleteFile(event, fileName) {
@@ -68,22 +252,55 @@ function deleteFile(event, fileName) {
         const rowIndex = Array.from(rows).indexOf(row); // Find the index of the row to be deleted
         const selectedRow = document.querySelector('#fileList .selected'); // Get the currently selected row
         const isSelectedRow = selectedRow === row; // Check if the deleted row is the selected one
+        let selectedFileName = ""; // Initialize as null
 
         row.remove(); // Remove the row from the table
 
         // Automatically select the nearest file after deletion
-        if (isSelectedRow){
-            const row_count = rows.length-1;
+        if (isSelectedRow) {
+            const row_count = rows.length - 1;
             if (row_count > 1) { // Ensure there's at least one row left
                 const nearestRow = (rowIndex > 0) ? rows[rowIndex - 1] : rows[rowIndex]; // Select the row above if available
                 selectFile(nearestRow); // Highlight the nearest file
-            } else {
+                selectedFileName = nearestRow.querySelector('td').innerText; // Get the selected file name
+            } else if (rows.length > 1) {
                 selectFile(rows[1]); // If only one row remains, select it
+                selectedFileName = rows[1].querySelector('td').innerText; // Get the selected file name
             }
+        } else {
+            // Keep the currently selected file if the deleted row is not the selected one
+            selectedFileName = selectedRow.querySelector('td').innerText; // Set the name of the still selected file, or empty if none
         }
+        
         pageBusy(true);
+
+        // Send AJAX request to ESP32 to delete the file from LittleFS
+        const xhr = new XMLHttpRequest();
+        xhr.open('POST', '/deleteFile', true);
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+        xhr.onload = function() {
+            if (xhr.status === 200) {
+                // Parse the response JSON
+                const response = JSON.parse(xhr.responseText);
+                // Update the storage usage in the progress bar
+                updateUsageBar(response.usedSpace, response.totalSpace);
+            } else {
+                alert('Failed to delete the file');
+            }
+            pageBusy(false); // Reset the page state
+        };
+
+        xhr.onerror = function() {
+            alert('Error occurred during the request');
+            pageBusy(false); // Reset the page state
+        };
+
+        // Ensure the selected file name is always packed into the request
+        xhr.send(JSON.stringify({ 
+            del: fileName, 
+            sel: selectedFileName  // Use an empty string if selectedFileName is null
+        }));
     }
-    // Add code to handle file deletion in LittleFS here
 }
 
 function formatBytes(num) {
@@ -91,6 +308,8 @@ function formatBytes(num) {
 }
 
 function updateUsageBar(usedBytes, totalBytes) {
+    usedSpace = usedBytes;
+    totalSpace = totalBytes;
     const percentageUsed = (usedBytes / totalBytes) * 100;
     const usageFill = document.getElementById('usageFill');
 
@@ -103,7 +322,7 @@ function updateUsageBar(usedBytes, totalBytes) {
 
     // Update the usage text with formatted numbers
     const usageText = document.getElementById('usageText');
-    usageText.innerHTML = `${Math.round(percentageUsed)}% Used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
+    usageText.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
 }
 
 function interpolateColor(percentage) {
@@ -140,146 +359,223 @@ function interpolateColor(percentage) {
 function checkFileRequirement(file){
     // Check file format
     if (!file.name.endsWith('.elf')) {
-        alert('Invalid file format. Please upload a .elf file.');
+        alert('Invalid file format. Please upload an .elf file');
         return false;
     }
 
     // Check file size limit
     if (file.size > 150000) {
-        alert('File size exceeds the limit of 150,000 bytes.');
+        alert('File size exceeds the limit of 150,000 bytes');
         return false;
     }
+
+    if (usedSpace + file.size > totalSpace){
+        alert('File size exceeds the device remaining storage capacity');
+        return false;
+    }
+
+    const fileList = document.getElementById("fileList");
+    const rows = fileList.querySelectorAll('tr'); // Get all table rows
+    // Loop through each row to find the matching file name
+    for (let i = 0; i < rows.length; i++) {
+        const cells = rows[i].querySelectorAll("td");
+
+        // Assuming the first cell contains the file name
+        if (cells.length > 0 && cells[0].innerText === file.name) {
+            alert('File already exists. Please choose a different file');
+            return false;
+        }
+    }
+    return true;
 }
 
 function handleFileInput(event) {
     const files = event.target.files; // Get the files from the input
-    processFiles(files); // Call the function to process the files
-}
 
-// Function to process files
-function processFiles(files) {
-    // Loop through each file and process it
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i]; // Get each file
-
-        if (checkFileRequirement(file) === false){
-            continue;       // move to next files
-        }
-
-        addFileToTable(file.name, file.size, null, null, null); 
-        pageBusy(true);
+    // Check if more than one file is selected
+    if (files.length > 1) {
+        alert("Only one file upload is allowed at a time. Please select a single file.");
+        return; // Exit the function if more than one file is selected
     }
+
+    // Call the function to process the single file
+    processFile(files[0]); // Process the first (and only) file
 }
 
-function uploadFile(event) {
+function processFile(file) {
+    // Check if the file meets the requirements
+    if (!checkFileRequirement(file)) {
+        return; // Exit if the file doesn't meet the requirements
+    }
+    // Create a FormData object and add the file
+    const formData = new FormData();
+    formData.append('file', file);
+    // Add the file details to the table
+    addFileToTable(file.name, file.size, null, null, null);
+    // Proceed to upload the file
+    uploadFile(formData);
+}
+
+function uploadFile(formData) {
+    // Create a new XMLHttpRequest
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/uploadFile', true); // Change the endpoint as necessary
+
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            // Parse the JSON response from the server
+            const response = JSON.parse(xhr.responseText);
+
+            updateRow(response);
+
+            // Update the storage usage bar based on the response
+            updateUsageBar(response.usedSpace, response.totalSpace);
+        } else {
+            // Handle the server response for file already existing or any other error
+            const errorResponse = JSON.parse(xhr.responseText);
+            alert(`Error: ${errorResponse.error}`); // Display the error message from the server
+            xhr.abort(); // Abort the upload if the file already exists
+        }
+        // Reset the page state when the upload is finished
+        pageBusy(false);
+        uploadingBusy(false);
+    };
+
+    
+    xhr.onerror = function() {
+        alert('Error occurred during the upload request');
+        pageBusy(false); // Reset the page state in case of an error
+        uploadingBusy(false);
+    };
+
+    // Set the page to busy state while the upload is in progress
+    pageBusy(true);
+    uploadingBusy(true);
+
+    // Send the FormData object containing the file
+    xhr.send(formData);
+}
+
+function dragFileHandle(event) {
     event.preventDefault(); // Prevent default behavior of the drop event
 
     const files = event.dataTransfer.files; // Get the files from the drop event
 
-    // Loop through each file and process it
-    for (let i = 0; i < files.length; i++) {
-        const file = files[i]; // Get each file
+    // Check if more than one file is selected
+    if (files.length > 1) {
+        alert("Only one file upload is allowed at a time. Please select a single file.");
+        return; // Exit the function if more than one file is selected
+    }
 
-        if (checkFileRequirement(file) === false){
-            continue;       // move to next files
+    // Call the function to process the single file
+    processFile(files[0]); // Process the first (and only) file
+}
+
+function updateFirmwareVersion(version) {
+    const firmwareVersionElement = document.getElementById('firmwareVersion');
+    if (firmwareVersionElement) {
+        firmwareVersionElement.textContent = version; // Update the displayed firmware version
+    }
+}
+
+// Handle file selection from the file input
+function handleFirmwareInput(event) {
+    const files = event.target.files; // Get the files from the input
+
+    // Check if more than one file is selected
+    if (files.length > 1) {
+        alert("Only one file upload is allowed at a time. Please select a single file.");
+        return; // Exit the function if more than one file is selected
+    }
+    
+    uploadDeviceFirmware(files[0]);
+}
+
+// Upload firmware via drag-and-drop or file input
+function updateDeviceFirmware(event) {
+    event.preventDefault(); // Prevent default behavior of the drop event
+    const files = event.dataTransfer.files; // Get the files from the drop event
+    if (files.length > 1) {
+        alert("Only one file upload is allowed at a time. Please select a single file.");
+        return; // Exit the function if more than one file is selected
+    }
+    uploadDeviceFirmware(files[0]);
+}
+
+
+// Common function to upload firmware with the selected file
+function uploadDeviceFirmware(file) {
+    if (file.size > 2000000) {
+        alert('File size exceeds the limit of 2,000,000 bytes');
+        return;
+    }
+
+    if (!file.name.endsWith('.bin')) {
+        alert('Invalid file format. Please upload a .bin file');
+        return ;
+    }
+    pageBusy(true);
+    uploadingBusy(true);
+    const formData = new FormData();
+    formData.append('file', file);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/updateDeviceFirmware', true);
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            alert('Firmware is updated successfully. You can close this');
+            // Optionally update the UI or show a success message
+        } else {
+            alert('Failed to update firmware');
         }
-        
-        addFileToTable(file.name, file.size, null, null, null); 
-        pageBusy(true);
-    }
+        pageBusy(false);
+        uploadingBusy(false);
+    };
+
+    xhr.onerror = function() {
+        pageBusy(false);
+        uploadingBusy(false);
+        alert('Error occurred during the firmware update');
+    };
+
+    // Send the file data
+    xhr.send(formData);
 }
 
-function addFileToTable(fileName, fileSize, hexValue, eepValue, chipName) {
-    const fileList = document.getElementById('fileList'); // Get tbody
+function toggleDebugMode() {
+    const debugToggle = document.getElementById('debugToggle');
+    const originalState = debugToggle.checked; // Store the original state
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/debugMode', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
 
-    // Create a new row and cells
-    const newRow = document.createElement('tr');
-    newRow.onclick = function() { selectFile(this); };
-
-    const nameCell = document.createElement('td');
-    nameCell.textContent = fileName;
-    newRow.appendChild(nameCell);
-
-    const sizeCell = document.createElement('td');
-    sizeCell.textContent = formatBytes(fileSize) + " Bytes"; // Format file size
-    newRow.appendChild(sizeCell);
-
-    if (hexValue === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.className = "loading"; // Add a class for styling
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const hexCell = document.createElement('td');
-        hexCell.textContent = formatBytes(hexValue) + " Bytes";; // Updated to accept hex value
-        newRow.appendChild(hexCell);
-    }
-    
-    if (eepValue === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.className = "loading"; // Add a class for styling
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const eepCell = document.createElement('td');
-        eepCell.textContent = formatBytes(eepValue) + " Bytes";; // Updated to accept eep value
-        newRow.appendChild(eepCell);
-    }
-    
-    if (chipName === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.className = "loading"; // Add a class for styling
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const chipCell = document.createElement('td');
-        chipCell.textContent = chipName; // Updated to accept chip name
-        newRow.appendChild(chipCell);
-    }
-    
-
-    const deleteCell = document.createElement('td');
-    deleteCell.className = "delete-icon";
-    deleteCell.innerHTML = "🗑️";
-    deleteCell.onclick = function(event) { deleteFile(event, fileName); };
-    newRow.appendChild(deleteCell);
-
-    // Append the new row to the file list
-    fileList.appendChild(newRow);
-}
-
-function updateTable(fileDataArray, selectedFile) {
-    const fileList = document.getElementById('fileList'); // Get tbody element of the file table
-
-    // Clear the current table content
-    fileList.innerHTML = "";
-
-    // Loop through the provided file data array to populate the table
-    fileDataArray.forEach(fileData => {
-        addFileToTable(
-            fileData.fileName,  // File name
-            fileData.fileSize,  // File size in bytes
-            fileData.hexSize,   // .hex size
-            fileData.eepSize,   // .eep size
-            fileData.chipName   // Chip name
-        );
-    });
-
-    // Highlight the selected row
-    const rows = fileList.querySelectorAll('tr'); // Get all table rows
-    rows.forEach(row => {
-        const nameCell = row.querySelector('td'); // Get the first cell which contains the firmware name
-        if (nameCell && nameCell.textContent === selectedFile) {
-            selectFile(row); // Use the selectFile function to highlight the matching row
+        } else {
+            alert('Failed to toggle debug mode');
+            debugToggle.checked = !originalState; // Revert to the original state on error
         }
-    });
+        pageBusy(false); // Reset the page state
+    };
+
+    xhr.onerror = function() {
+        alert('Error occurred during the request');
+        debugToggle.checked = !originalState; // Revert to the original state on error
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        debug: debugToggle.checked  // Use the selected file name from the row
+    }));
 }
+
 
 document.getElementById('fileInput').addEventListener('change', handleFileInput);
 document.getElementById('dropArea').addEventListener('click', function() {
     document.getElementById('fileInput').click(); // Trigger the file input click
 });
-document.getElementById('fileInput').addEventListener('change', handleFirmwareInput);
+document.getElementById('firmwareInput').addEventListener('change', handleFirmwareInput);
 document.getElementById('firmwareDropArea').addEventListener('click', function() {
     document.getElementById('firmwareInput').click(); // Trigger the file input click
 });
@@ -291,59 +587,16 @@ document.getElementById('dropArea').addEventListener('dragleave', (event) => {
     event.preventDefault();
 });
 
-function updateFirmwareVersion(version) {
-    const firmwareVersionElement = document.getElementById('firmwareVersion');
-    if (firmwareVersionElement) {
-        firmwareVersionElement.textContent = version; // Update the displayed firmware version
-    }
-}
+document.getElementById('firmwareDropArea').addEventListener('dragover', (event) => {
+    event.preventDefault();
+});
+document.getElementById('firmwareDropArea').addEventListener('dragleave', (event) => {
+    event.preventDefault();
+});
 
-// Handle file selection from the file input
-function handleFirmwareInput(event) {
-    const files = event.target.files; // Get the selected files
-    if (files.length > 0) {
-        uploadFirmwareWithFiles(files[0]); // Call the upload function with the selected file
-    }
-}
+let usedSpace = 0;
+let totalSpace = 0;
+// Call the function to fetch initial data when the page loads
+window.onload = fetchInitialData;
 
-// Upload firmware via drag-and-drop or file input
-function uploadFirmware(event) {
-    event.preventDefault(); // Prevent default behavior of the drop event
-    const files = event.dataTransfer.files; // Get the files from the drop event
-    if (files.length > 0) {
-        uploadFirmwareWithFiles(files[0]); // Call the upload function with the dropped file
-    }
-}
 
-// Common function to upload firmware with the selected file
-function uploadFirmwareWithFiles(file) {
-    if (file && file.name.endsWith('.bin')) { // Check if it's an .bin file
-
-        // Add your upload logic here
-    } else {
-        alert('Please upload a valid .bin firmware file.');
-    }
-}
-
-const fileDataArray = [
-    {
-        fileName: 'file1.elf',
-        fileSize: 145000,  // Size in bytes
-        hexSize: 24000,    // .hex size in bytes
-        eepSize: 2000,     // .eep size in bytes
-        chipName: 'ATmega328P'
-    },
-    {
-        fileName: 'file2.elf',
-        fileSize: 148500,  // Size in bytes
-        hexSize: 23000,    // .hex size in bytes
-        eepSize: 1500,     // .eep size in bytes
-        chipName: 'ATmega2560'
-    }
-];
-
-// Call the function to refresh the table with all data ready
-updateTable(fileDataArray, fileDataArray[0]["fileName"]);
-// Example usage
-updateUsageBar(4000, 5000); // Update with used and total bytes
-updateFirmwareVersion("2.1.1");

@@ -384,30 +384,37 @@ void setup() {
   String fileList[MAX_FILE_IN_FOLDER];
   uint8_t fileCount;
   Storage* storage = new Storage();
-  
+  ELF_parser *elf = new ELF_parser();
   if (storage->listFilesInFolder(FIRMWARE_FOLDER, fileList, &fileCount)){
     if (fileCount > 0){
       firmwareName = storage->getSelectedFileName();
       if (firmwareName == ""){
         // no firmware hasn't been selected. Choose 1st of the list for now
         firmwareName = fileList[0];
-        storage->updateSelectedFileName(firmwareName);
+        storage->updateSelectedFirmware(firmwareName);
       }
       LOG("\nOpening file ");
       LOGLN(firmwareName);
       // Parse the ELF file into .hex and .eep files
-      ELF_parser *elf = new ELF_parser();
+      
       // data preparation
       uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
       hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
       eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
       expectedChipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
       size_t elfDataSize, hexUsage, eepUsage;
-      if (storage->readFile("firmware", firmwareName, elfFile, &elfDataSize)){
-        elf->parseELF(elfFile, elfDataSize, expectedChipName, &chipNameSize, 
-                      hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
-        LOGF("This firmware is for %s\n", expectedChipName);
+      if (!storage->readFile("firmware", firmwareName, elfFile, &elfDataSize)){
+        // some how selected firmware disappear. Choose another firmware for now
+        firmwareName = fileList[0];
+        storage->updateSelectedFirmware(firmwareName);
+        LOGF("Select a differnt firmware %s", firmwareName.c_str());
+        LOG("\nOpening file ");
+        LOGLN(firmwareName);
+        storage->readFile("firmware", firmwareName, elfFile, &elfDataSize);
       }
+      elf->parseELF(elfFile, elfDataSize, expectedChipName, &chipNameSize, 
+                      hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
+      LOGF("This firmware is for %s\n\n", expectedChipName);
       free(elfFile);
       // free(hexFile);
       // free(eepFile);
@@ -422,8 +429,7 @@ void setup() {
   }
 
   // size_t usedBytes, totalBytes;
-  // float usedPercentage;
-  // storage->getUsage(&usedBytes, &totalBytes, &usedPercentage);
+  // storage->getUsage(&usedBytes, &totalBytes);
 
   // device ready
   if (!device_ready && !wifi_mode){
@@ -433,7 +439,7 @@ void setup() {
     // programmer mode
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   } else {
-    Website* website = new Website();
+    Website* website = new Website(storage, elf);
     website->start(serverEvent);
     // WiFi mode
     ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);

@@ -38,9 +38,11 @@ class ELF_parser{
         String getSectionBodyUTF8(const uint8_t* data, size_t dataSize, const ElfHeader* header, const String& targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, size_t dataSize, const SectionHeader& section, uint32_t& startAddress);
         void generateHexAndEepFiles(const uint8_t* data, size_t dataSize, const ElfHeader* header, char* hexData, size_t *hexDataSize, char* eepData, size_t *eepDataSize, size_t *hexUsage, size_t *eepUsage);
+        void getHexEepUsage(const uint8_t* data, size_t dataSize, const ElfHeader* header, size_t *hexUsage, size_t *eepUsage);
     public:
         explicit ELF_parser(){};
         bool parseELF(const uint8_t* data, const size_t dataSize, char* chipName, size_t *chipNameSize, char* hexData, size_t *hexDataSize, char* eepData, size_t *eepDataSize, size_t *hexUsage, size_t *eepUsage);
+        bool getInfo(const uint8_t* data, const size_t dataSize, String &chipName, size_t *hexUsage, size_t *eepUsage);
 };
 
 #endif

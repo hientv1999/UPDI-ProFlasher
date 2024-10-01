@@ -14,7 +14,7 @@
 
   <nav>
       <a href="#" id="fileManagerTab" class="active" onclick="openTab('file-manager', this)">File Manager</a>
-      <a href="#" id="firmwareUpdateTab" onclick="openTab('firmware-update', this)">Firmware Update</a>
+      <a href="#" id="DeviceSettingsTab" onclick="openTab('device-settings', this)">Device Settings</a>
   </nav>
 
   <div id="file-manager" class="tab-content active-content">
@@ -31,60 +31,50 @@
                   </tr>
               </thead>
               <tbody id="fileList">
-                  <tr onclick="selectFile(this)">
-                      <td>config.hex</td>
-                      <td>2048 Bytes</td>
-                      <td>2048 Bytes</td>
-                      <td>1024 Bytes</td>
-                      <td>ATmega328</td>
-                      <td class="delete-icon" onclick="deleteFile(event, 'config.hex')">🗑️</td>
-                  </tr>
-                  <tr onclick="selectFile(this)">
-                      <td>data.eep</td>
-                      <td>2048 Bytes</td>
-                      <td>512 Bytes</td>
-                      <td>256 Bytes</td>
-                      <td>ATmega328</td>
-                      <td class="delete-icon" onclick="deleteFile(event, 'data.eep')">🗑️</td>
-                  </tr>
-                  <tr onclick="selectFile(this)">
-                      <td>logfile.hex</td>
-                      <td>2048 Bytes</td>
-                      <td>4096 Bytes</td>
-                      <td>2048 Bytes</td>
-                      <td>ATmega2560</td>
-                      <td class="delete-icon" onclick="deleteFile(event, 'logfile.hex')">🗑️</td>
+                  <tr class="initialoading">
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
                   </tr>
               </tbody>
           </table>
       </div>
 
-      <div class="upload-section">
-        <div id="dropArea" class="drop-area" ondrop="uploadFile(event)" ondragover="event.preventDefault()">
+      <div class="upload-section" id="uploadSection" style="display: none">
+        <div id="dropArea" class="drop-area" ondrop="dragFileHandle(event)">
           <p>Drag or click here to select file to program (150,000 Bytes maximum)</p>
-          <input type="file" id="fileInput" accept=".elf" multiple style="display: none;" />
+          <input type="file" id="fileInput" accept=".elf" style="display: none;" />
         </div>
-    </div>
+      </div>
 
       <div class="usage-section">
           <h3>Storage Usage</h3>
-          <div id="usageBar" class="usage-bar">
+          <div id="usageBar" class="usage-bar" style="display:none">
             <div id="usageFill" class="usage-fill"></div>
           </div>
-          <p id="usageText"></p>
+          <p id="usageText" style="display:none"></p>
       </div>
   </div>
 
-  <div id="firmware-update" class="tab-content">
-    <div id="firmwareVersionSection">
-      <h4>Current Firmware Version:</h4>
-      <p id="firmwareVersion">1.0.0</p> <!-- Display the current firmware version here -->
-    </div>  
-    <div class="upload-section">
-        <h3>Upload Firmware</h3>
-        <div id="firmwareDropArea" class="drop-area" ondrop="uploadFirmware(event)" ondragover="event.preventDefault()">
-            Drag or click here to select firmware to update
-            <input type="file" id="firmwareInput" accept=".bin" multiple style="display: none;" />
+  <div id="device-settings" class="tab-content">
+    <!-- Debug Mode Toggle Switch -->
+    <div class="debug-mode-section">
+      <h3>Debug Mode</h3>
+      <label class="switch">
+        <input type="checkbox" id="debugToggle" onclick="toggleDebugMode()">
+        <span class="slider round"></span>
+      </label>
+  </div>
+
+    <div class="upload-section" id="uploadSection">
+        <h3>Update Firmware</h3>
+        <p id="firmwareVersion">Current Firmware Version: 1.0.0</p> <!-- Display the current firmware version here -->
+        <div id="firmwareDropArea" class="drop-area" ondrop="updateDeviceFirmware(event)">
+          <p>Drag or click here to select firmware to update</p>
+          <input type="file" id="firmwareInput" accept=".bin" style="display: none;" />
         </div>
     </div>
   </div>
@@ -96,6 +86,5 @@
   </footer>
 
   <script src="scripts.js"></script>
-
 </body>
 </html>

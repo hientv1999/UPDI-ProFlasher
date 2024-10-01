@@ -6,6 +6,12 @@
 #include <DNSServer.h>
 #include <esp_wifi.h>			//Used for mpdu_rx_disable android workaround
 #include <LittleFS.h>
+#include "storage.hpp"
+#include "elf_parser.hpp"
+#include "ArduinoJson.h"
+#include <Update.h>
+
+extern bool debug_mode;
 
 enum class ServerEvent {
     CONNECTED,
@@ -17,11 +23,13 @@ class Website{
     private:
         static DNSServer dnsServer;
         AsyncWebServer* website;
-
+        static Storage* storage;
+        static ELF_parser* elf_parser;
         // Private IP configuration
         IPAddress local_IP;
         IPAddress gateway;
         IPAddress subnet;
+        
 
         // Callback function pointer for handling WiFi events
         static void (*eventCallback)(ServerEvent event);
@@ -29,8 +37,16 @@ class Website{
 
         static TimerHandle_t processDNSRequestTimer;
         static void onTimerCallback(TimerHandle_t xTimer);
+
+        static void parseFirmwareData(void *parameter);
+        static void parseOneFirmwareData(void *parameter);
+        static void handleInitialDataRequest(AsyncWebServerRequest *request);
+        static void handleFileUpload(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final);
+        static void handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final);
     public:
-        explicit Website(){
+        explicit Website(Storage* storagePtr, ELF_parser* elfParserPtr){
+            Website::storage = storagePtr;   // Assign the static member
+            Website::elf_parser = elfParserPtr;  // Assign the static member
             // Initialize the web server
             website = new AsyncWebServer(80);
 

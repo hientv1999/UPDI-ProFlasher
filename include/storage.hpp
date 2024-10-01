@@ -32,10 +32,13 @@ class Storage {
             
         };
         bool listFilesInFolder(String folder, String fileList[], uint8_t* fileCount);
-        void updateSelectedFileName(String firmwareName);
+        bool isFirmwareNameUnique(String fileName);
+        void updateSelectedFirmware(String fileName);
         String getSelectedFileName();
+        void deleteFirmware(String fileName);
         bool readFile(String folderName, String fileName, uint8_t* fileData, size_t* fileSize);
-        void getUsage(size_t* usedBytes, size_t* totalBytes, float* usedPercentage);
+        void writeChunkFirmwareFile(String fileName, uint8_t* fileData, size_t len);
+        void getUsage(size_t* usedBytes, size_t* totalBytes);
         
 };
 

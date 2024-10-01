@@ -38,12 +38,38 @@ bool Storage::listFilesInFolder(String folder, String fileList[], uint8_t* fileC
   return true;
 }
 
-void Storage::updateSelectedFileName(String firmwareName){
-    preferences.putString(SELECTED_FIRMWARE, firmwareName);
+bool Storage::isFirmwareNameUnique(String fileName){
+    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+    if (LittleFS.exists(fullPath)) {
+        LOGF("File %s already exists in firmware folder\n", fullPath.c_str());
+        return false; // File already exists, so it's not unique
+    }
+    return true;
+}
+
+void Storage::updateSelectedFirmware(String fileName){
+    LOGF("update selected fileware to %s\n", fileName.c_str());
+    preferences.putString(SELECTED_FIRMWARE, fileName);
 }
 
 String Storage::getSelectedFileName(){
     return preferences.getString(SELECTED_FIRMWARE, "");
+}
+
+void Storage::deleteFirmware(String fileName){
+    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+
+    // Check if the file exists before trying to delete it
+    if (LittleFS.exists(fullPath)) {
+        // Attempt to delete the file
+        if (LittleFS.remove(fullPath)) {
+            LOGF("%s is deleted\n",fullPath.c_str());
+        } else {
+            LOGF("Failed to delete file %s\n", fullPath.c_str());
+        }
+    } else {
+        LOGF("File %s not found\n", fullPath.c_str());
+    }
 }
 
 bool Storage::readFile(String folderName, String fileName, uint8_t* fileData, size_t* fileSize){
@@ -59,13 +85,12 @@ bool Storage::readFile(String folderName, String fileName, uint8_t* fileData, si
     // Open the file
     File file = LittleFS.open(file_directory, "r");
     if (!file) {
-        LOG(file_directory);
-        LOGLN(" - Failed to open file for reading");
+        LOGF("Failed to open file %s for reading\n", folderName.c_str());
         return false;
     }
     // Get the file size
     *fileSize = file.size();
-    LOGF("This file contains %d bytes\n", *fileSize);
+    LOGF("File %s contains %d bytes\n", folderName.c_str(), *fileSize);
 
     if (*fileSize > MAX_ELF_SIZE){
         LOGLN("File size is too big");
@@ -79,9 +104,23 @@ bool Storage::readFile(String folderName, String fileName, uint8_t* fileData, si
     return true;
 }
 
-void Storage::getUsage(size_t* usedBytes, size_t* totalBytes, float* usedPercentage){
+void Storage::writeChunkFirmwareFile(String fileName, uint8_t* fileData, size_t len) {
+    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+    // Open the file for appending
+    File file = LittleFS.open(fullPath, "a"); // Use "a" for append mode
+    // Check if the file is opened successfully
+    if (!file) {
+        LOGF("Failed to open file for appending: %s\n", fullPath.c_str());
+        return; // Handle error if necessary
+    }
+    // Write data to the file
+    size_t bytesWritten = file.write(fileData, len);
+    // Close the file
+    file.close();
+}
+
+void Storage::getUsage(size_t* usedBytes, size_t* totalBytes){
     *totalBytes = LittleFS.totalBytes();
     *usedBytes = LittleFS.usedBytes();
-    *usedPercentage = (*usedBytes)*100.0/(*totalBytes);
-    LOGF("%.2f %% usage (%.2f / %.2f KB)\n", *usedPercentage, *usedBytes/1024.0, *totalBytes/1024.0);
+    LOGF("%.2f %% usage (%.2f / %.2f KB)\n", (*usedBytes)*100.0/(*totalBytes), *usedBytes/1024.0, *totalBytes/1024.0);
 }
