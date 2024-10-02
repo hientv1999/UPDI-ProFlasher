@@ -9,14 +9,12 @@ TimerHandle_t Website::processDNSRequestTimer;
 void Website::handleWiFiEvent(WiFiEvent_t event) {
     switch (event) {
         case ARDUINO_EVENT_WIFI_AP_STACONNECTED:
-            LOGLN("Someone is connected to WiFi");
             if (eventCallback){
                 eventCallback(ServerEvent::CONNECTED);
             }
             xTimerStart(processDNSRequestTimer, 0);
             break;
         case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
-            LOGLN("Someone is disconnected from WiFi");
             if (eventCallback){
                 eventCallback(ServerEvent::DISCONNECTED);
             }
@@ -223,7 +221,6 @@ void Website::start(void (*callback)(ServerEvent event)){
 	website->on("/favicon.ico", [](AsyncWebServerRequest *request) { request->send(404); });	// webpage icon
 
     website->on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-		LOGLN("Someone is accessing website");
         if (eventCallback){
             eventCallback(ServerEvent::ACCESSED);
         }

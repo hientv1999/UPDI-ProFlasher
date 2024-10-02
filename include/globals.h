@@ -41,10 +41,9 @@ QueueHandle_t screenQueue;
 bool debug_mode = false;
 bool wifi_mode = true;
 bool usb_connected = false;
-String connectedDeviceName;
 String localIP;
 bool charging = false;
-uint8_t battery_level = 0;
+int8_t battery_level = 0;
 bool device_ready = false;
 bool enter_prog = false;
 bool skip = false;
@@ -77,6 +76,7 @@ screen_t current_screen;
 } while (0)
 
 #define get_next_screen() (xQueueReceive(screenQueue, &current_screen, 0) == pdTRUE)
+#define check_next_screen() (xQueuePeek(screenQueue, &current_screen, 0) == pdTRUE)
 
 int compareStrings(const char* expect, const char* actual) {
     // Convert both strings to lowercase

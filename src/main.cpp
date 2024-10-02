@@ -19,14 +19,17 @@ LED *led;
 void serverEvent(ServerEvent event){
   switch (event){
     case ServerEvent::CONNECTED:
+      LOGLN("Someone is connected to WiFi");
       ADD_SCREEN(screenWindow::WIFI_CONNECTED);
     break;
 
     case ServerEvent::DISCONNECTED:
+      LOGLN("Someone is disconnected from WiFi");
       ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
     break;
 
     case ServerEvent::ACCESSED:
+      LOGLN("Someone is accessing website");
       ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
     break;
   }
@@ -176,6 +179,9 @@ void screen_task(void *arg){
   uint8_t frame = 0;
   uint16_t cursor1, cursor2,cursor3, cursor4;
   for (;;){
+    // LOGF("Free heap memory: %d bytes\n", ESP.getFreeHeap());
+    // LOGF("Max heap block: %d bytes\n", ESP.getMaxAllocHeap());
+    screen->clearDisplay();
     switch (current_screen.screen){
       case screenWindow::WELCOME:
         skip = false;
@@ -252,7 +258,6 @@ void screen_task(void *arg){
           }
           
         } else {
-          screen->clearDisplay();
           screen->displayFinishProgramIcon(last_programming_status);
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
             screen->showStatusBar();
@@ -271,12 +276,11 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::WIFI_UNCONNECTED:
-        connectedDeviceName = "Unknown device";
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->displayWiFi(frame);
-          screen->printScrollVerticalTextInRestrictedArea(WIFI_NAME , 0, SCREEN_WIDTH, 16, 16+(SCREEN_HEIGHT-16)/2, cursor1);
-          screen->printScrollVerticalTextInRestrictedArea(WIFI_PASS , 0, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, SCREEN_HEIGHT, cursor2);
+          screen->printScrollHorizontalTextInRestrictedArea(WIFI_NAME, 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/4, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea(WIFI_PASS, 48, SCREEN_WIDTH, 16+3*(SCREEN_HEIGHT-16)/4, cursor2);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -284,35 +288,36 @@ void screen_task(void *arg){
 
       case screenWindow::WIFI_CONNECTED:
         xLastWakeTime = xTaskGetTickCount();
-        while(!get_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+        while(!check_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
           screen->showStatusBar();
           screen->displayLoading(frame);
-          screen->printScrollVerticalTextInRestrictedArea((connectedDeviceName + " is connecting").c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea("A device is connecting", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         xLastWakeTime = xTaskGetTickCount();
-        while(!get_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+        while(!check_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
           screen->showStatusBar();
           screen->displayLoading(frame);
-          screen->printScrollVerticalTextInRestrictedArea("still loading" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea("Still loading", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        while(!get_next_screen()){
+        while(!check_next_screen()){
           screen->showStatusBar();
           screen->displayLoading(frame);
-          screen->printScrollVerticalTextInRestrictedArea(localIP.c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea(localIP.c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
+        get_next_screen();
       break;
 
       case screenWindow::BROWSER_ACCESSED:
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->displayAccessed(frame);
-          screen->printScrollVerticalTextInRestrictedArea((connectedDeviceName + " is connected").c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea("Continue on the website", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }

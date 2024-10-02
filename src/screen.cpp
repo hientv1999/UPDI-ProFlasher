@@ -1,6 +1,6 @@
 #include "screen.hpp"
 extern bool wifi_mode, debug_mode, usb_connected, charging;
-extern uint8_t battery_level;
+extern int8_t battery_level;
 
 uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
     uint16_t index = 0;
@@ -282,12 +282,20 @@ void Screen::showStatusBar(){
     display->drawRoundRect(0 ,2, 20, 12, 1, SSD1306_WHITE);
     display->fillRect(20, 4, 1, 8, SSD1306_WHITE);
     display->fillRect(1, 3, 18*battery_level/100, 10, SSD1306_WHITE);
-    // charge icon
-    if (charging){
-        display->drawBitmap(SCREEN_WIDTH-34-16*status_count+4, 0, charging_status, 16, 16, SSD1306_WHITE);
+    
+    if (battery_level>0){
+        // charge icon
+        if (charging){
+            display->drawBitmap(SCREEN_WIDTH-34-16*status_count+4, 0, charging_status, 16, 16, SSD1306_WHITE);
+        }
+        u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
+        u8g2.print(String(battery_level)+"%");
+    } else {
+        // crossbar
+        display->drawLine(1, 3, 19, 13, SSD1306_WHITE);
+        display->drawLine(19, 3, 1, 13, SSD1306_WHITE);
     }
-    u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
-    u8g2.print(String(battery_level));
+    
 }
 
 void Screen::displayFinishProgramIcon(bool success){
