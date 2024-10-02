@@ -27,7 +27,7 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 
-#define MAX_ELF_SIZE        150000
+#define MAX_ELF_SIZE        100000
 #define MAX_HEX_SIZE        32768
 #define MAX_EEP_SIZE        1024
 #define MAX_CHIP_NAME       32

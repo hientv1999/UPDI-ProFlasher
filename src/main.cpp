@@ -197,10 +197,13 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::READY_TO_PROGRAM:
+        {
+        int dotIndex = String(firmwareName).lastIndexOf('.');
+        String shortenFirmwareName = (dotIndex > 0) ? String(firmwareName).substring(0, dotIndex) : firmwareName;
         if (!debug_mode){
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(shortenFirmwareName.c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -214,7 +217,7 @@ void screen_task(void *arg){
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
         }
-        
+        }
       break;
 
 
@@ -261,14 +264,14 @@ void screen_task(void *arg){
           screen->displayFinishProgramIcon(last_programming_status);
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 48, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
           // wait until next screen
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 48, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }

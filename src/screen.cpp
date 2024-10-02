@@ -295,7 +295,7 @@ void Screen::showStatusBar(){
         display->drawLine(1, 3, 19, 13, SSD1306_WHITE);
         display->drawLine(19, 3, 1, 13, SSD1306_WHITE);
     }
-    
+    display->drawFastHLine(0, 15, SCREEN_WIDTH, SSD1306_WHITE);
 }
 
 void Screen::displayFinishProgramIcon(bool success){
