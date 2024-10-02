@@ -5,11 +5,12 @@
 
 
 String firmwareName;
+uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
 char* hexFile;
 char* eepFile;
 char* expectedChipName;
 
-size_t hexDataSize, eepDataSize, chipNameSize;
+size_t bufferSize, hexDataSize, eepDataSize, chipNameSize;
 byte image_pagesize = 64;
 uint16_t chipsize = 8192;
 byte eeprom_pagesize = 128;

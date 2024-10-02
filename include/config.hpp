@@ -27,6 +27,7 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 
+#define MAX_DATA_BUFFER_SIZE    40000
 #define MAX_ELF_SIZE        100000
 #define MAX_HEX_SIZE        32768
 #define MAX_EEP_SIZE        1024

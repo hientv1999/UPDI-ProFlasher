@@ -392,8 +392,8 @@ void setup() {
   String fileList[MAX_FILE_IN_FOLDER];
   uint8_t fileCount;
   Storage* storage = new Storage();
-  ELF_parser *elf = new ELF_parser();
-  if (storage->listFilesInFolder(FIRMWARE_FOLDER, fileList, &fileCount)){
+  ELF_parser *elf = new ELF_parser(storage);
+  if (storage->listFilesInFolder(FIRMWARE_FOLDER, fileList, fileCount)){
     if (fileCount > 0){
       firmwareName = storage->getSelectedFileName();
       if (firmwareName == ""){
@@ -402,32 +402,31 @@ void setup() {
         storage->updateSelectedFirmware(firmwareName);
       }
       LOG("\nOpening file ");
-      LOGLN(firmwareName);
-      // Parse the ELF file into .hex and .eep files
-      
+      LOGLN(firmwareName);      
       // data preparation
-      uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
       hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
       eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
       expectedChipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-      size_t elfDataSize, hexUsage, eepUsage;
-      if (!storage->readFile("firmware", firmwareName, elfFile, &elfDataSize)){
+      size_t fileSize, hexUsage, eepUsage;
+      if (!storage->readFileSize("firmware", firmwareName, fileSize)){
         // some how selected firmware disappear. Choose another firmware for now
+        LOGF("Selected firmware %s doesn't exist", firmwareName.c_str());
         firmwareName = fileList[0];
         storage->updateSelectedFirmware(firmwareName);
-        LOGF("Select a differnt firmware %s", firmwareName.c_str());
-        LOG("\nOpening file ");
-        LOGLN(firmwareName);
-        storage->readFile("firmware", firmwareName, elfFile, &elfDataSize);
+        LOGF("Select a different firmware %s", firmwareName.c_str());
+      } else {
+        if (fileSize == 0){
+          // empty data file, need to be removed and select a different file here
+          LOGF("Selected firmware %s is empty", firmwareName.c_str());
+          storage->deleteFirmware(firmwareName);
+          firmwareName = fileList[0];
+          storage->updateSelectedFirmware(firmwareName);
+          LOGF("Select a different firmware %s", firmwareName.c_str());
+        }
       }
-      elf->parseELF(elfFile, elfDataSize, expectedChipName, &chipNameSize, 
-                      hexFile, &hexDataSize, eepFile, &eepDataSize, &hexUsage, &eepUsage);
+      elf->parseELF("firmware", firmwareName, expectedChipName, chipNameSize, 
+                      hexFile, hexDataSize, eepFile, eepDataSize, hexUsage, eepUsage);
       LOGF("This firmware is for %s\n\n", expectedChipName);
-      free(elfFile);
-      // free(hexFile);
-      // free(eepFile);
-      // free(expectedChipName);
-
       device_ready = true;
     } else {
       LOGLN("No firmware found");
@@ -435,9 +434,6 @@ void setup() {
   } else {
     LOGLN("Unexpected error when opening firmware folder");
   }
-
-  // size_t usedBytes, totalBytes;
-  // storage->getUsage(&usedBytes, &totalBytes);
 
   // device ready
   if (!device_ready && !wifi_mode){
@@ -447,6 +443,11 @@ void setup() {
     // programmer mode
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   } else {
+    // clean up RAM
+    free(hexFile);
+    free(eepFile);
+    free(expectedChipName);
+
     Website* website = new Website(storage, elf);
     website->start(serverEvent);
     // WiFi mode
@@ -463,7 +464,7 @@ void loop(){};
 //    _Clip on JLG board to start programming automatically from sleep mode
 //    _Unclip will sleep the device and change LED back to flashing green
 //    _Reset + hold prog button to enter WiFi mode (busy LED solid on) while not programming
-//    _Exit WiFi mode on 5-sec long press or auto exit after 15 minutes
+//    _Exit WiFi mode via website or 5-sec long press or auto exit after 15 minutes
 
 // LED patterns:
 //          _Solid Blue:  WiFi mode

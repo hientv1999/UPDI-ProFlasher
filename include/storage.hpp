@@ -31,14 +31,17 @@ class Storage {
             preferences.begin(DEVICE_NAME, false);
             
         };
-        bool listFilesInFolder(String folder, String fileList[], uint8_t* fileCount);
-        bool isFirmwareNameUnique(String fileName);
-        void updateSelectedFirmware(String fileName);
+
+        void updateSelectedFirmware(const String fileName);
         String getSelectedFileName();
-        void deleteFirmware(String fileName);
-        bool readFile(String folderName, String fileName, uint8_t* fileData, size_t* fileSize);
-        void writeChunkFirmwareFile(String fileName, uint8_t* fileData, size_t len);
-        void getUsage(size_t* usedBytes, size_t* totalBytes);
+
+        bool listFilesInFolder(const String folderName, String fileList[], uint8_t &fileCount);
+        bool isFirmwareNameUnique(const String fileName);
+        void deleteFirmware(const String fileName);
+        bool readFileSize(const String folderName, const String fileName, size_t &fileSize);
+        bool readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead);
+        void writeChunkFirmwareFile(const String fileName, uint8_t* fileData, size_t len);
+        void getUsage(size_t &usedBytes, size_t &totalBytes);
         
 };
 

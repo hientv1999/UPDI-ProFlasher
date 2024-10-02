@@ -2,6 +2,10 @@
 #define ELF_PARSER_H
 
 #include "config.hpp"
+#include "storage.hpp"
+
+extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
+extern size_t bufferSize;
 
 struct ElfHeader {
     unsigned char e_ident[16];
@@ -35,14 +39,17 @@ struct SectionHeader {
 
 class ELF_parser{
     private:
-        String getSectionBodyUTF8(const uint8_t* data, size_t dataSize, const ElfHeader* header, const String& targetSectionName);
-        void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, size_t dataSize, const SectionHeader& section, uint32_t& startAddress);
-        void generateHexAndEepFiles(const uint8_t* data, size_t dataSize, const ElfHeader* header, char* hexData, size_t *hexDataSize, char* eepData, size_t *eepDataSize, size_t *hexUsage, size_t *eepUsage);
-        void getHexEepUsage(const uint8_t* data, size_t dataSize, const ElfHeader* header, size_t *hexUsage, size_t *eepUsage);
+        String getSectionBodyUTF8(const uint8_t* data, const ElfHeader* header, const String& targetSectionName);
+        void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
+        bool generateHexAndEepFiles(const String folderName, const String fileName, const ElfHeader* header, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage);
+        void getHexEepUsage(const String folderName, const String fileName, const ElfHeader* header, size_t &hexUsage, size_t &eepUsage);
+        static Storage* storage;
     public:
-        explicit ELF_parser(){};
-        bool parseELF(const uint8_t* data, const size_t dataSize, char* chipName, size_t *chipNameSize, char* hexData, size_t *hexDataSize, char* eepData, size_t *eepDataSize, size_t *hexUsage, size_t *eepUsage);
-        bool getInfo(const uint8_t* data, const size_t dataSize, String &chipName, size_t *hexUsage, size_t *eepUsage);
+        explicit ELF_parser(Storage* storagePtr){
+            ELF_parser::storage = storagePtr;
+        };
+        bool parseELF(const String folderName, const String fileName,  char* chipName, size_t &chipNameSize, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage);
+        bool getInfo(const String folderName, const String fileName, char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage);
 };
 
 #endif

@@ -31,31 +31,31 @@ void Website::parseFirmwareData(void *parameter) {
 
     String firmwareArray[MAX_FILE_IN_FOLDER];
     uint8_t firmwareCount;
-    storage->listFilesInFolder(FIRMWARE_FOLDER, firmwareArray, &firmwareCount);
+    storage->listFilesInFolder(FIRMWARE_FOLDER, firmwareArray, firmwareCount);
 
-    JsonArray firmwareList = doc.createNestedArray("firmwareArray");
+    JsonArray firmwareList = doc["firmwareArray"].to<JsonArray>();
     for (int i = 0; i < firmwareCount; i++) {
-        JsonObject firmwareItem = firmwareList.createNestedObject();
+        JsonObject firmwareItem = firmwareList.add<JsonObject>();
 
-        uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
-        String chipName;
-        size_t elfDataSize, hexUsage, eepUsage;
-        if (storage->readFile("firmware", firmwareArray[i], elfFile, &elfDataSize)) {
-            elf_parser->getInfo(elfFile, elfDataSize, chipName, &hexUsage, &eepUsage);
+        char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
+        size_t fileSize, chipNameSize, hexUsage, eepUsage;
+        if (storage->readFileSize("firmware", firmwareArray[i], fileSize)) {
+            elf_parser->getInfo("firmware", firmwareArray[i], chipName, chipNameSize, hexUsage, eepUsage);
 
             firmwareItem["fileName"] = firmwareArray[i];   // File name
-            firmwareItem["fileSize"] = elfDataSize;        // File size in bytes
+            firmwareItem["fileSize"] = fileSize;        // File size in bytes
             firmwareItem["hexSize"] = hexUsage;            // .hex size
             firmwareItem["eepSize"] = eepUsage;            // .eep size
             firmwareItem["chipName"] = chipName;           // Chip name
         }
-        free(elfFile); // Free memory after usage
+        free(chipName);
     }
 
-    // Add more data
+    size_t usedSpace, totalSpace;
+    storage->getUsage(usedSpace, totalSpace);
     doc["selectedFirmware"] = storage->getSelectedFileName();
-    doc["usedSpace"] = LittleFS.usedBytes();
-    doc["totalSpace"] = LittleFS.totalBytes();
+    doc["usedSpace"] = usedSpace;
+    doc["totalSpace"] = totalSpace;
     doc["debugMode"] = debug_mode;
     doc["fwVersion"] = FW_VERSION;
 
@@ -110,23 +110,24 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     if (final) {
         LOGF("File %s uploaded successfully\n", fileName.c_str());
         JsonDocument doc;
-        uint8_t* elfFile = (uint8_t*)malloc(MAX_ELF_SIZE * sizeof(uint8_t));
-        String chipName;
-        size_t elfDataSize, hexUsage, eepUsage;
+        char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
+        size_t fileSize, chipNameSize, hexUsage, eepUsage;
         // Read the ELF file using the correct filename
-        if (storage->readFile("firmware", fileName, elfFile, &elfDataSize)) {
-            elf_parser->getInfo(elfFile, elfDataSize, chipName, &hexUsage, &eepUsage);
+        if (storage->readFileSize("firmware", fileName, fileSize)) {
+            elf_parser->getInfo("firmware", fileName, chipName, chipNameSize, hexUsage, eepUsage);
 
             doc["fileName"] = fileName;           // File name
-            doc["fileSize"] = elfDataSize;       // File size in bytes
+            doc["fileSize"] = fileSize;       // File size in bytes
             doc["hexSize"] = hexUsage;           // .hex size
             doc["eepSize"] = eepUsage;           // .eep size
             doc["chipName"] = chipName;          // Chip name
         }
-        free(elfFile); // Free memory after usage
-        // Add more data
-        doc["usedSpace"] = LittleFS.usedBytes();
-        doc["totalSpace"] = LittleFS.totalBytes();
+        free(chipName); // Free memory after usage
+        
+        size_t usedSpace, totalSpace;
+        storage->getUsage(usedSpace, totalSpace);
+        doc["usedSpace"] = usedSpace;
+        doc["totalSpace"] = totalSpace;
         // Serialize and send the response
         String response;
         serializeJson(doc, response);
@@ -252,7 +253,7 @@ void Website::start(void (*callback)(ServerEvent event)){
                 return;
             }
             // Check if the required parameters exist
-            if (doc.containsKey("del") && doc.containsKey("sel")) {
+            if (doc["del"].is<String>() && doc["sel"].is<String>()) {
                 // Get the parameters from the JSON
                 String deletedFileName = doc["del"];
                 String selectedFileName = doc["sel"];
@@ -260,7 +261,7 @@ void Website::start(void (*callback)(ServerEvent event)){
                 storage->updateSelectedFirmware(selectedFileName);
                 // Prepare the JSON response
                 size_t usedSpace, totalSpace;
-                storage->getUsage(&usedSpace, &totalSpace);
+                storage->getUsage(usedSpace, totalSpace);
                 doc.clear();  // Clear the previous JSON
                 doc["usedSpace"] = usedSpace;
                 doc["totalSpace"] = totalSpace;
@@ -287,7 +288,7 @@ void Website::start(void (*callback)(ServerEvent event)){
                 return;
             }
             // Check if the required parameters exist
-            if (doc.containsKey("sel")) {
+            if (doc["sel"].is<String>()) {
                 // Get the parameters from the JSON
                 String selectedFileName = doc["sel"];
                 storage->updateSelectedFirmware(selectedFileName);
@@ -317,7 +318,7 @@ void Website::start(void (*callback)(ServerEvent event)){
                 return;
             }
             // Check if the required parameters exist
-            if (doc.containsKey("debug")) {
+            if (doc["sel"].is<bool>()) {
                 // Get the parameters from the JSON
                 debug_mode = doc["debug"];
                 String response;
