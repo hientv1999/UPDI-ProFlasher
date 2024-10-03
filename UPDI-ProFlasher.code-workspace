@@ -10,7 +10,10 @@
 			"cstring": "cpp",
 			"*.tcc": "cpp",
 			"random": "cpp",
-			"new": "cpp"
+			"new": "cpp",
+			"array": "cpp",
+			"string": "cpp",
+			"string_view": "cpp"
 		}
 	}
 }

@@ -88,6 +88,7 @@ bool Storage::readFileSize(const String folderName, const String fileName, size_
     }
     // Get the file size
     fileSize = file.size();
+    LOGF("File size is %d bytes\n", fileSize);
     return true;
 }
 

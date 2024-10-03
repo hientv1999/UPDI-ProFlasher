@@ -1,26 +1,29 @@
 #include "elf_parser.hpp"
 
 Storage* ELF_parser::storage;
+String ELF_parser::folderName;
+String ELF_parser::fileName;
 
-String ELF_parser::getSectionBodyUTF8(const uint8_t* data, const ElfHeader* header, const String& targetSectionName){
+String ELF_parser::getSectionBodyUTF8(const ElfHeader* header, const String& targetSectionName){
     String result;
     // Read Section Header Table
     for (size_t i = 0; i < header->e_shnum; ++i) {
-        SectionHeader section;
-        std::memcpy(&section, data + header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader));
 
+        SectionHeader section;
+        storage->readFileBuffer(folderName, fileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), bufferSize);
         // Retrieve the section name from the string table
         SectionHeader strtab;
-        std::memcpy(&strtab, data + header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader));
-        const char* sectionName = reinterpret_cast<const char*>(data + strtab.sh_offset + section.sh_name);
+        storage->readFileBuffer(folderName, fileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), bufferSize);
 
+        char sectionName[32]; // Adjust this buffer size if needed
+        storage->readFileBuffer(folderName, fileName, strtab.sh_offset + section.sh_name, MAX_CHIP_NAME, reinterpret_cast<uint8_t*>(sectionName), bufferSize);
         if (targetSectionName == sectionName) {
+            char data[MAX_CHIP_NAME];
+            storage->readFileBuffer(folderName, fileName, section.sh_offset, MAX_CHIP_NAME, reinterpret_cast<uint8_t*>(data), bufferSize);
             // Collect UTF-8 strings while ignoring single non-zero hex values
-            for (size_t j = 1; j < section.sh_size - 1; ++j) {
-                unsigned char byte = data[section.sh_offset + j];
-                
-                if (byte != 0 && 
-                    (data[section.sh_offset + j - 1] != 0 || data[section.sh_offset + j + 1] != 0)) {
+            for (size_t j = 1; j < MAX_CHIP_NAME - 1; ++j) {
+                unsigned char byte = data[j];
+                if (byte != 0 && (data[j - 1] != 0 || data[j + 1] != 0)) {
                     result += static_cast<char>(byte);
                 }
             }
@@ -70,7 +73,7 @@ void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const 
     }
 }
 
-bool ELF_parser::generateHexAndEepFiles(const String folderName, const String fileName, const ElfHeader* header, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage){
+bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage){
     uint32_t startAddressHex = 0x0000; // Starting address for .hex
     uint32_t startAddressEep = 0x0000; // Starting address for .eep
 
@@ -153,7 +156,7 @@ bool ELF_parser::generateHexAndEepFiles(const String folderName, const String fi
     return true;
 }
 
-void ELF_parser::getHexEepUsage(const String folderName, const String fileName, const ElfHeader* header, size_t &hexUsage, size_t &eepUsage){
+void ELF_parser::getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_t &eepUsage){
     hexUsage = 0;
     eepUsage = 0;
     // Array for .hex sections
@@ -210,28 +213,31 @@ void ELF_parser::getHexEepUsage(const String folderName, const String fileName, 
 
 }
 
-bool ELF_parser::parseELF(const String folderName, const String fileName,  char* chipName, size_t &chipNameSize, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage){
+void ELF_parser::loadFile(const String folder, const String file){
+    folderName = folder;
+    fileName = file;
+}
+
+bool ELF_parser::parseELF(char* chipName, size_t &chipNameSize, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage){
     ElfHeader header;
-    storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), bufferData, bufferSize);
-    std::memcpy(&header, bufferData, bufferSize);
+    storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize);
     // Check if chip matches expected
-    String decodedChipName = getSectionBodyUTF8(bufferData, &header, ".note.gnu.avr.deviceinfo");
+    String decodedChipName = getSectionBodyUTF8(&header, ".note.gnu.avr.deviceinfo");
     strcpy(chipName, decodedChipName.c_str());
     chipNameSize = decodedChipName.length();
 
     // Generate hex and eep files
-    return generateHexAndEepFiles(folderName, fileName, &header, hexData, hexDataSize, eepData, eepDataSize, hexUsage, eepUsage);
+    return generateHexAndEepFiles(&header, hexData, hexDataSize, eepData, eepDataSize, hexUsage, eepUsage);
 }
 
-bool ELF_parser::getInfo(const String folderName, const String fileName, char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage){
+bool ELF_parser::getInfo(char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage){
     ElfHeader header;
-    storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), bufferData, bufferSize);
-    std::memcpy(&header, bufferData, bufferSize);
+    storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize);
     // Check if chip matches expected
-    String decodedChipName = getSectionBodyUTF8(bufferData, &header, ".note.gnu.avr.deviceinfo");
+    String decodedChipName = getSectionBodyUTF8(&header, ".note.gnu.avr.deviceinfo");
     strcpy(chipName, decodedChipName.c_str());
     chipNameSize = decodedChipName.length();
 
-    getHexEepUsage(folderName, fileName, &header, hexUsage, eepUsage);
+    getHexEepUsage(&header, hexUsage, eepUsage);
     return true;
 }

@@ -424,8 +424,8 @@ void setup() {
           LOGF("Select a different firmware %s", firmwareName.c_str());
         }
       }
-      elf->parseELF("firmware", firmwareName, expectedChipName, chipNameSize, 
-                      hexFile, hexDataSize, eepFile, eepDataSize, hexUsage, eepUsage);
+      elf->loadFile("firmware", firmwareName);
+      elf->parseELF(expectedChipName, chipNameSize, hexFile, hexDataSize, eepFile, eepDataSize, hexUsage, eepUsage);
       LOGF("This firmware is for %s\n\n", expectedChipName);
       device_ready = true;
     } else {

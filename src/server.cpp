@@ -40,7 +40,8 @@ void Website::parseFirmwareData(void *parameter) {
         char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
         size_t fileSize, chipNameSize, hexUsage, eepUsage;
         if (storage->readFileSize("firmware", firmwareArray[i], fileSize)) {
-            elf_parser->getInfo("firmware", firmwareArray[i], chipName, chipNameSize, hexUsage, eepUsage);
+            elf_parser->loadFile("firmware", firmwareArray[i]);
+            elf_parser->getInfo(chipName, chipNameSize, hexUsage, eepUsage);
 
             firmwareItem["fileName"] = firmwareArray[i];   // File name
             firmwareItem["fileSize"] = fileSize;        // File size in bytes
@@ -114,7 +115,8 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         size_t fileSize, chipNameSize, hexUsage, eepUsage;
         // Read the ELF file using the correct filename
         if (storage->readFileSize("firmware", fileName, fileSize)) {
-            elf_parser->getInfo("firmware", fileName, chipName, chipNameSize, hexUsage, eepUsage);
+            elf_parser->loadFile("firmware", fileName);
+            elf_parser->getInfo(chipName, chipNameSize, hexUsage, eepUsage);
 
             doc["fileName"] = fileName;           // File name
             doc["fileSize"] = fileSize;       // File size in bytes

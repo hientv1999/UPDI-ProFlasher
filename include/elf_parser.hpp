@@ -39,17 +39,19 @@ struct SectionHeader {
 
 class ELF_parser{
     private:
-        String getSectionBodyUTF8(const uint8_t* data, const ElfHeader* header, const String& targetSectionName);
+        static String folderName, fileName;
+        String getSectionBodyUTF8(const ElfHeader* header, const String& targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
-        bool generateHexAndEepFiles(const String folderName, const String fileName, const ElfHeader* header, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage);
-        void getHexEepUsage(const String folderName, const String fileName, const ElfHeader* header, size_t &hexUsage, size_t &eepUsage);
+        bool generateHexAndEepFiles(const ElfHeader* header, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage);
+        void getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_t &eepUsage);
         static Storage* storage;
     public:
         explicit ELF_parser(Storage* storagePtr){
             ELF_parser::storage = storagePtr;
         };
-        bool parseELF(const String folderName, const String fileName,  char* chipName, size_t &chipNameSize, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage);
-        bool getInfo(const String folderName, const String fileName, char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage);
+        void loadFile(const String folder, const String file);
+        bool parseELF(char* chipName, size_t &chipNameSize, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage);
+        bool getInfo(char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage);
 };
 
 #endif
