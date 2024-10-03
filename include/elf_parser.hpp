@@ -40,7 +40,7 @@ struct SectionHeader {
 class ELF_parser{
     private:
         static String folderName, fileName;
-        String getSectionBodyUTF8(const ElfHeader* header, const String& targetSectionName);
+        String getSectionBodyUTF8(const ElfHeader* header, const String targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
         bool generateHexAndEepFiles(const ElfHeader* header, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage);
         void getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_t &eepUsage);

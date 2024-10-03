@@ -3,6 +3,7 @@
 
 #include <Arduino.h>
 #include <cstring>
+#include "esp_task_wdt.h"
 
 #define FW_VERSION        "1.0.1"
 
@@ -27,11 +28,13 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 
-#define MAX_DATA_BUFFER_SIZE    40000
+#define MAX_DATA_BUFFER_SIZE    32768
 #define MAX_ELF_SIZE        100000
 #define MAX_HEX_SIZE        32768
 #define MAX_EEP_SIZE        1024
 #define MAX_CHIP_NAME       32
+#define MAX_SECTION_NAME    64
+#define MAX_NAME_RAW        128
 #define MAX_FILE_IN_FOLDER  20
 
 #define MAX_CLIENT          1           /// only 1 device connect to the WiFi

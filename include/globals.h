@@ -40,7 +40,7 @@ typedef struct {
 QueueHandle_t screenQueue;
 
 bool debug_mode = false;
-bool wifi_mode = false;
+bool wifi_mode = true;
 bool usb_connected = false;
 String localIP;
 bool charging = false;

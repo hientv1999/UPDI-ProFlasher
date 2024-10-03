@@ -454,6 +454,7 @@ void setup() {
     ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
 
   }
+  vTaskDelete(NULL);
 }
 
 void loop(){};

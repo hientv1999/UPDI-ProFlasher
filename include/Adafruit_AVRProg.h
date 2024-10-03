@@ -6,7 +6,7 @@
 #include <avr/pgmspace.h>
 #endif
 #include "Adafruit_UPDIProg.h"
-
+#include <cstring>
 #define VERBOSE 0
 
 #define FUSE_CLOCKSPEED 10000    ///< Fuses need to be programmed slowly

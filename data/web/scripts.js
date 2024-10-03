@@ -364,8 +364,8 @@ function checkFileRequirement(file){
     }
 
     // Check file size limit
-    if (file.size > 150000) {
-        alert('File size exceeds the limit of 150,000 bytes');
+    if (file.size > 500000) {
+        alert('File size exceeds the limit of 500,000 bytes');
         return false;
     }
 

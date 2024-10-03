@@ -228,7 +228,7 @@ bool Adafruit_AVRProg::writeImage(const byte *hextext, uint32_t pagesize,
 
 
   while (pageaddr < chipsize && hextext) {
-    const byte *hextextpos = readImagePage(hextext, pageaddr, pagesize, pageBuffer);
+    std::memcpy(pageBuffer, hextext + pageaddr, pagesize);
     bool blankpage = true;
     for (uint16_t i = 0; i < pagesize; i++) {
       if (pageBuffer[i] != 0xFF)
@@ -238,7 +238,6 @@ bool Adafruit_AVRProg::writeImage(const byte *hextext, uint32_t pagesize,
       if (!flashPage(pageBuffer, flash_start + pageaddr, pagesize))
         return false;
     }
-    hextext = hextextpos;
     pageaddr += pagesize;
   }
   return true;
@@ -356,8 +355,7 @@ bool Adafruit_AVRProg::verifyImage(const byte *hextext) {
   uint8_t buffer1[pagebuffersize], buffer2[pagebuffersize];
 
   while ((pageaddr < chipsize) && hextext) {
-    const byte *hextextpos = readImagePage(hextext, pageaddr, pagebuffersize, buffer1);
-    
+    std::memcpy(buffer1, hextext + pageaddr, pagebuffersize);
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer2, g_updi.config->flash_start + pageaddr, pagebuffersize)) {
       return false;
     }
@@ -367,7 +365,6 @@ bool Adafruit_AVRProg::verifyImage(const byte *hextext) {
         return false;
       }
     }
-    hextext = hextextpos;
     pageaddr += pagebuffersize;
   }
   return true;
@@ -380,7 +377,7 @@ bool Adafruit_AVRProg::verifyEEPROM(const byte *hextext) {
   uint8_t buffer1[pagebuffersize], buffer2[pagebuffersize];
 
   while ((pageaddr < eeprom_size) && hextext) {
-    const byte *hextextpos = readImagePage(hextext, pageaddr, pagebuffersize, buffer1);
+    std::memcpy(buffer1, hextext + pageaddr, pagebuffersize);
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer2, AVR_EEPROM_ADDR + pageaddr, pagebuffersize)) {
       return false;
     }
@@ -390,7 +387,6 @@ bool Adafruit_AVRProg::verifyEEPROM(const byte *hextext) {
         return false;
       }
     }
-    hextext = hextextpos;
     pageaddr += pagebuffersize;
   }
   return true;
@@ -412,8 +408,7 @@ bool Adafruit_AVRProg::flashEEPROM(byte *pagebuff, uint16_t pageaddr,
 bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, uint32_t pagesize, uint32_t chipsize) {
   uint32_t pageaddr = 0;
   while (pageaddr < chipsize && eeprom) {
-    const byte *eeprompos =
-        readImagePage(eeprom, pageaddr, pagesize, pageBuffer);
+    std::memcpy(pageBuffer, eeprom + pageaddr, pagesize);
 
     bool blankpage = true;
     for (uint16_t i = 0; i < pagesize; i++) {
@@ -424,7 +419,6 @@ bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, uint32_t pagesize, uint32
       if (!flashEEPROM(pageBuffer, AVR_EEPROM_ADDR + pageaddr, pagesize))
         return false;
     }
-    eeprom = eeprompos;
     pageaddr += pagesize;
   }
   return true;

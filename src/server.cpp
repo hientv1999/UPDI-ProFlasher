@@ -25,8 +25,19 @@ void Website::handleWiFiEvent(WiFiEvent_t event) {
 }
 
 void Website::parseFirmwareData(void *parameter) {
-    AsyncWebServerRequest *request = (AsyncWebServerRequest *)parameter;
+    
 
+    vTaskDelete(NULL);  // Delete the task once the operation is done
+}
+
+void Website::parseOneFirmwareData(void *parameter) {
+    AsyncWebServerRequest *request = (AsyncWebServerRequest *)parameter;
+    // Get the filename from the request context (stored in the task's parameter)
+    
+    vTaskDelete(NULL);  // Delete the task once the operation is done
+}
+
+void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     JsonDocument doc;
 
     String firmwareArray[MAX_FILE_IN_FOLDER];
@@ -35,6 +46,7 @@ void Website::parseFirmwareData(void *parameter) {
 
     JsonArray firmwareList = doc["firmwareArray"].to<JsonArray>();
     for (int i = 0; i < firmwareCount; i++) {
+        esp_task_wdt_reset();
         JsonObject firmwareItem = firmwareList.add<JsonObject>();
 
         char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
@@ -64,20 +76,6 @@ void Website::parseFirmwareData(void *parameter) {
     String response;
     serializeJson(doc, response);
     request->send(200, "application/json", response);
-
-    vTaskDelete(NULL);  // Delete the task once the operation is done
-}
-
-void Website::parseOneFirmwareData(void *parameter) {
-    AsyncWebServerRequest *request = (AsyncWebServerRequest *)parameter;
-    // Get the filename from the request context (stored in the task's parameter)
-    
-    vTaskDelete(NULL);  // Delete the task once the operation is done
-}
-
-void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
-    // Create a new task for file parsing and data preparation
-    xTaskCreate(parseFirmwareData, "ParseFirmwareTask", 8192, (void *)request, 1, NULL);
 }
 
 void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final) {

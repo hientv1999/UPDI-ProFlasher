@@ -52,7 +52,7 @@ nav a.active {
 .file-list table {
     width: 100%; /* Make table responsive */
     table-layout: auto; /* Allow table layout to adjust */
-    border-collapse: collapse; /* Remove grid lines */
+    /* border-collapse: collapse; */
 }
 .file-list th, .file-list td {
     padding: 0.5rem;
