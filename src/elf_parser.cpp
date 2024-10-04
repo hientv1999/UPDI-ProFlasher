@@ -112,6 +112,8 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, 
         }
     }
 
+    
+
     // Second pass: Generate eep data for .eeprom section
     for (size_t i = 0; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();

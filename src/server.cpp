@@ -40,28 +40,20 @@ void Website::parseOneFirmwareData(void *parameter) {
 void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     JsonDocument doc;
 
-    String firmwareArray[MAX_FILE_IN_FOLDER];
-    uint8_t firmwareCount;
-    storage->listFilesInFolder(FIRMWARE_FOLDER, firmwareArray, firmwareCount);
-
-    JsonArray firmwareList = doc["firmwareArray"].to<JsonArray>();
+    JsonArray firmware_list = doc["firmwareArray"].to<JsonArray>();
     for (int i = 0; i < firmwareCount; i++) {
-        esp_task_wdt_reset();
-        JsonObject firmwareItem = firmwareList.add<JsonObject>();
+        // esp_task_wdt_reset();
+        JsonObject firmwareItem = firmware_list.add<JsonObject>();
 
-        char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-        size_t fileSize, chipNameSize, hexSize, eepSize;
-        if (storage->readFileSize("firmware", firmwareArray[i], fileSize)) {
-            elf_parser->loadFile("firmware", firmwareArray[i]);
-            elf_parser->getInfo(chipName, chipNameSize, hexSize, eepSize);
-
-            firmwareItem["fileName"] = firmwareArray[i];   // File name
-            firmwareItem["fileSize"] = fileSize;        // File size in bytes
-            firmwareItem["hexSize"] = hexSize;            // .hex size
-            firmwareItem["eepSize"] = eepSize;            // .eep size
-            firmwareItem["chipName"] = chipName;           // Chip name
-        }
-        free(chipName);
+        String chipName;
+        size_t hexSize, eepSize;
+        storage->listFirmware();
+        storage->getFirmwareInfo(firmwareList[i], hexSize, eepSize, chipName);
+        firmwareItem["fileName"] = firmwareList[i];   // File name
+        firmwareItem["fileSize"] = hexSize + eepSize + chipName.length();        // File size in bytes
+        firmwareItem["hexSize"] = hexSize;            // .hex size
+        firmwareItem["eepSize"] = eepSize;            // .eep size
+        firmwareItem["chipName"] = chipName;           // Chip name
     }
 
     size_t usedSpace, totalSpace;
@@ -110,18 +102,16 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         LOGF("File %s uploaded successfully\n", fileName.c_str());
         JsonDocument doc;
         char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-        size_t fileSize, chipNameSize, hexSize, eepSize;
+        size_t chipNameSize, hexSize, eepSize;
         // Read the ELF file using the correct filename
-        if (storage->readFileSize("firmware", fileName, fileSize)) {
-            elf_parser->loadFile("firmware", fileName);
-            elf_parser->getInfo(chipName, chipNameSize, hexSize, eepSize);
+        elf_parser->loadFile("firmware", fileName);
+        elf_parser->getInfo(chipName, chipNameSize, hexSize, eepSize);
 
-            doc["fileName"] = fileName;           // File name
-            doc["fileSize"] = fileSize;       // File size in bytes
-            doc["hexSize"] = hexSize;           // .hex size
-            doc["eepSize"] = eepSize;           // .eep size
-            doc["chipName"] = chipName;          // Chip name
-        }
+        doc["fileName"] = fileName;           // File name
+        doc["fileSize"] = hexSize + eepSize + chipNameSize;       // File size in bytes
+        doc["hexSize"] = hexSize;           // .hex size
+        doc["eepSize"] = eepSize;           // .eep size
+        doc["chipName"] = chipName;          // Chip name
         free(chipName); // Free memory after usage
         
         size_t usedSpace, totalSpace;

@@ -44,12 +44,15 @@ class Screen {
                 connection = display->begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
             }
             if (connection){
+                LOGLN("Screen is OK");
                 display->setTextColor(SSD1306_WHITE);
                 display->setTextSize(2);
                 display->setTextWrap(false);
                 display->clearDisplay();
                 display->display();
                 // changeLanguageScreen();
+            } else {
+                LOGLN("Screen is FAILED");
             }
         }
         void refresh();

@@ -35,7 +35,7 @@
 #define MAX_CHIP_NAME       32
 #define MAX_SECTION_NAME    64
 #define MAX_NAME_RAW        128
-#define MAX_FILE_IN_FOLDER  20
+#define MAX_FIRMWARE_COUNT  20
 
 #define MAX_CLIENT          1           /// only 1 device connect to the WiFi
 

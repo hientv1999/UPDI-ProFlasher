@@ -12,6 +12,8 @@
 #include <Update.h>
 
 extern bool debug_mode;
+extern String fimrwareList[MAX_FIRMWARE_COUNT];
+extern uint8_t firmwareCount;
 
 enum class ServerEvent {
     CONNECTED,

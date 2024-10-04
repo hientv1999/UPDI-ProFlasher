@@ -6,16 +6,18 @@
 
 String firmwareName;
 uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
-char* hexFile;
-char* eepFile;
-char* expectedChipName;
+byte* hexFile;
+byte* eepFile;
+String expectedChipName;
 
-size_t bufferSize, hexUsage, eepUsage, chipNameSize;
+size_t bufferSize, hexUsage, eepUsage;
 byte image_pagesize = 64;
 uint16_t chipsize = 8192;
 byte eeprom_pagesize = 128;
 uint8_t eeprom_size = 32;
 
+String firmwareList[MAX_FIRMWARE_COUNT];
+uint8_t firmwareCount;
 uint8_t selected_firmware = 0;
 
 
@@ -40,7 +42,7 @@ typedef struct {
 QueueHandle_t screenQueue;
 
 bool debug_mode = false;
-bool wifi_mode = true;
+bool wifi_mode = false;
 bool usb_connected = false;
 String localIP;
 bool charging = false;
