@@ -212,7 +212,7 @@ void screen_task(void *arg){
             screen->showStatusBar();
             screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 16, 32, cursor1);
             screen->printScrollVerticalTextInRestrictedArea(expectedChipName , 0, SCREEN_WIDTH, 32, 48, cursor2);
-            screen->printScrollVerticalTextInRestrictedArea((".hex: " + String(hexDataSize) + "B | .epp: " + String(eepDataSize) + "B").c_str() , 0, SCREEN_WIDTH, 48, 64, cursor3);
+            screen->printScrollVerticalTextInRestrictedArea((".hex: " + String(hexUsage) + "B | .epp: " + String(eepUsage) + "B").c_str() , 0, SCREEN_WIDTH, 48, 64, cursor3);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -407,7 +407,7 @@ void setup() {
       hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
       eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
       expectedChipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-      size_t fileSize, hexUsage, eepUsage;
+      size_t fileSize;
       if (!storage->readFileSize("firmware", firmwareName, fileSize)){
         // some how selected firmware disappear. Choose another firmware for now
         LOGF("Selected firmware %s doesn't exist", firmwareName.c_str());
@@ -425,7 +425,7 @@ void setup() {
         }
       }
       elf->loadFile("firmware", firmwareName);
-      elf->parseELF(expectedChipName, chipNameSize, hexFile, hexDataSize, eepFile, eepDataSize, hexUsage, eepUsage);
+      elf->parseELF(expectedChipName, chipNameSize, hexFile, eepFile, hexUsage, eepUsage);
       LOGF("This firmware is for %s\n\n", expectedChipName);
       device_ready = true;
     } else {

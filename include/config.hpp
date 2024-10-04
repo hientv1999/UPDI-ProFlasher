@@ -56,8 +56,6 @@
     Serial.println(x, HEX); \
 }
 #define LOGHEX(x) { \
-    Serial.print("0x"); \
-    if ((x) < 16) Serial.print("0"); \
     Serial.print((x), HEX); \
 }
 #define LOGF(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)

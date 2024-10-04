@@ -78,13 +78,11 @@ void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const 
     }
 }
 
-bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage){
+bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, char* eepData, size_t &hexUsage, size_t &eepUsage){
     uint32_t startAddressHex = 0x0000; // Starting address for .hex
     uint32_t startAddressEep = 0x0000; // Starting address for .eep
 
     // Reset global data sizes
-    hexDataSize = 0; // Initialize hex data size
-    eepDataSize = 0; // Initialize eep data size
     hexUsage = 0;
     eepUsage = 0;
     // Array for .hex sections
@@ -105,20 +103,14 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, 
             storage->readFileBuffer(folderName, fileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), bufferSize);
 
             if (strcmp(currentSectionName, sectionName) == 0) {
-                hexUsage += section.sh_size;
+                
                 // Read the section data from the file
-                storage->readFileBuffer(folderName, fileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(hexData + hexDataSize), bufferSize);
-
-                hexDataSize+= section.sh_size;
+                storage->readFileBuffer(folderName, fileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(hexData + hexUsage), bufferSize);
+                hexUsage += section.sh_size;
                 break; // Move to the next section name after finding a match
             }
         }
     }
-    // LOGF("%s\n", hexData);
-    // for (int i=0; i<    hexDataSize; i++){
-    //     LOGF("%s", hexData[i]);
-    // }
-    
 
     // Second pass: Generate eep data for .eeprom section
     for (size_t i = 0; i < header->e_shnum; ++i) {
@@ -135,11 +127,10 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, 
         storage->readFileBuffer(folderName, fileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), bufferSize);
 
         if (strcmp(currentSectionName, ".eeprom") == 0) {
-            eepUsage = section.sh_size;
+            
             // Read the section data from the file
-            storage->readFileBuffer(folderName, fileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(eepData + eepDataSize), bufferSize);
-
-            eepDataSize+= section.sh_size;
+            storage->readFileBuffer(folderName, fileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(eepData + eepUsage), bufferSize);
+            eepUsage = section.sh_size;
             break; // Found .eeprom section, no need to search further
         }
     }
@@ -216,12 +207,12 @@ void ELF_parser::getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_
 }
 
 void ELF_parser::loadFile(const String folder, const String file){
-    LOGF("loading file %s/%s\n", folder, file);
+    LOGLN("loading file ...");
     folderName = folder;
     fileName = file;
 }
 
-bool ELF_parser::parseELF(char* chipName, size_t &chipNameSize, char* hexData, size_t &hexDataSize, char* eepData, size_t &eepDataSize, size_t &hexUsage, size_t &eepUsage){
+bool ELF_parser::parseELF(char* chipName, size_t &chipNameSize, char* hexData, char* eepData, size_t &hexUsage, size_t &eepUsage){
     ElfHeader header;
     storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize);
     // Check if chip matches expected
@@ -230,7 +221,7 @@ bool ELF_parser::parseELF(char* chipName, size_t &chipNameSize, char* hexData, s
     chipNameSize = decodedChipName.length();
 
     // Generate hex and eep files
-    return generateHexAndEepFiles(&header, hexData, hexDataSize, eepData, eepDataSize, hexUsage, eepUsage);
+    return generateHexAndEepFiles(&header, hexData, eepData, hexUsage, eepUsage);
 }
 
 bool ELF_parser::getInfo(char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage){

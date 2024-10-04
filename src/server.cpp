@@ -50,15 +50,15 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
         JsonObject firmwareItem = firmwareList.add<JsonObject>();
 
         char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-        size_t fileSize, chipNameSize, hexUsage, eepUsage;
+        size_t fileSize, chipNameSize, hexSize, eepSize;
         if (storage->readFileSize("firmware", firmwareArray[i], fileSize)) {
             elf_parser->loadFile("firmware", firmwareArray[i]);
-            elf_parser->getInfo(chipName, chipNameSize, hexUsage, eepUsage);
+            elf_parser->getInfo(chipName, chipNameSize, hexSize, eepSize);
 
             firmwareItem["fileName"] = firmwareArray[i];   // File name
             firmwareItem["fileSize"] = fileSize;        // File size in bytes
-            firmwareItem["hexSize"] = hexUsage;            // .hex size
-            firmwareItem["eepSize"] = eepUsage;            // .eep size
+            firmwareItem["hexSize"] = hexSize;            // .hex size
+            firmwareItem["eepSize"] = eepSize;            // .eep size
             firmwareItem["chipName"] = chipName;           // Chip name
         }
         free(chipName);
@@ -110,16 +110,16 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         LOGF("File %s uploaded successfully\n", fileName.c_str());
         JsonDocument doc;
         char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-        size_t fileSize, chipNameSize, hexUsage, eepUsage;
+        size_t fileSize, chipNameSize, hexSize, eepSize;
         // Read the ELF file using the correct filename
         if (storage->readFileSize("firmware", fileName, fileSize)) {
             elf_parser->loadFile("firmware", fileName);
-            elf_parser->getInfo(chipName, chipNameSize, hexUsage, eepUsage);
+            elf_parser->getInfo(chipName, chipNameSize, hexSize, eepSize);
 
             doc["fileName"] = fileName;           // File name
             doc["fileSize"] = fileSize;       // File size in bytes
-            doc["hexSize"] = hexUsage;           // .hex size
-            doc["eepSize"] = eepUsage;           // .eep size
+            doc["hexSize"] = hexSize;           // .hex size
+            doc["eepSize"] = eepSize;           // .eep size
             doc["chipName"] = chipName;          // Chip name
         }
         free(chipName); // Free memory after usage
