@@ -76,6 +76,10 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // Handle file upload
     String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));
     if (index == 0) {
+        upload_perc = 0;
+        bufferSize = 0;
+        memset(bufferData, 0, MAX_DATA_BUFFER_SIZE);
+        ADD_SCREEN(screenWindow::UPLOADING_FIRMWARE);
         file_size = request->contentLength();
         LOGF("Uploading file: %s with total size %d\n", fileName.c_str(), file_size);
         // Check if the file name is unique
@@ -108,10 +112,20 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        storage->writeChunkFirmwareFile(firmwareName, data, len);
+        if (bufferSize + len > MAX_DATA_BUFFER_SIZE){
+            storage->writeChunkFirmwareFile(firmwareName, bufferData, bufferSize);
+            bufferSize = 0;
+        }
+        memcpy(bufferData + bufferSize, data, len);
+        bufferSize += len;
+        upload_perc = uint8_t((uint32_t)(index+len)*100/file_size);
         LOGF("%d / %d bytes\n", index+len, file_size);
     }
     if (final) {
+        if (bufferSize > 0){
+            storage->writeChunkFirmwareFile(firmwareName, bufferData, bufferSize);
+            bufferSize = 0;
+        }
         LOGF("File %s uploaded successfully\n", firmwareName.c_str());
         JsonDocument doc;
         // Interpret the ELF
@@ -119,7 +133,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         elf_parser->parseELF();
         storage->writeProgrammingFile(firmwareName);
         storage->listFirmware();
-
+        ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = firmwareName;
         doc["hexSize"] = hexUsage;           // .hex size
         doc["eepSize"] = eepUsage;           // .eep size
@@ -143,25 +157,27 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
             firmware_size =  request->contentLength();
             LOGF("Uploading firmware with total size %d\n", firmware_size);
         }
-        // Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH, LED_BUSY, HIGH, NULL);
+        update_perc = 0;
+        ADD_SCREEN(screenWindow::UPDATING_DEVICE_FW);
     }
     if (!Update.hasError()) {
         // Write the incoming data to flash
         Update.write(data, len);
+        
         if (final) {
+            ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
             if (Update.end(true)) { // true to set the next reboot
                LOGF("Update Success: %u bytes\n", index + len);
                 // Serialize and send the response
-                String response;
-                serializeJson(doc, response);
-                request->send(200, "application/json", response);
-                ESP.restart();
+                request->send(200);
+                ADD_SCREEN(screenWindow::UPDATE_SUCCESS);
             } else {
                 LOGLN("Update Failed:");
                 request->send(400, "application/json", "{\"error\":\"File already existed\"}");
             }
         } else {
             LOGF("%d / %d bytes\n", index+len, firmware_size);
+            update_perc = uint8_t((uint32_t)(index+len)*100/firmware_size);
         }
     } else {
         LOGLN("Update Failed:");
@@ -178,6 +194,8 @@ void Website::start(void (*callback)(ServerEvent event)){
 	WiFi.mode(WIFI_MODE_AP);
 
     WiFi.setTxPower(WIFI_POWER_19_5dBm); // Maximum power (for better range)
+
+    esp_wifi_set_ps(WIFI_PS_NONE);      // turn off power save mode
 
     // Configure a static IP in AP mode
     WiFi.softAPConfig(local_IP, gateway, subnet);
@@ -224,6 +242,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 	website->on("/favicon.ico", [](AsyncWebServerRequest *request) { request->send(404); });	// webpage icon
 
     website->on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
+        xTimerReset(sleepTimer, 0);
         if (eventCallback){
             eventCallback(ServerEvent::ACCESSED);
         }
@@ -236,16 +255,13 @@ void Website::start(void (*callback)(ServerEvent event)){
     website->on("/scripts.js", HTTP_GET, [](AsyncWebServerRequest *request) {
         request->send(LittleFS, "/web/scripts.js", "application/javascript");
     });
-    website->onNotFound([](AsyncWebServerRequest *request) {
-        LOGLN("Unknown page requested");
-        request->send(404);
-    });
 
     // AJAX handlers
     website->on("/initialData", HTTP_GET, handleInitialDataRequest);
 
     website->on("/deleteFile", HTTP_POST, [&](AsyncWebServerRequest *request){
         LOGLN("Delete request");
+        xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -280,6 +296,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/selectFile", HTTP_POST, [&](AsyncWebServerRequest *request){
         LOGLN("Select request");
+        xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -310,6 +327,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/debugMode", HTTP_POST, [](AsyncWebServerRequest *request){
         LOGLN("debug mode request");
+        xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -319,9 +337,10 @@ void Website::start(void (*callback)(ServerEvent event)){
                 return;
             }
             // Check if the required parameters exist
-            if (doc["sel"].is<bool>()) {
+            if (doc["debug"].is<bool>()) {
                 // Get the parameters from the JSON
                 debug_mode = doc["debug"];
+                storage->updateDebugMode(debug_mode);
                 String response;
                 serializeJson(doc, response);
                 request->send(200, "application/json", response);

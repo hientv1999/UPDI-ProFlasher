@@ -6,13 +6,14 @@
 #include <Preferences.h>
 
 #define SELECTED_FIRMWARE  "selFir"
+#define DEBUG_MODE         "debug"
 #define FIRMWARE_FOLDER    "/firmware"
 
 extern String firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
-extern byte* hexData;
-extern byte* eepData;
+extern byte hexData[MAX_HEX_SIZE];
+extern byte eepData[MAX_EEP_SIZE];
 extern String expectedChipName;
 extern size_t hexUsage;
 extern size_t eepUsage;
@@ -44,6 +45,8 @@ class Storage {
 
         void updateSelectedFirmware(const String fileName);
         String getSelectedFileName();
+        bool getDebugMode();
+        void updateDebugMode(const bool debugMode);
 
         bool listFirmware();
         bool isFirmwareNameUnique(const String fileName);

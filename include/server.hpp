@@ -19,6 +19,13 @@ extern size_t eepUsage;
 extern String expectedChipName;
 extern size_t usedSpace;
 extern size_t totalSpace;
+extern uint8_t upload_perc;
+extern uint8_t update_perc;
+extern QueueHandle_t screenQueue;
+extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
+extern size_t bufferSize;
+extern TimerHandle_t sleepTimer;
+
 enum class ServerEvent {
     CONNECTED,
     DISCONNECTED,

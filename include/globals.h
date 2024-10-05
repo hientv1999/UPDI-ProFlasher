@@ -6,8 +6,8 @@
 
 String firmwareName;
 uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
-byte* hexData;
-byte* eepData;
+byte hexData[MAX_HEX_SIZE];
+byte eepData[MAX_EEP_SIZE];
 String expectedChipName;
 
 size_t bufferSize, hexUsage, eepUsage;
@@ -21,24 +21,9 @@ String firmwareList[MAX_FIRMWARE_COUNT];
 uint8_t firmwareCount;
 uint8_t selected_firmware = 0;
 
+uint8_t upload_perc, update_perc;
 
-enum class screenWindow
-{
-    WELCOME,
-    READY_TO_PROGRAM,
-    NO_CONNECTION,
-    PROGRAM,
-    FINISH_PROGRAM,
-    WIFI_UNCONNECTED,
-    WIFI_CONNECTED,
-    BROWSER_ACCESSED
-};
 
-typedef struct {
-        screenWindow screen;
-        char message[255];
-        uint8_t programming_stage;
-} screen_t;
 
 QueueHandle_t screenQueue;
 
@@ -63,24 +48,8 @@ TaskHandle_t screen_taskTH;
 bool button_state = false;
 screen_t current_screen;
 
-
-#define ADD_SCREEN(window) do { \
-    screen_t event = {(window), "", 0};\
-    xQueueSend(screenQueue, &event, portMAX_DELAY);\
-} while (0)
-
-#define ADD_PROGRAM_SCREEN(stage) do { \
-    screen_t event = {screenWindow::PROGRAM, "", (stage)};\
-    xQueueSend(screenQueue, &event, portMAX_DELAY);\
-} while (0)
-
-#define ADD_FINISH_SCREEN(status) do { \
-    screen_t event = {screenWindow::FINISH_PROGRAM, "", (status)};\
-    xQueueSend(screenQueue, &event, portMAX_DELAY);\
-} while (0)
-
-#define get_next_screen() (xQueueReceive(screenQueue, &current_screen, 0) == pdTRUE)
-#define check_next_screen() (xQueuePeek(screenQueue, &current_screen, 0) == pdTRUE)
+TimerHandle_t sleepTimer;
+TimerHandle_t battLevelTimer;
 
 int compareStrings(const char* expect, const char* actual) {
     // Convert both strings to lowercase
@@ -99,6 +68,26 @@ int compareStrings(const char* expect, const char* actual) {
 
     // Check if actual is a substring of expect
     return strstr(lowerExpect, lowerActual) != NULL;
+}
+
+String formatWithColons(uint32_t number) {
+    String formattedString = String(number); // Convert number to string
+    String result = "";
+    int length = formattedString.length();
+    int count = 0;
+
+    // Loop through the string in reverse
+    for (int i = length - 1; i >= 0; i--) {
+        result = formattedString[i] + result; // Append current character to result
+        count++;
+
+        // Add a colon every 3 digits, but not at the start
+        if (count % 3 == 0 && i != 0) {
+            result = "," + result; // Add colon
+        }
+    }
+
+    return result;
 }
 
 #endif

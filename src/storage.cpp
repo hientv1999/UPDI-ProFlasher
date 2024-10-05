@@ -66,6 +66,15 @@ String Storage::getSelectedFileName(){
     return preferences.getString(SELECTED_FIRMWARE, "");
 }
 
+bool Storage::getDebugMode(){
+    return preferences.getBool(DEBUG_MODE, true);
+}
+
+void Storage::updateDebugMode(const bool debugMode){
+    LOGF("update debug mode to %d\n", debugMode);
+    preferences.putBool(DEBUG_MODE, debugMode);
+}
+
 bool Storage::deleteFirmware(const String fileName){
     String fullPath = String(FIRMWARE_FOLDER) + "/" + fileName;
 
@@ -79,7 +88,7 @@ bool Storage::deleteFirmware(const String fileName){
     File file = dir.openNextFile();
     while (file) {
         String current_fileName = file.name();
-        Serial.printf("Deleting file: %s\n", current_fileName);
+        LOGF("Deleting file: %s\n", current_fileName);
         file.close();
         LittleFS.remove(fullPath + "/" + current_fileName);  // Manually delete each file
 

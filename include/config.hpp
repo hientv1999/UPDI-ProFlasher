@@ -15,18 +15,19 @@
 #define WIFI_CHANNEL      6
 
 #define AVR_POWER         4
-#define LED_PIN           27
 #define PROG_BTN          0
 #define USB_DETECT        15
-
-
+#define LED_RED           16          // error
+#define LED_GREEN         17          // ok
+#define LED_WHITE         32          // busy
 #define RX_UDPI           21
 #define TX_UPDI           22
-
 #define SCL_SCREEN        19 
 #define SDA_SCREEN        18
+#define BATT_ADC          36
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
+#define SLEEP_TIMER_PERIOD_MS           300000
 
 #define MAX_ELF_SIZE        500000
 #define MAX_DATA_BUFFER_SIZE    32768
@@ -47,19 +48,69 @@
   ON_MCU(); \
 } while(0)
 
+enum class screenWindow
+{
+    WELCOME,
+    READY_TO_PROGRAM,
+    NO_CONNECTION,
+    PROGRAM,
+    FINISH_PROGRAM,
+    WIFI_UNCONNECTED,
+    WIFI_CONNECTED,
+    BROWSER_ACCESSED,
+    UPLOADING_FIRMWARE,
+    UPDATING_DEVICE_FW,
+    UPDATE_SUCCESS
+};
 
-#define LOGLN(x) Serial.println(x)
-#define LOG(x) Serial.print(x)
-#define LOGLNHEX(x) { \
-    Serial.print("0x"); \
-    if (x < 16) Serial.print("0"); \
-    Serial.println(x, HEX); \
-}
-#define LOGHEX(x) { \
-    if (x < 16) Serial.print("0"); \
-    Serial.print((x), HEX); \
-}
-#define LOGF(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
+typedef struct {
+        screenWindow screen;
+        char message[255];
+        uint8_t programming_stage;
+} screen_t;
+
+#define ADD_SCREEN(window) do { \
+    screen_t event = {(window), "", 0};\
+    xQueueSend(screenQueue, &event, portMAX_DELAY);\
+} while (0)
+
+#define ADD_PROGRAM_SCREEN(stage) do { \
+    screen_t event = {screenWindow::PROGRAM, "", (stage)};\
+    xQueueSend(screenQueue, &event, portMAX_DELAY);\
+} while (0)
+
+#define ADD_FINISH_SCREEN(status) do { \
+    screen_t event = {screenWindow::FINISH_PROGRAM, "", (status)};\
+    xQueueSend(screenQueue, &event, portMAX_DELAY);\
+} while (0)
+
+#define get_next_screen() (xQueueReceive(screenQueue, &current_screen, 0) == pdTRUE)
+#define check_next_screen() (xQueuePeek(screenQueue, &current_screen, 0) == pdTRUE)
+
+// Toggle this to enable/disable logging
+#define DEBUG_LOG
+
+#ifdef DEBUG_LOG
+  #define LOGLN(x) Serial.println(x)
+  #define LOG(x) Serial.print(x)
+  #define LOGLNHEX(x) { \
+      Serial.print("0x"); \
+      if (x < 16) Serial.print("0"); \
+      Serial.println(x, HEX); \
+  }
+  #define LOGHEX(x) { \
+      if (x < 16) Serial.print("0"); \
+      Serial.print((x), HEX); \
+  }
+  #define LOGF(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)
+#else
+  #define LOGLN(x)    // Disable logging
+  #define LOG(x)      // Disable logging
+  #define LOGLNHEX(x) // Disable logging
+  #define LOGHEX(x)   // Disable logging
+  #define LOGF(fmt, ...)  // Disable logging
+#endif
+
 
 
 #endif

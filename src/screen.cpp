@@ -269,13 +269,13 @@ void Screen::showStatusBar(){
 
     // warning icon
     if (debug_mode){
-        display->drawBitmap(SCREEN_WIDTH-16-16*status_count, 0, debug_icon, 16, 16, SSD1306_WHITE);
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SSD1306_WHITE);
         status_count ++;
     }
 
     // plug status
     if (usb_connected){
-        display->drawBitmap(SCREEN_WIDTH-16-16*status_count, 0, plug_status, 16, 16, SSD1306_WHITE);
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status, 16, 16, SSD1306_WHITE);
         status_count ++;
     }
     // battery and charging status
@@ -286,7 +286,7 @@ void Screen::showStatusBar(){
     if (battery_level>0){
         // charge icon
         if (charging){
-            display->drawBitmap(SCREEN_WIDTH-34-16*status_count+4, 0, charging_status, 16, 16, SSD1306_WHITE);
+            display->drawBitmap(SCREEN_WIDTH-34-20*status_count+4, 0, charging_status, 16, 16, SSD1306_WHITE);
         }
         u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
         u8g2.print(String(battery_level)+"%");
@@ -324,5 +324,19 @@ void Screen::displayAccessed(uint8_t &frame){
     display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
     frame %= sizeof(accessed)/sizeof(accessed[0]);
     display->drawBitmap(0, 16, accessed[frame], 48, 48, SSD1306_WHITE);
+    frame++;  
+}
+
+void Screen::displayUpload(uint8_t &frame){
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    frame %= sizeof(upload)/sizeof(upload[0]);
+    display->drawBitmap(0, 16, upload[frame], 48, 48, SSD1306_WHITE);
+    frame++;  
+}
+
+void Screen::displayUpdate(uint8_t &frame){
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    frame %= sizeof(update)/sizeof(update[0]);
+    display->drawBitmap(0, 16, update[frame], 48, 48, SSD1306_WHITE);
     frame++;  
 }

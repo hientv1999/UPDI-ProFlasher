@@ -64,6 +64,8 @@ class Screen {
         void displayLoading(uint8_t &frame);
         void displayWiFi(uint8_t &frame);
         void displayAccessed(uint8_t &frame);
+        void displayUpload(uint8_t &frame);
+        void displayUpdate(uint8_t &frame);
 };
 
 #endif
