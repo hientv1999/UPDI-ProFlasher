@@ -120,7 +120,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(hexFile,
+    if (!avrprog->writeImage(hexData,
                             pgm_read_byte(&image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
                             pgm_read_word(&chipsize))) {
       LOGLN("Failed!");
@@ -131,7 +131,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexFile)){
+    if (!avrprog->verifyImage(hexData)){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -140,7 +140,8 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(7);
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
-    if (!avrprog->writeEEPROM(eepFile,
+    
+    if (!avrprog->writeEEPROM(eepData,
                             pgm_read_byte(&eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
                             pgm_read_word(&eeprom_size))) {
       LOGLN("Failed!");
@@ -151,7 +152,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepFile)) {
+    if (!avrprog->verifyEEPROM(eepData)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
@@ -400,14 +401,12 @@ void setup() {
         firmwareName = firmwareList[0];
         storage->updateSelectedFirmware(firmwareName);
       }
-      hexFile = (byte*)malloc(MAX_HEX_SIZE * sizeof(byte));
-      eepFile = (byte*)malloc(MAX_EEP_SIZE * sizeof(byte));
-      LOG("\nOpening file ");
-      LOGLN(firmwareName);  
+      hexData = (byte*)malloc(MAX_HEX_SIZE * sizeof(byte));
+      eepData = (byte*)malloc(MAX_EEP_SIZE * sizeof(byte));
       while (!storage->isFirmwareExist(firmwareName)){
-        LOGF("Selected firmware %s doesn't exist or corrupted", firmwareName.c_str());
+        LOGF("Selected firmware %s doesn't exist or corrupted\n", firmwareName.c_str());
         storage->deleteFirmware(firmwareName);
-        LOGF("Deleted firmware %s", firmwareName);
+        LOGF("Deleted firmware %s\n", firmwareName);
         // reload firmware list
         if (!storage->listFirmware()){
           LOGLN("Unexpected error when opening firmware folder");
@@ -434,7 +433,9 @@ void setup() {
     LOGLN("Unexpected error when opening firmware folder");
   }
   if (!noFirmwareFound){
-    storage->readFirmware(firmwareName, hexFile, eepFile, hexUsage, eepUsage, expectedChipName);
+    LOG("\nOpening file ");
+    LOGLN(firmwareName);  
+    storage->readFirmware(firmwareName);
     LOGF("This firmware is for %s\n", expectedChipName.c_str());
     LOGF("Hex size: %d\n", hexUsage);
     LOGF("Eep size: %d\n\n", eepUsage);
@@ -446,12 +447,13 @@ void setup() {
   }
   if (!wifi_mode){
     // programmer mode
+    LOGLN("ready to program");
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   } else {
     // clean up RAM
-    free(hexFile);
-    free(eepFile);
-
+    free(hexData);
+    free(eepData);
+    LOGLN("Initializing website");
     Website* website = new Website(storage, elf);
     website->start(serverEvent);
     // WiFi mode

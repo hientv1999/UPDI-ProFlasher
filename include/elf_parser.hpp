@@ -6,6 +6,11 @@
 
 extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
 extern size_t bufferSize;
+extern byte* hexData;
+extern byte* eepData;
+extern size_t hexUsage;
+extern size_t eepUsage;
+extern String expectedChipName;
 
 struct ElfHeader {
     unsigned char e_ident[16];
@@ -42,7 +47,7 @@ class ELF_parser{
         static String folderName, fileName;
         String getSectionBodyUTF8(const ElfHeader* header, const String targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
-        bool generateHexAndEepFiles(const ElfHeader* header, char* hexData, char* eepData, size_t &hexUsage, size_t &eepUsage);
+        bool generateHexAndEepFiles(const ElfHeader* header);
         void getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_t &eepUsage);
         static Storage* storage;
     public:
@@ -50,8 +55,7 @@ class ELF_parser{
             ELF_parser::storage = storagePtr;
         };
         void loadFile(const String folder, const String file);
-        bool parseELF(char* chipName, size_t &chipNameSize, char* hexData, char* eepData, size_t &hexUsage, size_t &eepUsage);
-        bool getInfo(char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage);
+        bool parseELF();
 };
 
 #endif

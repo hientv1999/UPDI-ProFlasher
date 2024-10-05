@@ -28,14 +28,14 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 
+#define MAX_ELF_SIZE        500000
 #define MAX_DATA_BUFFER_SIZE    32768
-#define MAX_ELF_SIZE        100000
 #define MAX_HEX_SIZE        32768
 #define MAX_EEP_SIZE        1024
 #define MAX_CHIP_NAME       32
 #define MAX_SECTION_NAME    64
 #define MAX_NAME_RAW        128
-#define MAX_FIRMWARE_COUNT  20
+#define MAX_FIRMWARE_COUNT  100
 
 #define MAX_CLIENT          1           /// only 1 device connect to the WiFi
 
@@ -56,6 +56,7 @@
     Serial.println(x, HEX); \
 }
 #define LOGHEX(x) { \
+    if (x < 16) Serial.print("0"); \
     Serial.print((x), HEX); \
 }
 #define LOGF(fmt, ...) Serial.printf(fmt, ##__VA_ARGS__)

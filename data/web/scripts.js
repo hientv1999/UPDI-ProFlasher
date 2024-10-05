@@ -64,7 +64,6 @@ function updateTable(fileDataArray, selectedFile) {
     fileDataArray.forEach(fileData => {
         addFileToTable(
             fileData.fileName,  // File name
-            fileData.fileSize,  // File size in bytes
             fileData.hexSize,   // .hex size
             fileData.eepSize,   // .eep size
             fileData.chipName   // Chip name
@@ -93,18 +92,18 @@ function updateRow(response){
         const cells = rows[i].querySelectorAll("td");
 
         // Assuming the first cell contains the file name
-        if (cells.length > 0 && cells[0].innerText === response.fileName) {
+        if (cells.length > 0 && cells[0].innerText === (response.fileName+".elf")) {
             // Update the cells with the new data
-            cells[1].innerText = formatBytes(response.fileSize) + " Bytes"; // Update size
-            cells[2].innerText = formatBytes(response.hexSize) + " Bytes"; // Update flash size
-            cells[3].innerText = formatBytes(response.eepSize) + " Bytes"; // Update EEPROM size
-            cells[4].innerText = response.chipName; // Update chip name if available
+            cells[0].innerText = response.fileName;
+            cells[1].innerText = formatBytes(response.hexSize) + " Bytes"; // Update flash size
+            cells[2].innerText = formatBytes(response.eepSize) + " Bytes"; // Update EEPROM size
+            cells[3].innerText = response.chipName; // Update chip name if available
             return; // Exit the function once the row is found and updated
         }
     }
 }
 
-function addFileToTable(fileName, fileSize, hexValue, eepValue, chipName) {
+function addFileToTable(fileName, hexValue, eepValue, chipName) {
     const fileList = document.getElementById('fileList'); // Get tbody
 
     // Create a new row and cells
@@ -114,10 +113,6 @@ function addFileToTable(fileName, fileSize, hexValue, eepValue, chipName) {
     const nameCell = document.createElement('td');
     nameCell.textContent = fileName;
     newRow.appendChild(nameCell);
-
-    const sizeCell = document.createElement('td');
-    sizeCell.textContent = formatBytes(fileSize) + " Bytes"; // Format file size
-    newRow.appendChild(sizeCell);
 
     if (hexValue === null){
         const loadingCell = document.createElement('td');
@@ -411,7 +406,7 @@ function processFile(file) {
     const formData = new FormData();
     formData.append('file', file);
     // Add the file details to the table
-    addFileToTable(file.name, file.size, null, null, null);
+    addFileToTable(file.name, null, null, null);
     // Proceed to upload the file
     uploadFile(formData);
 }

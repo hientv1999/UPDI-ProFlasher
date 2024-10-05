@@ -14,7 +14,11 @@
 extern bool debug_mode;
 extern String fimrwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
-
+extern size_t hexUsage;
+extern size_t eepUsage;
+extern String expectedChipName;
+extern size_t usedSpace;
+extern size_t totalSpace;
 enum class ServerEvent {
     CONNECTED,
     DISCONNECTED,

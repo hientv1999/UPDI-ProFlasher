@@ -1,10 +1,7 @@
 #include "storage.hpp"
 
 bool Storage::folderExists(const String folderName){
-    File dir = LittleFS.open("/" + folderName, "r"); // Try to open the folder
-    bool exists = dir ? true : false; // Check if the folder exists
-    dir.close(); // Close the file
-    return exists;
+    return LittleFS.exists("/" + folderName);
 }
 
 void Storage::createFolder(const String folderName){
@@ -17,23 +14,22 @@ void Storage::createFolder(const String folderName){
 }
 
 bool Storage::fileExistsAndNonEmpty(const String filePath) {
-    File file = LittleFS.open(filePath, "r");
-    if (!file || file.size() == 0) {
-        // File does not exist or is empty
-        file.close();
-        return false;
-    }
-    file.close();
-    return true;
+    return LittleFS.exists(filePath);
 }
 
 bool Storage::listFirmware() {
     firmwareCount = 0;
 
     // Open the directory
+    if (!LittleFS.exists(FIRMWARE_FOLDER)) {
+        // create folder
+        LittleFS.mkdir(FIRMWARE_FOLDER);
+    }
     File root = LittleFS.open(FIRMWARE_FOLDER);
-    if (!root || !root.isDirectory()) {
-        return false;  // Return false if the directory can't be opened
+    if (!root.isDirectory()) {
+        // make it a folder
+        LittleFS.remove(FIRMWARE_FOLDER);
+        LittleFS.mkdir(FIRMWARE_FOLDER);
     }
 
     // Iterate over the entries in the folder
@@ -53,7 +49,7 @@ bool Storage::listFirmware() {
 }
 
 bool Storage::isFirmwareNameUnique(const String fileName){
-    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+    String fullPath = String(FIRMWARE_FOLDER) + "/" + fileName;
     if (LittleFS.exists(fullPath)) {
         LOGF("File %s already exists in firmware folder\n", fullPath.c_str());
         return false; // File already exists, so it's not unique
@@ -70,20 +66,32 @@ String Storage::getSelectedFileName(){
     return preferences.getString(SELECTED_FIRMWARE, "");
 }
 
-void Storage::deleteFirmware(const String fileName){
-    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+bool Storage::deleteFirmware(const String fileName){
+    String fullPath = String(FIRMWARE_FOLDER) + "/" + fileName;
 
-    // Check if the file exists before trying to delete it
-    if (LittleFS.exists(fullPath)) {
-        // Attempt to delete the file
-        if (LittleFS.remove(fullPath)) {
-            LOGF("%s is deleted\n",fullPath.c_str());
-        } else {
-            LOGF("Failed to delete file %s\n", fullPath.c_str());
-        }
-    } else {
-        LOGF("File %s not found\n", fullPath.c_str());
+    File dir = LittleFS.open(fullPath);
+    if (!dir || !dir.isDirectory()) {
+        LOGLN("Failed to open folder or not a directory");
+        return false;  // If the folder is invalid, return false
     }
+
+    // Iterate through all the files in the folder
+    File file = dir.openNextFile();
+    while (file) {
+        String current_fileName = file.name();
+        Serial.printf("Deleting file: %s\n", current_fileName);
+        file.close();
+        LittleFS.remove(fullPath + "/" + current_fileName);  // Manually delete each file
+
+        // Move to the next file in the folder
+        file = dir.openNextFile();
+    }
+    if (!LittleFS.rmdir(fullPath)) {
+        LOGF("Failed to delete folder: %s\n", fullPath.c_str());
+        return false;  // If folder deletion fails, return false
+    }
+    // Return success once all files are deleted
+    return true;
 }
 
 bool Storage::isFirmwareExist(const String fileName) {
@@ -93,7 +101,11 @@ bool Storage::isFirmwareExist(const String fileName) {
     String hexFile = folderPath + "hex.txt";
     String eepFile = folderPath + "eep.txt";
     String chipFile = folderPath + "chip.txt";
-
+    String elfFile = folderPath + "elf.txt";
+    
+    if (fileExistsAndNonEmpty(elfFile)){
+        return true;
+    }
     // Check if "hex.txt" exists and is non-empty
     if (!fileExistsAndNonEmpty(hexFile)) {
         return false;
@@ -145,27 +157,24 @@ void Storage::getFirmwareInfo(const String fileName, size_t &hexSize, size_t &ee
     }
 }
 
-void Storage::readFirmware(const String fileName, byte* hexData, byte* eepData, size_t &hexUsage, size_t &eepUsage, String &chipName) {
+void Storage::readFirmware(const String fileName) {
     // Initialize usage and chip name
     hexUsage = 0;
     eepUsage = 0;
-    chipName = "";
+    expectedChipName = "";
 
     // Paths to hex.txt, eep.txt, and chip.txt
     String hexPath = "/firmware/" + fileName + "/hex.txt";
     String eepPath = "/firmware/" + fileName + "/eep.txt";
     String chipPath = "/firmware/" + fileName + "/chip.txt";
 
-    // Temporary buffer for reading in chunks
-    uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
-
     // Read hex.txt content in chunks
-    File hexFile = LittleFS.open(hexPath, "r");
-    if (hexFile) {
+    File hex_file = LittleFS.open(hexPath, "r");
+    if (hex_file) {
         size_t hexOffset = 0;
-        while (hexFile.available()) {
+        while (hex_file.available()) {
             // Read up to buffer size, but possibly fewer bytes at the end
-            size_t bytesRead = hexFile.readBytes((char*)bufferData, sizeof(bufferData));
+            size_t bytesRead = hex_file.readBytes((char*)bufferData, sizeof(bufferData));
 
             // Convert each pair of hex characters into a byte
             size_t pairs = bytesRead / 2;  // Each pair of characters represents 1 byte
@@ -176,16 +185,16 @@ void Storage::readFirmware(const String fileName, byte* hexData, byte* eepData, 
             
             hexUsage += pairs;  // Update hex usage in terms of bytes
         }
-        hexFile.close();
+        hex_file.close();
     }
 
     // Read eep.txt content in chunks
-    File eepFile = LittleFS.open(eepPath, "r");
-    if (eepFile) {
+    File eep_file = LittleFS.open(eepPath, "r");
+    if (eep_file) {
         size_t eepOffset = 0;
-        while (eepFile.available()) {
+        while (eep_file.available()) {
             // Read up to buffer size, but possibly fewer bytes at the end
-            size_t bytesRead = eepFile.readBytes((char*)bufferData, sizeof(bufferData));
+            size_t bytesRead = eep_file.readBytes((char*)bufferData, sizeof(bufferData));
 
             // Convert each pair of hex characters into a byte
             size_t pairs = bytesRead / 2;  // Each pair of characters represents 1 byte
@@ -196,13 +205,13 @@ void Storage::readFirmware(const String fileName, byte* hexData, byte* eepData, 
 
             eepUsage += pairs;  // Update eep usage in terms of bytes
         }
-        eepFile.close();
+        eep_file.close();
     }
 
     // Read chip.txt content
     File chipFile = LittleFS.open(chipPath, "r");
     if (chipFile) {
-        chipName = chipFile.readString();  // Read chip.txt content into chipName
+        expectedChipName = chipFile.readString();  // Read chip.txt content into chipName
         chipFile.close();
     }
 }
@@ -256,18 +265,87 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
 }
 
 void Storage::writeChunkFirmwareFile(const String fileName, uint8_t* fileData, size_t len) {
-    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+    
+    String folder = String(FIRMWARE_FOLDER) + "/" + fileName;
+    if (!folderExists(folder)){
+        LittleFS.mkdir(folder);
+    }
     // Open the file for appending
-    File file = LittleFS.open(fullPath, "a"); // Use "a" for append mode
+    File file = LittleFS.open(folder + "/elf.txt", "a"); // Use "a" for append mode
     // Check if the file is opened successfully
     if (!file) {
-        LOGF("Failed to open file for appending: %s\n", fullPath.c_str());
+        LOGF("Failed to open file for appending: %s/elf.txt\n", folder.c_str());
         return; // Handle error if necessary
     }
     // Write data to the file
     size_t bytesWritten = file.write(fileData, len);
     // Close the file
     file.close();
+}
+
+void Storage::writeProgrammingFile(const String fileName){
+    // Paths to the files
+    String hexPath = "/firmware/" + fileName + "/hex.txt";
+    String eepPath = "/firmware/" + fileName + "/eep.txt";
+    String chipPath = "/firmware/" + fileName + "/chip.txt";
+    String elfPath = "/firmware/" + fileName + "/elf.txt";
+
+    // Create the directory if it doesn't exist
+    if (!LittleFS.exists("/firmware/" + fileName)) {
+        LittleFS.mkdir("/firmware/" + fileName);
+    }
+
+    // Write hexFile to hex.txt
+    File hex_file = LittleFS.open(hexPath, "w");
+    if (hex_file) {
+        for (size_t i = 0; i < hexUsage; ++i) {
+            // Convert byte to hex string
+            String hexString = String(hexData[i], HEX);
+            // Ensure it's two characters long
+            if (hexString.length() < 2) {
+                hexString = "0" + hexString; // Prepend '0' for single digit hex
+            }
+            hex_file.print(hexString); // Write the hex string to the file
+        }
+        hex_file.close(); // Close the file
+    } else {
+        LOGLN("Failed to open hex file for writing");
+    }
+
+    // Write hexFile to eep.txt
+    File eep_file = LittleFS.open(eepPath, "w");
+    if (eep_file) {
+        for (size_t i = 0; i < eepUsage; ++i) {
+            // Convert byte to eep string
+            String eepString = String(eepData[i], HEX);
+            // Ensure it's two characters long
+            if (eepString.length() < 2) {
+                eepString = "0" + eepString; // Prepend '0' for single digit hex
+            }
+            eep_file.print(eepString); // Write the hex string to the file
+        }
+        eep_file.close(); // Close the file
+    } else {
+        LOGLN("Failed to open eep file for writing");
+    }
+
+    // Write expectedChipName to chip.txt
+    File chipFile = LittleFS.open(chipPath, "w");
+    if (chipFile) {
+        chipFile.print(expectedChipName); // Write chip name
+        chipFile.close(); // Close the file
+    } else {
+        LOGLN("Failed to open chip file for writing");
+    }
+
+    // Delete elf.txt if it exists
+    if (LittleFS.exists(elfPath)) {
+        if (LittleFS.remove(elfPath)) {
+            LOGLN("Deleted elf.txt successfully");
+        } else {
+            LOGLN("Failed to delete elf.txt");
+        }
+    }
 }
 
 void Storage::getUsage(size_t &usedBytes, size_t &totalBytes){

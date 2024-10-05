@@ -10,6 +10,12 @@
 
 extern String firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
+extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
+extern byte* hexData;
+extern byte* eepData;
+extern String expectedChipName;
+extern size_t hexUsage;
+extern size_t eepUsage;
 class Storage {
     private:
         bool folderExists(String folderName);
@@ -41,12 +47,13 @@ class Storage {
 
         bool listFirmware();
         bool isFirmwareNameUnique(const String fileName);
-        void deleteFirmware(const String fileName);
+        bool deleteFirmware(const String fileName);
         bool isFirmwareExist(const String fileName);
         void getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName);
-        void readFirmware(const String fileName, byte* hexData, byte* eepData, size_t &hexUsage, size_t &eepUsage, String &chipName);
+        void readFirmware(const String fileName);
         bool readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead);
         void writeChunkFirmwareFile(const String fileName, uint8_t* fileData, size_t len);
+        void writeProgrammingFile(const String fileName);
         void getUsage(size_t &usedBytes, size_t &totalBytes);
         
 };

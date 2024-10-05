@@ -50,13 +50,12 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
         storage->listFirmware();
         storage->getFirmwareInfo(firmwareList[i], hexSize, eepSize, chipName);
         firmwareItem["fileName"] = firmwareList[i];   // File name
-        firmwareItem["fileSize"] = hexSize + eepSize + chipName.length();        // File size in bytes
         firmwareItem["hexSize"] = hexSize;            // .hex size
         firmwareItem["eepSize"] = eepSize;            // .eep size
         firmwareItem["chipName"] = chipName;           // Chip name
     }
 
-    size_t usedSpace, totalSpace;
+    
     storage->getUsage(usedSpace, totalSpace);
     doc["selectedFirmware"] = storage->getSelectedFileName();
     doc["usedSpace"] = usedSpace;
@@ -75,16 +74,30 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     static bool errorSent = false;
     static size_t file_size = 0;
     // Handle file upload
+    String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));
     if (index == 0) {
         file_size = request->contentLength();
         LOGF("Uploading file: %s with total size %d\n", fileName.c_str(), file_size);
         // Check if the file name is unique
-        bool isUnique = storage->isFirmwareNameUnique(fileName);
+        bool isUnique = storage->isFirmwareNameUnique(firmwareName);
         if (!isUnique) {
             // If the file already exists, send an error response
             request->send(400, "application/json", "{\"error\":\"File already existed\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
+        } else {
+            if (file_size >= totalSpace - usedSpace || file_size > MAX_ELF_SIZE){
+                // If the file size is too big, send an error response
+                request->send(400, "application/json", "{\"error\":\"File size is too big\"}");
+                errorSent = true;  // Set the flag to indicate an error has been sent
+                return;  // Exit immediately to stop further processing
+            }
+            if (!fileName.endsWith(".elf")){
+                // If the file size is too big, send an error response
+                request->send(400, "application/json", "{\"error\":\"File format is not .elf\"}");
+                errorSent = true;  // Set the flag to indicate an error has been sent
+                return;  // Exit immediately to stop further processing
+            }
         }
         errorSent = false;  // Reset the flag for a new upload session
     }
@@ -95,26 +108,23 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        storage->writeChunkFirmwareFile(fileName, data, len);
+        storage->writeChunkFirmwareFile(firmwareName, data, len);
         LOGF("%d / %d bytes\n", index+len, file_size);
     }
     if (final) {
-        LOGF("File %s uploaded successfully\n", fileName.c_str());
+        LOGF("File %s uploaded successfully\n", firmwareName.c_str());
         JsonDocument doc;
-        char* chipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-        size_t chipNameSize, hexSize, eepSize;
-        // Read the ELF file using the correct filename
-        elf_parser->loadFile("firmware", fileName);
-        elf_parser->getInfo(chipName, chipNameSize, hexSize, eepSize);
+        // Interpret the ELF
+        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName);
+        elf_parser->parseELF();
+        storage->writeProgrammingFile(firmwareName);
+        storage->listFirmware();
 
-        doc["fileName"] = fileName;           // File name
-        doc["fileSize"] = hexSize + eepSize + chipNameSize;       // File size in bytes
-        doc["hexSize"] = hexSize;           // .hex size
-        doc["eepSize"] = eepSize;           // .eep size
-        doc["chipName"] = chipName;          // Chip name
-        free(chipName); // Free memory after usage
+        doc["fileName"] = firmwareName;
+        doc["hexSize"] = hexUsage;           // .hex size
+        doc["eepSize"] = eepUsage;           // .eep size
+        doc["chipName"] = expectedChipName;          // Chip name
         
-        size_t usedSpace, totalSpace;
         storage->getUsage(usedSpace, totalSpace);
         doc["usedSpace"] = usedSpace;
         doc["totalSpace"] = totalSpace;
@@ -166,6 +176,8 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     // Set the WiFi mode to access point and station
 	WiFi.mode(WIFI_MODE_AP);
+
+    WiFi.setTxPower(WIFI_POWER_19_5dBm); // Maximum power (for better range)
 
     // Configure a static IP in AP mode
     WiFi.softAPConfig(local_IP, gateway, subnet);
@@ -250,7 +262,6 @@ void Website::start(void (*callback)(ServerEvent event)){
                 storage->deleteFirmware(deletedFileName);
                 storage->updateSelectedFirmware(selectedFileName);
                 // Prepare the JSON response
-                size_t usedSpace, totalSpace;
                 storage->getUsage(usedSpace, totalSpace);
                 doc.clear();  // Clear the previous JSON
                 doc["usedSpace"] = usedSpace;

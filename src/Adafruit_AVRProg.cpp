@@ -228,6 +228,7 @@ bool Adafruit_AVRProg::writeImage(const byte *hextext, uint32_t pagesize,
 
 
   while (pageaddr < chipsize && hextext) {
+    memset(pageBuffer, 0, sizeof(pageBuffer));
     std::memcpy(pageBuffer, hextext + pageaddr, pagesize);
     bool blankpage = true;
     for (uint16_t i = 0; i < pagesize; i++) {
@@ -355,6 +356,7 @@ bool Adafruit_AVRProg::verifyImage(const byte *hextext) {
   uint8_t buffer1[pagebuffersize], buffer2[pagebuffersize];
 
   while ((pageaddr < chipsize) && hextext) {
+    memset(buffer1, 0, sizeof(buffer1));
     std::memcpy(buffer1, hextext + pageaddr, pagebuffersize);
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer2, g_updi.config->flash_start + pageaddr, pagebuffersize)) {
       return false;
@@ -377,12 +379,14 @@ bool Adafruit_AVRProg::verifyEEPROM(const byte *hextext) {
   uint8_t buffer1[pagebuffersize], buffer2[pagebuffersize];
 
   while ((pageaddr < eeprom_size) && hextext) {
+    memset(buffer1, 0, sizeof(buffer1));
     std::memcpy(buffer1, hextext + pageaddr, pagebuffersize);
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer2, AVR_EEPROM_ADDR + pageaddr, pagebuffersize)) {
       return false;
     }
 
     for (uint16_t x = 0; x < pagebuffersize; x++) {
+      Serial.printf("%d-%d\n", buffer1[x], buffer2[x]);
       if (buffer1[x] != buffer2[x]) {
         return false;
       }
@@ -406,14 +410,18 @@ bool Adafruit_AVRProg::flashEEPROM(byte *pagebuff, uint16_t pageaddr,
 }
 
 bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, uint32_t pagesize, uint32_t chipsize) {
+  
   uint32_t pageaddr = 0;
   while (pageaddr < chipsize && eeprom) {
+    memset(pageBuffer, 0, sizeof(pageBuffer));
     std::memcpy(pageBuffer, eeprom + pageaddr, pagesize);
-
     bool blankpage = true;
     for (uint16_t i = 0; i < pagesize; i++) {
       if (pageBuffer[i] != 0xFF)
         blankpage = false;
+    }
+    for (int i=0; i< 15; i++){
+      Serial.print(pageBuffer[i], HEX);
     }
     if (!blankpage) {
       if (!flashEEPROM(pageBuffer, AVR_EEPROM_ADDR + pageaddr, pagesize))
