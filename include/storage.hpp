@@ -6,11 +6,22 @@
 #include <Preferences.h>
 
 #define SELECTED_FIRMWARE  "selFir"
-#define FIRMWARE_FOLDER    "firmware"
+#define DEBUG_MODE         "debug"
+#define FIRMWARE_FOLDER    "/firmware"
+
+extern String firmwareList[MAX_FIRMWARE_COUNT];
+extern uint8_t firmwareCount;
+extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
+extern byte hexData[MAX_HEX_SIZE];
+extern byte eepData[MAX_EEP_SIZE];
+extern String expectedChipName;
+extern size_t hexUsage;
+extern size_t eepUsage;
 class Storage {
     private:
         bool folderExists(String folderName);
         void createFolder(String folderName);
+        bool fileExistsAndNonEmpty(const String filePath);
         Preferences preferences;
     public:
         explicit Storage(){
@@ -34,13 +45,18 @@ class Storage {
 
         void updateSelectedFirmware(const String fileName);
         String getSelectedFileName();
+        bool getDebugMode();
+        void updateDebugMode(const bool debugMode);
 
-        bool listFilesInFolder(const String folderName, String fileList[], uint8_t &fileCount);
+        bool listFirmware();
         bool isFirmwareNameUnique(const String fileName);
-        void deleteFirmware(const String fileName);
-        bool readFileSize(const String folderName, const String fileName, size_t &fileSize);
+        bool deleteFirmware(const String fileName);
+        bool isFirmwareExist(const String fileName);
+        void getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName);
+        void readFirmware(const String fileName);
         bool readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead);
         void writeChunkFirmwareFile(const String fileName, uint8_t* fileData, size_t len);
+        void writeProgrammingFile(const String fileName);
         void getUsage(size_t &usedBytes, size_t &totalBytes);
         
 };

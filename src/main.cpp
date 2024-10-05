@@ -3,7 +3,6 @@
 #include <HardwareSerial.h>
 #include "Adafruit_AVRProg.h"
 #include "Button.h"
-#include "leds.hpp"
 #include "screen.hpp"
 #include "config.hpp"
 #include "languages.hpp"
@@ -11,10 +10,17 @@
 #include "elf_parser.hpp"
 #include "storage.hpp"
 #include "server.hpp"
-// #include "FS.h"
-// #include <LITTLEFS.h>
 
-LED *led;
+void sleepTimerCallback(TimerHandle_t xTimer){
+  LOGLN("Sleep now");
+  esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
+  esp_sleep_enable_ext1_wakeup((1ULL << USB_DETECT), ESP_EXT1_WAKEUP_ANY_HIGH);
+  esp_deep_sleep_start();
+}
+
+void batteryLevelCallback(TimerHandle_t xTimer){
+  battery_level = (analogRead(BATT_ADC)*3.3/4095*2-3.2)*100/(4.2-3.2);
+}
 
 void serverEvent(ServerEvent event){
   switch (event){
@@ -37,6 +43,7 @@ void serverEvent(ServerEvent event){
 
 void programming_task(void *arg){
   LOGLN("start programming task");
+  digitalWrite(LED_WHITE, HIGH);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg();
   avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
@@ -82,7 +89,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(2);
     // Signature checking with image
     LOG(" - Checking signature...");
-    if (compareStrings(device->longname, expectedChipName)) {
+    if (expectedChipName == String(device->longname)) {
       LOG("Failed!");
       LOGF("This chip is %s. The firmware is for %s", device->longname, expectedChipName);
       ADD_FINISH_SCREEN(2);
@@ -120,7 +127,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage((const byte*)hexFile,
+    if (!avrprog->writeImage(hexData,
                             pgm_read_byte(&image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
                             pgm_read_word(&chipsize))) {
       LOGLN("Failed!");
@@ -131,7 +138,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage((const byte*)hexFile)){
+    if (!avrprog->verifyImage(hexData)){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -140,7 +147,8 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(7);
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
-    if (!avrprog->writeEEPROM((const byte*)eepFile,
+    
+    if (!avrprog->writeEEPROM(eepData,
                             pgm_read_byte(&eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
                             pgm_read_word(&eeprom_size))) {
       LOGLN("Failed!");
@@ -151,7 +159,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM((const byte*)eepFile)) {
+    if (!avrprog->verifyEEPROM(eepData)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
@@ -198,6 +206,8 @@ void screen_task(void *arg){
 
       case screenWindow::READY_TO_PROGRAM:
         {
+        digitalWrite(LED_RED, LOW);
+        digitalWrite(LED_GREEN, LOW);
         int dotIndex = String(firmwareName).lastIndexOf('.');
         String shortenFirmwareName = (dotIndex > 0) ? String(firmwareName).substring(0, dotIndex) : firmwareName;
         if (!debug_mode){
@@ -210,9 +220,9 @@ void screen_task(void *arg){
         } else {
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 16, 32, cursor1);
-            screen->printScrollVerticalTextInRestrictedArea(expectedChipName , 0, SCREEN_WIDTH, 32, 48, cursor2);
-            screen->printScrollVerticalTextInRestrictedArea((".hex: " + String(hexUsage) + "B | .epp: " + String(eepUsage) + "B").c_str() , 0, SCREEN_WIDTH, 48, 64, cursor3);
+            screen->printScrollHorizontalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, (16+32)/2, cursor1);
+            screen->printScrollHorizontalTextInRestrictedArea(expectedChipName.c_str() , 0, SCREEN_WIDTH, (32+48)/2, cursor2);
+            screen->printScrollHorizontalTextInRestrictedArea((".hex: " + formatWithColons(hexUsage) + " bytes | .epp: " + formatWithColons(eepUsage) + " bytes").c_str() , 0, SCREEN_WIDTH, (48+SCREEN_HEIGHT)/2, cursor3);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -245,6 +255,12 @@ void screen_task(void *arg){
       case screenWindow::FINISH_PROGRAM:
         skip = false;
         xLastWakeTime = xTaskGetTickCount();
+        digitalWrite(LED_WHITE, LOW);
+        if (last_programming_status){
+          digitalWrite(LED_GREEN, HIGH);
+        } else {
+          digitalWrite(LED_RED, HIGH);
+        }
         if (debug_mode){
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
             screen->showStatusBar();
@@ -325,6 +341,36 @@ void screen_task(void *arg){
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
       break;
+
+      case screenWindow::UPLOADING_FIRMWARE:
+        while(!get_next_screen()){
+          screen->showStatusBar();
+          screen->displayUpload(frame);
+          screen->printScrollHorizontalTextInRestrictedArea((String(upload_perc) + "%").c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+      case screenWindow::UPDATING_DEVICE_FW:
+        while(!get_next_screen()){
+          screen->showStatusBar();
+          screen->displayUpdate(frame);
+          screen->printScrollHorizontalTextInRestrictedArea((String(update_perc) + "%").c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+      case screenWindow::UPDATE_SUCCESS:
+        screen->showStatusBar();
+        for (int i=3; i> 0; i--){
+          screen->printScrollVerticalTextInRestrictedArea(String("Device restart in " + i).c_str(), 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelay(configTICK_RATE_HZ);
+        }
+        ESP.restart();
+      break;
     }
   }
   vTaskDelete(NULL);
@@ -332,6 +378,7 @@ void screen_task(void *arg){
 
 void progBtnCb(void *button_handle, void *usr_data){
   LOGLN("button press");
+  xTimerReset(sleepTimer, 0);
   skip = true;
   button_state = true;
   if (!wifi_mode && current_screen.screen != screenWindow::WELCOME && !enter_prog){
@@ -365,16 +412,29 @@ void setup() {
   Serial.begin(115200);
   LOGLN("--------------");
   LOGLN(DEVICE_NAME);
-  
+  sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);
+  xTimerStart(sleepTimer, 0);
+  battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(10000), pdFALSE, (void *) 0, batteryLevelCallback);
+  xTimerStart(battLevelTimer, 0);
+
   screenQueue = xQueueCreate(10, sizeof(screen_t));
 
   pinMode(AVR_POWER, OUTPUT);
+  pinMode(LED_RED, OUTPUT);
+  pinMode(LED_GREEN, OUTPUT);
+  pinMode(LED_WHITE, OUTPUT);
   pinMode(USB_DETECT, INPUT_PULLUP);
+  pinMode(PROG_BTN, INPUT_PULLUP);
+  pinMode(BATT_ADC, INPUT);
   digitalWrite(AVR_POWER, HIGH);
-  led = new LED();
-  if (digitalRead(PROG_BTN) == LOW){
-    button_state = true;
+  // if reset, check prog button for wifi mode
+  esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
+  if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
+    wifi_mode = (digitalRead(PROG_BTN) == LOW);
+  } else if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
+    usb_connected = true;
   }
+
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   prog_btn->attachPressDownEventCb(&progBtnCb, NULL);
@@ -387,67 +447,72 @@ void setup() {
 
   skip = false;
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
-
+  
   // read saved firmware files
-  String fileList[MAX_FILE_IN_FOLDER];
-  uint8_t fileCount;
   Storage* storage = new Storage();
   ELF_parser *elf = new ELF_parser(storage);
-  if (storage->listFilesInFolder(FIRMWARE_FOLDER, fileList, fileCount)){
-    if (fileCount > 0){
+  bool noFirmwareFound = false;
+  debug_mode = storage->getDebugMode();
+  if (storage->listFirmware()){
+    if (firmwareCount > 0){
       firmwareName = storage->getSelectedFileName();
       if (firmwareName == ""){
         // no firmware hasn't been selected. Choose 1st of the list for now
-        firmwareName = fileList[0];
+        firmwareName = firmwareList[0];
         storage->updateSelectedFirmware(firmwareName);
       }
-      LOG("\nOpening file ");
-      LOGLN(firmwareName);      
-      // data preparation
-      hexFile = (char*)malloc(MAX_HEX_SIZE * sizeof(char));
-      eepFile = (char*)malloc(MAX_EEP_SIZE * sizeof(char));
-      expectedChipName = (char*)malloc(MAX_CHIP_NAME * sizeof(char));
-      size_t fileSize;
-      if (!storage->readFileSize("firmware", firmwareName, fileSize)){
-        // some how selected firmware disappear. Choose another firmware for now
-        LOGF("Selected firmware %s doesn't exist", firmwareName.c_str());
-        firmwareName = fileList[0];
+      
+      while (!storage->isFirmwareExist(firmwareName)){
+        LOGF("Selected firmware %s doesn't exist or corrupted\n", firmwareName.c_str());
+        storage->deleteFirmware(firmwareName);
+        LOGF("Deleted firmware %s\n", firmwareName);
+        // reload firmware list
+        if (!storage->listFirmware()){
+          LOGLN("Unexpected error when opening firmware folder");
+          noFirmwareFound = true;
+          break;
+        } else {
+          if (firmwareCount == 0){
+            LOGLN("No firmware found");
+            noFirmwareFound = true;
+          }
+        }
+        firmwareName = firmwareList[0];
         storage->updateSelectedFirmware(firmwareName);
         LOGF("Select a different firmware %s", firmwareName.c_str());
-      } else {
-        if (fileSize == 0){
-          // empty data file, need to be removed and select a different file here
-          LOGF("Selected firmware %s is empty", firmwareName.c_str());
-          storage->deleteFirmware(firmwareName);
-          firmwareName = fileList[0];
-          storage->updateSelectedFirmware(firmwareName);
-          LOGF("Select a different firmware %s", firmwareName.c_str());
-        }
+        LOG("\nOpening file ");
+        LOGLN(firmwareName);  
       }
-      elf->loadFile("firmware", firmwareName);
-      elf->parseELF(expectedChipName, chipNameSize, hexFile, eepFile, hexUsage, eepUsage);
-      LOGF("This firmware is for %s\n\n", expectedChipName);
-      device_ready = true;
     } else {
+      noFirmwareFound = true;
       LOGLN("No firmware found");
     }
   } else {
+    noFirmwareFound = true;
     LOGLN("Unexpected error when opening firmware folder");
   }
-
+  if (!noFirmwareFound){
+    LOG("\nOpening file ");
+    LOGLN(firmwareName);  
+    storage->readFirmware(firmwareName);
+    LOGF("This firmware is for %s\n", expectedChipName.c_str());
+    LOGF("Hex size: %d\n", hexUsage);
+    LOGF("Eep size: %d\n\n", eepUsage);
+    device_ready = true;
+  }
   // device ready
   if (!device_ready && !wifi_mode){
     wifi_mode = true;
   }
   if (!wifi_mode){
     // programmer mode
+    LOGLN("ready to program");
+    digitalWrite(LED_GREEN, HIGH);
+    digitalWrite(LED_WHITE, HIGH);
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   } else {
     // clean up RAM
-    free(hexFile);
-    free(eepFile);
-    free(expectedChipName);
-
+    LOGLN("Initializing website");
     Website* website = new Website(storage, elf);
     website->start(serverEvent);
     // WiFi mode
@@ -459,21 +524,19 @@ void setup() {
 
 void loop(){};
 
-// Device will sleeps after 15 mins of no use
-//    _Press button to wake up device
-//    -Short press again to program manually or
-//    _Clip on JLG board to start programming automatically from sleep mode
-//    _Unclip will sleep the device and change LED back to flashing green
-//    _Reset + hold prog button to enter WiFi mode (busy LED solid on) while not programming
-//    _Exit WiFi mode via website or 5-sec long press or auto exit after 15 minutes
+// Device will sleeps after 5 mins of no use
+//    _Press button or plug USB to wake up device
+//    -Short press to program manually or
+//    _Clip on JLG board to start programming automatically
+//    _Reset + hold prog button to enter WiFi mode (busy LED solid on)
+//    _Exit WiFi mode via reset or auto exit after 5 minutes
 
 // LED patterns:
-//          _Solid Blue:  WiFi mode
-//          _Solid Purple: programming
-//          _Flashing Green: Programming successful
-//          _Flashing Red: Programming failed:
+//          _White+Green:  WiFi mode
+//          _White: programming
+//          _Green: Programming successful
+//          _Red: Programming failed:
 //                _no connection 
 //                _cannot read fuses
 //                _mismatch chip
 //                _verified hex or eeprom failed
-//          _Flashing White: device is ready to program

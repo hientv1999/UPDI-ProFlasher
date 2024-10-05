@@ -64,7 +64,6 @@ function updateTable(fileDataArray, selectedFile) {
     fileDataArray.forEach(fileData => {
         addFileToTable(
             fileData.fileName,  // File name
-            fileData.fileSize,  // File size in bytes
             fileData.hexSize,   // .hex size
             fileData.eepSize,   // .eep size
             fileData.chipName   // Chip name
@@ -81,30 +80,21 @@ function updateTable(fileDataArray, selectedFile) {
     });
 }
 
-function updateRow(response){
+function removePendingRow(){
     // Get the table body element
     const fileList = document.getElementById("fileList");
 
     // Get all rows in the file list
     const rows = fileList.querySelectorAll('tr'); // Get all table rows
 
-    // Loop through each row to find the one matching the file name
-    for (let i = 0; i < rows.length; i++) {
-        const cells = rows[i].querySelectorAll("td");
-
-        // Assuming the first cell contains the file name
-        if (cells.length > 0 && cells[0].innerText === response.fileName) {
-            // Update the cells with the new data
-            cells[1].innerText = formatBytes(response.fileSize) + " Bytes"; // Update size
-            cells[2].innerText = formatBytes(response.hexSize) + " Bytes"; // Update flash size
-            cells[3].innerText = formatBytes(response.eepSize) + " Bytes"; // Update EEPROM size
-            cells[4].innerText = response.chipName; // Update chip name if available
-            return; // Exit the function once the row is found and updated
-        }
+    // Check if there are any rows to remove
+    if (rows.length > 0) {
+        // Remove the last row
+        fileList.removeChild(rows[rows.length - 1]);
     }
 }
 
-function addFileToTable(fileName, fileSize, hexValue, eepValue, chipName) {
+function addFileToTable(fileName, hexValue, eepValue, chipName) {
     const fileList = document.getElementById('fileList'); // Get tbody
 
     // Create a new row and cells
@@ -114,10 +104,6 @@ function addFileToTable(fileName, fileSize, hexValue, eepValue, chipName) {
     const nameCell = document.createElement('td');
     nameCell.textContent = fileName;
     newRow.appendChild(nameCell);
-
-    const sizeCell = document.createElement('td');
-    sizeCell.textContent = formatBytes(fileSize) + " Bytes"; // Format file size
-    newRow.appendChild(sizeCell);
 
     if (hexValue === null){
         const loadingCell = document.createElement('td');
@@ -190,7 +176,7 @@ function fetchInitialData() {
             // Parse the response JSON
             const response = JSON.parse(xhr.responseText);
 
-            const debugMode = response.debugMode; // Debug mode status
+            document.getElementById('debugToggle').checked = response.debugMode; // Debug mode status
 
             updateTable(response.firmwareArray, response.selectedFirmware);
             updateUsageBar(response.usedSpace, response.totalSpace); // Update with used and total bytes
@@ -411,7 +397,7 @@ function processFile(file) {
     const formData = new FormData();
     formData.append('file', file);
     // Add the file details to the table
-    addFileToTable(file.name, file.size, null, null, null);
+    addFileToTable(file.name, null, null, null);
     // Proceed to upload the file
     uploadFile(formData);
 }
@@ -426,7 +412,8 @@ function uploadFile(formData) {
             // Parse the JSON response from the server
             const response = JSON.parse(xhr.responseText);
 
-            updateRow(response);
+            removePendingRow();
+            addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName);
 
             // Update the storage usage bar based on the response
             updateUsageBar(response.usedSpace, response.totalSpace);
@@ -435,6 +422,7 @@ function uploadFile(formData) {
             const errorResponse = JSON.parse(xhr.responseText);
             alert(`Error: ${errorResponse.error}`); // Display the error message from the server
             xhr.abort(); // Abort the upload if the file already exists
+            removePendingRow();
         }
         // Reset the page state when the upload is finished
         pageBusy(false);

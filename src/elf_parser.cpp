@@ -53,7 +53,7 @@ void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const 
         checksum += 0x00;                         // type 00 for data
 
         // Data line header
-        // if (targetDataSize + 12 >= sizeof(hexData)) return; // Prevent overflow
+        // if (targetDataSize + 12 >= sizeof(hexFile)) return; // Prevent overflow
         targetData[targetDataSize++] = ':'; // Start of the line
         sprintf(targetData + targetDataSize, "%02X", chunkSize);  // Hex size
         targetDataSize += 2; 
@@ -78,7 +78,7 @@ void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const 
     }
 }
 
-bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, char* eepData, size_t &hexUsage, size_t &eepUsage){
+bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
     uint32_t startAddressHex = 0x0000; // Starting address for .hex
     uint32_t startAddressEep = 0x0000; // Starting address for .eep
 
@@ -111,6 +111,8 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header, char* hexData, 
             }
         }
     }
+
+    
 
     // Second pass: Generate eep data for .eeprom section
     for (size_t i = 0; i < header->e_shnum; ++i) {
@@ -209,29 +211,14 @@ void ELF_parser::getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_
 void ELF_parser::loadFile(const String folder, const String file){
     LOGLN("loading file ...");
     folderName = folder;
-    fileName = file;
+    fileName = file + "/elf.txt";
 }
 
-bool ELF_parser::parseELF(char* chipName, size_t &chipNameSize, char* hexData, char* eepData, size_t &hexUsage, size_t &eepUsage){
+bool ELF_parser::parseELF(){
     ElfHeader header;
     storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize);
     // Check if chip matches expected
-    String decodedChipName = getSectionBodyUTF8(&header, ".note.gnu.avr.deviceinfo");
-    strcpy(chipName, decodedChipName.c_str());
-    chipNameSize = decodedChipName.length();
-
+    expectedChipName = getSectionBodyUTF8(&header, ".note.gnu.avr.deviceinfo");
     // Generate hex and eep files
-    return generateHexAndEepFiles(&header, hexData, eepData, hexUsage, eepUsage);
-}
-
-bool ELF_parser::getInfo(char* chipName, size_t &chipNameSize, size_t &hexUsage, size_t &eepUsage){
-    ElfHeader header;
-    storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize);
-    // Check if chip matches expected
-    String decodedChipName = getSectionBodyUTF8(&header, ".note.gnu.avr.deviceinfo");
-    strcpy(chipName, decodedChipName.c_str());
-    chipNameSize = decodedChipName.length();
-
-    getHexEepUsage(&header, hexUsage, eepUsage);
-    return true;
+    return generateHexAndEepFiles(&header);
 }
