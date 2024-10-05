@@ -25,6 +25,7 @@ extern QueueHandle_t screenQueue;
 extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
 extern size_t bufferSize;
 extern TimerHandle_t sleepTimer;
+extern String deviceName;
 
 enum class ServerEvent {
     CONNECTED,

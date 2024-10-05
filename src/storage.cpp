@@ -70,9 +70,18 @@ bool Storage::getDebugMode(){
     return preferences.getBool(DEBUG_MODE, true);
 }
 
+String Storage::getDeviceName(){
+    return preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
+}
+
 void Storage::updateDebugMode(const bool debugMode){
     LOGF("update debug mode to %d\n", debugMode);
     preferences.putBool(DEBUG_MODE, debugMode);
+}
+
+void Storage::updateDeviceName(const String device_name){
+    LOGF("update device name to %s\n", device_name.c_str());
+    preferences.putString(DEVICE_NAME, device_name);
 }
 
 bool Storage::deleteFirmware(const String fileName){

@@ -177,12 +177,18 @@ function fetchInitialData() {
             const response = JSON.parse(xhr.responseText);
 
             document.getElementById('debugToggle').checked = response.debugMode; // Debug mode status
-
+            setDeviceName(response.name);
             updateTable(response.firmwareArray, response.selectedFirmware);
             updateUsageBar(response.usedSpace, response.totalSpace); // Update with used and total bytes
             document.getElementById('debugToggle').checked - response.debug;
             updateFirmwareVersion("Current Firmware Version: " + response.fwVersion);
             // You can now update your UI or perform further actions based on the data
+        } else if (xhr.status === 400) {
+            try {
+                alert(response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
         } else {
             alert('Failed to fetch initial data');
         }
@@ -211,6 +217,12 @@ function sendSelectFile(row) {
         if (xhr.status === 200) {
             // Update the selected file
             selectFile(row);
+        } else if (xhr.status === 400) {
+            try {
+                alert(response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
         } else {
             alert('Failed to select the file');
         }
@@ -270,6 +282,12 @@ function deleteFile(event, fileName) {
                 const response = JSON.parse(xhr.responseText);
                 // Update the storage usage in the progress bar
                 updateUsageBar(response.usedSpace, response.totalSpace);
+            } else if (xhr.status === 400) {
+                try {
+                    alert(response.error);  // Log the error message
+                } catch (e) {
+                    // Do nothing on error
+                }
             } else {
                 alert('Failed to delete the file');
             }
@@ -419,8 +437,11 @@ function uploadFile(formData) {
             updateUsageBar(response.usedSpace, response.totalSpace);
         } else {
             // Handle the server response for file already existing or any other error
-            const errorResponse = JSON.parse(xhr.responseText);
-            alert(`Error: ${errorResponse.error}`); // Display the error message from the server
+            try {
+                alert(response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
             xhr.abort(); // Abort the upload if the file already exists
             removePendingRow();
         }
@@ -512,6 +533,12 @@ function uploadDeviceFirmware(file) {
         if (xhr.status === 200) {
             alert('Firmware is updated successfully. You can close this');
             // Optionally update the UI or show a success message
+        } else if (xhr.status === 400) {
+            try {
+                alert(response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
         } else {
             alert('Failed to update firmware');
         }
@@ -539,6 +566,12 @@ function toggleDebugMode() {
     xhr.onload = function() {
         if (xhr.status === 200) {
 
+        } else if (xhr.status === 400) {
+            try {
+                alert(response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
         } else {
             alert('Failed to toggle debug mode');
             debugToggle.checked = !originalState; // Revert to the original state on error
@@ -558,6 +591,23 @@ function toggleDebugMode() {
     }));
 }
 
+function updateDeviceName(deviceName) {
+    const xhr = new XMLHttpRequest();
+    xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');  // Set content type to JSON
+
+    // Prepare JSON payload
+    const data = JSON.stringify({
+        name: deviceName  // Send the device name in JSON format
+    });
+
+    // Send the request with the JSON payload
+    xhr.send(data);
+}
+
+function setDeviceName(name) {
+    document.getElementById("deviceName").value = name;
+}
 
 document.getElementById('fileInput').addEventListener('change', handleFileInput);
 document.getElementById('dropArea').addEventListener('click', function() {
@@ -580,6 +630,16 @@ document.getElementById('firmwareDropArea').addEventListener('dragover', (event)
 });
 document.getElementById('firmwareDropArea').addEventListener('dragleave', (event) => {
     event.preventDefault();
+});
+
+document.getElementById("deviceName").addEventListener("keypress", function(event) {
+    if (event.key === "Enter") {
+        updateDeviceName(this.value);
+    }
+});
+
+document.getElementById("deviceName").addEventListener("blur", function() {
+    updateDeviceName(this.value);
 });
 
 let usedSpace = 0;

@@ -55,13 +55,13 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
         firmwareItem["chipName"] = chipName;           // Chip name
     }
 
-    
     storage->getUsage(usedSpace, totalSpace);
     doc["selectedFirmware"] = storage->getSelectedFileName();
     doc["usedSpace"] = usedSpace;
     doc["totalSpace"] = totalSpace;
     doc["debugMode"] = debug_mode;
     doc["fwVersion"] = FW_VERSION;
+    doc["name"] = deviceName;
 
     // Serialize and send the response
     String response;
@@ -201,7 +201,7 @@ void Website::start(void (*callback)(ServerEvent event)){
     WiFi.softAPConfig(local_IP, gateway, subnet);
     
     // Start the WiFi Access Point
-    WiFi.softAP(WIFI_NAME, WIFI_PASS, WIFI_CHANNEL, 0, MAX_CLIENT);
+    WiFi.softAP(deviceName, WIFI_PASS, WIFI_CHANNEL, 0, MAX_CLIENT);
 
     // Attach WiFi event handler for client connection
     WiFi.onEvent(handleWiFiEvent);
@@ -341,9 +341,7 @@ void Website::start(void (*callback)(ServerEvent event)){
                 // Get the parameters from the JSON
                 debug_mode = doc["debug"];
                 storage->updateDebugMode(debug_mode);
-                String response;
-                serializeJson(doc, response);
-                request->send(200, "application/json", response);
+                request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
             }
@@ -355,6 +353,32 @@ void Website::start(void (*callback)(ServerEvent event)){
     website->on("/updateDeviceFirmware", HTTP_POST, [](AsyncWebServerRequest *request) {
         LOGLN("update device firmware request finish");
     }, handleDeviceFirmwareUpdate);
+
+    website->on("/updateName", HTTP_POST, [](AsyncWebServerRequest *request) {
+        LOGLN("udpate name request");
+        xTimerReset(sleepTimer, 0);
+        if (request->hasParam("body", true)) {
+            String body = request->arg("body"); // Get the body of the request
+            JsonDocument doc;
+            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
+            if (error) {
+                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
+                return;
+            }
+            // Check if the required parameters exist
+            if (doc["name"].is<String>()) {
+                // Get the parameters from the JSON
+                String name = doc["name"];
+                deviceName = name;
+                storage->updateDeviceName(deviceName);
+                request->send(200);
+            } else {
+                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+            }
+        } else {
+            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
+        }
+    });
 
     // Start the web server
     website->begin();

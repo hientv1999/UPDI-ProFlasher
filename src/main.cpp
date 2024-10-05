@@ -193,9 +193,9 @@ void screen_task(void *arg){
     switch (current_screen.screen){
       case screenWindow::WELCOME:
         skip = false;
-        screen->printScrollVerticalTextInRestrictedArea("Sure Grip Controls Inc.'s Proprietary Programmer", 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+        screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
         screen->refresh();
-        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
+        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip && !wifi_mode){
           vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         // wait until next screen
@@ -298,7 +298,7 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->displayWiFi(frame);
-          screen->printScrollHorizontalTextInRestrictedArea(WIFI_NAME, 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/4, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea(deviceName.c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/4, cursor1);
           screen->printScrollHorizontalTextInRestrictedArea(WIFI_PASS, 48, SCREEN_WIDTH, 16+3*(SCREEN_HEIGHT-16)/4, cursor2);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -411,7 +411,7 @@ void usbUnplugCb(void *button_handle, void *usr_data){
 void setup() {
   Serial.begin(115200);
   LOGLN("--------------");
-  LOGLN(DEVICE_NAME);
+  LOGLN(DEVICE_NAME_DEFAULT);
   sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);
   xTimerStart(sleepTimer, 0);
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(10000), pdFALSE, (void *) 0, batteryLevelCallback);
@@ -446,13 +446,16 @@ void setup() {
   usb_detect->attachPressUpEventCb(&usbUnplugCb, NULL);
 
   skip = false;
-  xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
+  
   
   // read saved firmware files
   Storage* storage = new Storage();
   ELF_parser *elf = new ELF_parser(storage);
   bool noFirmwareFound = false;
   debug_mode = storage->getDebugMode();
+  deviceName = storage->getDeviceName();
+
+  xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
   if (storage->listFirmware()){
     if (firmwareCount > 0){
       firmwareName = storage->getSelectedFileName();

@@ -7,10 +7,9 @@
 
 #define FW_VERSION        "1.0.1"
 
-#define DEVICE_NAME       "UPDI-ProFlasher"
-#define DEVICE_ID         "0"
+#define DEVICE_NAME_DEFAULT       "UPDI-ProFlasher"
 
-#define WIFI_NAME         DEVICE_NAME "-" DEVICE_ID
+#define WIFI_NAME         
 #define WIFI_PASS          "SureGrip"
 #define WIFI_CHANNEL      6
 

@@ -22,7 +22,7 @@ uint8_t firmwareCount;
 uint8_t selected_firmware = 0;
 
 uint8_t upload_perc, update_perc;
-
+String deviceName;
 
 
 QueueHandle_t screenQueue;
