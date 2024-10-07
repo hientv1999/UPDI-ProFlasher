@@ -378,7 +378,7 @@ bool Adafruit_AVRProg::verifyEEPROM(const byte *eeprom, const size_t eeprom_size
   uint8_t buffer1[pagebuffersize];
 
   while ((pageaddr < g_updi.config->eeprom_size) && pageaddr < eeprom_size) {
-    memset(pageBuffer, 0xFF, sizeof(pageBuffer));
+    // memset(pageBuffer, 0xFF, sizeof(pageBuffer));
     std::memcpy(pageBuffer, eeprom + pageaddr, eeprom_size);
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer1, AVR_EEPROM_ADDR + pageaddr, pagebuffersize)) {
       return false;
@@ -411,7 +411,7 @@ bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, const size_t eeprom_size,
   
   uint32_t pageaddr = 0;
   while (pageaddr < chipsize && pageaddr < eeprom_size) {
-    memset(pageBuffer, 0xFF, sizeof(pageBuffer));
+    // memset(pageBuffer, 0xFF, sizeof(pageBuffer));
     std::memcpy(pageBuffer, eeprom + pageaddr, eeprom_size);
     bool blankpage = true;
     for (uint16_t i = 0; i < pagesize; i++) {
