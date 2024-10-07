@@ -127,7 +127,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(hexData,
+    if (!avrprog->writeImage(hexData, hexUsage,
                             pgm_read_byte(&image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
                             pgm_read_word(&chipsize))) {
       LOGLN("Failed!");
@@ -138,7 +138,9 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexData)){
+    if (!avrprog->verifyImage(hexData, hexUsage,
+                            AVR_PAGESIZE_MAX,  // we'll 'bufferwrite' n pages at a time
+                            pgm_read_word(&chipsize))){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -159,7 +161,9 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepData, eepUsage)) {
+    if (!avrprog->verifyEEPROM(eepData, eepUsage,
+                              32,  // we'll 'bufferwrite' n pages at a time
+                              pgm_read_word(&eeprom_size))) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
