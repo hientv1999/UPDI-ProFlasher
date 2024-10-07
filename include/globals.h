@@ -7,7 +7,7 @@
 String firmwareName;
 uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
 byte hexData[MAX_HEX_SIZE];
-byte eepData[MAX_EEP_SIZE];
+byte *eepData;
 String expectedChipName;
 
 size_t bufferSize, hexUsage, eepUsage;

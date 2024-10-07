@@ -454,7 +454,7 @@ void setup() {
   bool noFirmwareFound = false;
   debug_mode = storage->getDebugMode();
   deviceName = storage->getDeviceName();
-
+  eepData = (byte*)malloc(MAX_EEP_SIZE * sizeof(byte));
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
   if (storage->listFirmware()){
     if (firmwareCount > 0){

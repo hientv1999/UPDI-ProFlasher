@@ -14,7 +14,7 @@ extern String firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
 extern byte hexData[MAX_HEX_SIZE];
-extern byte eepData[MAX_EEP_SIZE];
+extern byte *eepData;
 extern String expectedChipName;
 extern size_t hexUsage;
 extern size_t eepUsage;
