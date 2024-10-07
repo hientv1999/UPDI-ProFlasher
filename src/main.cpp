@@ -148,7 +148,7 @@ void programming_task(void *arg){
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
     
-    if (!avrprog->writeEEPROM(eepData,
+    if (!avrprog->writeEEPROM(eepData, eepUsage,
                             pgm_read_byte(&eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
                             pgm_read_word(&eeprom_size))) {
       LOGLN("Failed!");
@@ -159,7 +159,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepData)) {
+    if (!avrprog->verifyEEPROM(eepData, eepUsage)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;

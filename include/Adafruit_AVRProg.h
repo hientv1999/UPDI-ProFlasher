@@ -50,8 +50,8 @@ class Adafruit_AVRProg {
     bool writeImage(const byte *hextext, uint32_t pagesize, uint32_t chipsize);
     bool verifyImage(const byte *hextext);
 
-    bool writeEEPROM(const byte *eeprom,  uint32_t pagesize, uint32_t chipsize);
-    bool verifyEEPROM(const byte *hextext);
+    bool writeEEPROM(const byte *eeprom, const size_t eeprom_size, uint32_t pagesize, uint32_t chipsize);
+    bool verifyEEPROM(const byte *eeprom, const size_t eeprom_size);
 
     void setUPDI(HardwareSerial *theUART, uint32_t baudrate,
                 int8_t power_pin = -1, bool invertpower = false);

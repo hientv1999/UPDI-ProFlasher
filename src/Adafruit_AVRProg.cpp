@@ -372,22 +372,20 @@ bool Adafruit_AVRProg::verifyImage(const byte *hextext) {
   return true;
 }
 
-bool Adafruit_AVRProg::verifyEEPROM(const byte *hextext) {
+bool Adafruit_AVRProg::verifyEEPROM(const byte *eeprom, const size_t eeprom_size) {
   uint32_t pageaddr = 0;
   uint16_t pagebuffersize = 32;
-  uint16_t eeprom_size = g_updi.config->eeprom_size;
-  uint8_t buffer1[pagebuffersize], buffer2[pagebuffersize];
+  uint8_t buffer1[pagebuffersize];
 
-  while ((pageaddr < eeprom_size) && hextext) {
-    memset(buffer1, 0, sizeof(buffer1));
-    std::memcpy(buffer1, hextext + pageaddr, pagebuffersize);
-    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer2, AVR_EEPROM_ADDR + pageaddr, pagebuffersize)) {
+  while ((pageaddr < g_updi.config->eeprom_size) && pageaddr < eeprom_size) {
+    memset(pageBuffer, 0xFF, sizeof(pageBuffer));
+    std::memcpy(pageBuffer, eeprom + pageaddr, eeprom_size);
+    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer1, AVR_EEPROM_ADDR + pageaddr, pagebuffersize)) {
       return false;
     }
 
     for (uint16_t x = 0; x < pagebuffersize; x++) {
-      Serial.printf("%d-%d\n", buffer1[x], buffer2[x]);
-      if (buffer1[x] != buffer2[x]) {
+      if (pageBuffer[x] != buffer1[x]) {
         return false;
       }
     }
@@ -409,19 +407,16 @@ bool Adafruit_AVRProg::flashEEPROM(byte *pagebuff, uint16_t pageaddr,
   return updi_run_tasks(UPDI_TASK_WRITE_EEPROM, pagebuff, pageaddr, pagesize);
 }
 
-bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, uint32_t pagesize, uint32_t chipsize) {
+bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, const size_t eeprom_size, uint32_t pagesize, uint32_t chipsize) {
   
   uint32_t pageaddr = 0;
-  while (pageaddr < chipsize && eeprom) {
-    memset(pageBuffer, 0, sizeof(pageBuffer));
-    std::memcpy(pageBuffer, eeprom + pageaddr, pagesize);
+  while (pageaddr < chipsize && pageaddr < eeprom_size) {
+    memset(pageBuffer, 0xFF, sizeof(pageBuffer));
+    std::memcpy(pageBuffer, eeprom + pageaddr, eeprom_size);
     bool blankpage = true;
     for (uint16_t i = 0; i < pagesize; i++) {
       if (pageBuffer[i] != 0xFF)
         blankpage = false;
-    }
-    for (int i=0; i< 15; i++){
-      Serial.print(pageBuffer[i], HEX);
     }
     if (!blankpage) {
       if (!flashEEPROM(pageBuffer, AVR_EEPROM_ADDR + pageaddr, pagesize))
