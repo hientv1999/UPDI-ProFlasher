@@ -6,6 +6,7 @@ String ELF_parser::fileName;
 
 String ELF_parser::getSectionBodyUTF8(const ElfHeader* header, const String targetSectionName){
     String result;
+    size_t bufferSize = 0;
     // Read Section Header Table
     for (size_t i = 0; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
@@ -85,6 +86,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
     // Reset global data sizes
     hexUsage = 0;
     eepUsage = 0;
+    size_t bufferSize = 0;
     // Array for .hex sections
     const char* hexSections[3] = { ".text", ".rodata", ".data" };
 
@@ -152,6 +154,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
 void ELF_parser::getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_t &eepUsage){
     hexUsage = 0;
     eepUsage = 0;
+    size_t bufferSize = 0;
     // Array for .hex sections
     const char* hexSections[3] = { ".text", ".rodata", ".data" };
 
@@ -216,6 +219,7 @@ void ELF_parser::loadFile(const String folder, const String file){
 
 bool ELF_parser::parseELF(){
     ElfHeader header;
+    size_t bufferSize = 0;
     storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize);
     // Check if chip matches expected
     expectedChipName = getSectionBodyUTF8(&header, ".note.gnu.avr.deviceinfo");

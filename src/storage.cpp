@@ -192,12 +192,12 @@ void Storage::readFirmware(const String fileName) {
         size_t hexOffset = 0;
         while (hex_file.available()) {
             // Read up to buffer size, but possibly fewer bytes at the end
-            size_t bytesRead = hex_file.readBytes((char*)bufferData, sizeof(bufferData));
+            size_t bytesRead = hex_file.readBytes((char*)hexData, sizeof(hexData));
 
             // Convert each pair of hex characters into a byte
             size_t pairs = bytesRead / 2;  // Each pair of characters represents 1 byte
             for (size_t i = 0; i < pairs; i++) {
-                String byteString = String((char)bufferData[i * 2]) + (char)bufferData[i * 2 + 1];
+                String byteString = String((char)hexData[i * 2]) + (char)hexData[i * 2 + 1];
                 hexData[hexOffset++] = (byte)strtol(byteString.c_str(), nullptr, 16);
             }
             
@@ -212,12 +212,12 @@ void Storage::readFirmware(const String fileName) {
         size_t eepOffset = 0;
         while (eep_file.available()) {
             // Read up to buffer size, but possibly fewer bytes at the end
-            size_t bytesRead = eep_file.readBytes((char*)bufferData, sizeof(bufferData));
+            size_t bytesRead = eep_file.readBytes((char*)hexData, sizeof(hexData));
 
             // Convert each pair of hex characters into a byte
             size_t pairs = bytesRead / 2;  // Each pair of characters represents 1 byte
             for (size_t i = 0; i < pairs; i++) {
-                String byteString = String((char)bufferData[i * 2]) + (char)bufferData[i * 2 + 1];
+                String byteString = String((char)hexData[i * 2]) + (char)hexData[i * 2 + 1];
                 eepData[eepOffset++] = (byte)strtol(byteString.c_str(), nullptr, 16);
             }
 
@@ -251,7 +251,7 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
         return false;
     }
 
-    if (readAmount > MAX_DATA_BUFFER_SIZE){
+    if (readAmount > MAX_HEX_SIZE){
         LOGLN("Read amount is too big!");
         file.close();
         return false;
