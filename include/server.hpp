@@ -25,6 +25,7 @@ extern QueueHandle_t screenQueue;
 extern uint8_t hexData[MAX_HEX_SIZE];
 extern TimerHandle_t sleepTimer;
 extern String deviceName;
+extern String localIP;
 
 enum class ServerEvent {
     CONNECTED,

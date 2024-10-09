@@ -302,16 +302,16 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::WIFI_CONNECTED:
-        xLastWakeTime = xTaskGetTickCount();
-        while(!check_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+        cursor1 = 1;
+        while(!check_next_screen() && cursor1 != 0){
           screen->showStatusBar();
           screen->displayLoading(frame);
           screen->printScrollHorizontalTextInRestrictedArea("A device is connecting", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        xLastWakeTime = xTaskGetTickCount();
-        while(!check_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+        cursor1 = 1;
+        while(!check_next_screen() && cursor1 != 0){
           screen->showStatusBar();
           screen->displayLoading(frame);
           screen->printScrollHorizontalTextInRestrictedArea("Still loading", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);

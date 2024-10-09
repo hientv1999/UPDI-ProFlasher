@@ -206,7 +206,7 @@ void Website::start(void (*callback)(ServerEvent event)){
     // Attach WiFi event handler for client connection
     WiFi.onEvent(handleWiFiEvent);
 
-    String localIP = WiFi.softAPIP().toString();  // Get the IP address of ESP32 in AP mode
+    localIP = WiFi.softAPIP().toString();  // Get the IP address of ESP32 in AP mode
     localIPURL = "http://" + localIP;
 
     // Disable AMPDU RX on the ESP32 WiFi to fix a bug on Android
@@ -254,6 +254,14 @@ void Website::start(void (*callback)(ServerEvent event)){
     });
     website->on("/scripts.js", HTTP_GET, [](AsyncWebServerRequest *request) {
         request->send(LittleFS, "/web/scripts.js", "application/javascript");
+    });
+
+    website->on("/favicon.png", HTTP_GET, [](AsyncWebServerRequest *request){
+        request->send(LittleFS, "/web/favicon.png", "image/png");
+    });
+
+    website->on("/logo.svg", HTTP_GET, [](AsyncWebServerRequest *request){
+        request->send(LittleFS, "/web/logo.svg", "image/svg+xml");
     });
 
     // AJAX handlers

@@ -12,7 +12,7 @@ body {
 }
 header {
     background-color: #1c1c1c; /* Keep the original dark background */
-    color: #388e3c; /* Change text color to a vibrant green */
+    color: #4caf50; /* Change text color to a vibrant green */
     text-align: center;
     padding: 1rem;
     box-shadow: 0 2px 5px rgba(0, 0, 0, 0.5); /* Subtle shadow for depth */
