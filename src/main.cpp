@@ -453,27 +453,29 @@ void setup() {
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
   if (storage->listFirmware()){
     if (firmwareCount > 0){
+      // decode any firmware if they are not
+      for (int i=0; i<firmwareCount; i++){
+        if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
+          LOGF("Firmware %s is not decoded", firmwareList[i].c_str());
+          elf->loadFile(FIRMWARE_FOLDER, firmwareList[i]);
+          elf->parseELF();
+          storage->writeProgrammingFile(firmwareList[i]);
+        }
+      }
       firmwareName = storage->getSelectedFileName();
       if (firmwareName == ""){
         // no firmware hasn't been selected. Choose 1st of the list for now
         firmwareName = firmwareList[0];
         storage->updateSelectedFirmware(firmwareName);
       }
-      
+      // ensure firmware is valid
       for(;;){
         if (storage->isFirmwareExistAndDecoded(firmwareName)){
           LOGLN("Firmware is decoded");
           break;
         }
-        if (storage->isFirmwareExistAndNotDecoded(firmwareName)){
-          LOGLN("Firmware is not decoded");
-          elf->loadFile(FIRMWARE_FOLDER, firmwareName);
-          elf->parseELF();
-          storage->writeProgrammingFile(firmwareName);
-          break;
-        }
-        // move on next firmware
         LOGF("Selected firmware %s doesn't exist or corrupted\n", firmwareName.c_str());
+        // move on next firmware
         storage->deleteFirmware(firmwareName);
         LOGF("Deleted firmware %s\n", firmwareName);
         // reload firmware list
