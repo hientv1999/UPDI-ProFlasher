@@ -220,7 +220,9 @@ void ELF_parser::loadFile(const String folder, const String file){
 bool ELF_parser::parseELF(){
     ElfHeader header;
     size_t bufferSize = 0;
-    storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize);
+    if (!storage->readFileBuffer(folderName, fileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize)){
+        return false;
+    }
     // Check if chip matches expected
     expectedChipName = getSectionBodyUTF8(&header, ".note.gnu.avr.deviceinfo");
     // Generate hex and eep files

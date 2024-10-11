@@ -460,7 +460,19 @@ void setup() {
         storage->updateSelectedFirmware(firmwareName);
       }
       
-      while (!storage->isFirmwareExist(firmwareName)){
+      for(;;){
+        if (storage->isFirmwareExistAndDecoded(firmwareName)){
+          LOGLN("Firmware is decoded");
+          break;
+        }
+        if (storage->isFirmwareExistAndNotDecoded(firmwareName)){
+          LOGLN("Firmware is not decoded");
+          elf->loadFile(FIRMWARE_FOLDER, firmwareName);
+          elf->parseELF();
+          storage->writeProgrammingFile(firmwareName);
+          break;
+        }
+        // move on next firmware
         LOGF("Selected firmware %s doesn't exist or corrupted\n", firmwareName.c_str());
         storage->deleteFirmware(firmwareName);
         LOGF("Deleted firmware %s\n", firmwareName);
