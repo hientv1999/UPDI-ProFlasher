@@ -22,10 +22,10 @@ extern size_t totalSpace;
 extern uint8_t upload_perc;
 extern uint8_t update_perc;
 extern QueueHandle_t screenQueue;
-extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
-extern size_t bufferSize;
+extern uint8_t hexData[MAX_HEX_SIZE];
 extern TimerHandle_t sleepTimer;
 extern String deviceName;
+extern String localIP;
 
 enum class ServerEvent {
     CONNECTED,

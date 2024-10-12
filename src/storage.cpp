@@ -112,18 +112,14 @@ bool Storage::deleteFirmware(const String fileName){
     return true;
 }
 
-bool Storage::isFirmwareExist(const String fileName) {
+bool Storage::isFirmwareExistAndDecoded(const String fileName) {
     String folderPath = "/firmware/" + fileName + "/";
 
     // Define the file paths for "hex.txt", "eep.txt", and "chip.txt"
     String hexFile = folderPath + "hex.txt";
     String eepFile = folderPath + "eep.txt";
     String chipFile = folderPath + "chip.txt";
-    String elfFile = folderPath + "elf.txt";
     
-    if (fileExistsAndNonEmpty(elfFile)){
-        return true;
-    }
     // Check if "hex.txt" exists and is non-empty
     if (!fileExistsAndNonEmpty(hexFile)) {
         return false;
@@ -143,6 +139,15 @@ bool Storage::isFirmwareExist(const String fileName) {
     return true;
 }
 
+bool Storage::isFirmwareExistAndNotDecoded(const String fileName){
+    String folderPath = "/firmware/" + fileName + "/";
+
+    String elfFile = folderPath + "elf.txt";
+    
+    return fileExistsAndNonEmpty(elfFile);
+    
+}
+
 void Storage::getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName) {
     hexSize = 0;
     eepSize = 0;
@@ -156,14 +161,14 @@ void Storage::getFirmwareInfo(const String fileName, size_t &hexSize, size_t &ee
     // Open hex.txt and get its size
     File hexFile = LittleFS.open(hexPath, "r");
     if (hexFile) {
-        hexSize = hexFile.size()/2;  // Get the size of hex.txt
+        hexSize = hexFile.size();  // Get the size of hex.txt
         hexFile.close();           // Close the file after reading
     }
 
     // Open eep.txt and get its size
     File eepFile = LittleFS.open(eepPath, "r");
     if (eepFile) {
-        eepSize = eepFile.size()/2;  // Get the size of eep.txt
+        eepSize = eepFile.size();  // Get the size of eep.txt
         eepFile.close();           // Close the file after reading
     }
 
@@ -186,43 +191,16 @@ void Storage::readFirmware(const String fileName) {
     String eepPath = "/firmware/" + fileName + "/eep.txt";
     String chipPath = "/firmware/" + fileName + "/chip.txt";
 
-    // Read hex.txt content in chunks
     File hex_file = LittleFS.open(hexPath, "r");
     if (hex_file) {
-        size_t hexOffset = 0;
-        while (hex_file.available()) {
-            // Read up to buffer size, but possibly fewer bytes at the end
-            size_t bytesRead = hex_file.readBytes((char*)bufferData, sizeof(bufferData));
-
-            // Convert each pair of hex characters into a byte
-            size_t pairs = bytesRead / 2;  // Each pair of characters represents 1 byte
-            for (size_t i = 0; i < pairs; i++) {
-                String byteString = String((char)bufferData[i * 2]) + (char)bufferData[i * 2 + 1];
-                hexData[hexOffset++] = (byte)strtol(byteString.c_str(), nullptr, 16);
-            }
-            
-            hexUsage += pairs;  // Update hex usage in terms of bytes
-        }
+        hexUsage = hex_file.readBytes((char*)hexData, sizeof(hexData));  
         hex_file.close();
     }
 
     // Read eep.txt content in chunks
     File eep_file = LittleFS.open(eepPath, "r");
     if (eep_file) {
-        size_t eepOffset = 0;
-        while (eep_file.available()) {
-            // Read up to buffer size, but possibly fewer bytes at the end
-            size_t bytesRead = eep_file.readBytes((char*)bufferData, sizeof(bufferData));
-
-            // Convert each pair of hex characters into a byte
-            size_t pairs = bytesRead / 2;  // Each pair of characters represents 1 byte
-            for (size_t i = 0; i < pairs; i++) {
-                String byteString = String((char)bufferData[i * 2]) + (char)bufferData[i * 2 + 1];
-                eepData[eepOffset++] = (byte)strtol(byteString.c_str(), nullptr, 16);
-            }
-
-            eepUsage += pairs;  // Update eep usage in terms of bytes
-        }
+        eepUsage = eep_file.readBytes((char*)eepData, sizeof(eepData));
         eep_file.close();
     }
 
@@ -251,7 +229,7 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
         return false;
     }
 
-    if (readAmount > MAX_DATA_BUFFER_SIZE){
+    if (readAmount > MAX_HEX_SIZE){
         LOGLN("Read amount is too big!");
         file.close();
         return false;
@@ -316,16 +294,8 @@ void Storage::writeProgrammingFile(const String fileName){
     // Write hexFile to hex.txt
     File hex_file = LittleFS.open(hexPath, "w");
     if (hex_file) {
-        for (size_t i = 0; i < hexUsage; ++i) {
-            // Convert byte to hex string
-            String hexString = String(hexData[i], HEX);
-            // Ensure it's two characters long
-            if (hexString.length() < 2) {
-                hexString = "0" + hexString; // Prepend '0' for single digit hex
-            }
-            hex_file.print(hexString); // Write the hex string to the file
-        }
-        hex_file.close(); // Close the file
+        hex_file.write(hexData, hexUsage); // Write the entire byte array
+        hex_file.close();
     } else {
         LOGLN("Failed to open hex file for writing");
     }
@@ -333,18 +303,10 @@ void Storage::writeProgrammingFile(const String fileName){
     // Write hexFile to eep.txt
     File eep_file = LittleFS.open(eepPath, "w");
     if (eep_file) {
-        for (size_t i = 0; i < eepUsage; ++i) {
-            // Convert byte to eep string
-            String eepString = String(eepData[i], HEX);
-            // Ensure it's two characters long
-            if (eepString.length() < 2) {
-                eepString = "0" + eepString; // Prepend '0' for single digit hex
-            }
-            eep_file.print(eepString); // Write the hex string to the file
-        }
-        eep_file.close(); // Close the file
+        eep_file.write(eepData, eepUsage); // Write the entire byte array
+        eep_file.close();
     } else {
-        LOGLN("Failed to open eep file for writing");
+        LOGLN("Failed to open hex file for writing");
     }
 
     // Write expectedChipName to chip.txt

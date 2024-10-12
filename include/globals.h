@@ -5,17 +5,12 @@
 
 
 String firmwareName;
-uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
 byte hexData[MAX_HEX_SIZE];
 byte eepData[MAX_EEP_SIZE];
 String expectedChipName;
 
-size_t bufferSize, hexUsage, eepUsage;
+size_t hexUsage, eepUsage;
 size_t usedSpace, totalSpace;
-byte image_pagesize = 64;
-uint16_t chipsize = 8192;
-byte eeprom_pagesize = 128;
-uint8_t eeprom_size = 32;
 
 String firmwareList[MAX_FIRMWARE_COUNT];
 uint8_t firmwareCount;

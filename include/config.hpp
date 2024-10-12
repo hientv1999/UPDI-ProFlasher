@@ -29,7 +29,6 @@
 #define SLEEP_TIMER_PERIOD_MS           300000
 
 #define MAX_ELF_SIZE        500000
-#define MAX_DATA_BUFFER_SIZE    32768
 #define MAX_HEX_SIZE        32768
 #define MAX_EEP_SIZE        1024
 #define MAX_CHIP_NAME       32

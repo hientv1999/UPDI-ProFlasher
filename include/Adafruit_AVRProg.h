@@ -47,11 +47,11 @@ class Adafruit_AVRProg {
     bool programFuses(const byte *fuses, uint8_t num_fuses = 5);
     bool programFuse(byte fuse, uint8_t num);
 
-    bool writeImage(const byte *hextext, uint32_t pagesize, uint32_t chipsize);
-    bool verifyImage(const byte *hextext);
+    bool writeImage(const byte *hextext, const size_t hexSize);
+    bool verifyImage(const byte *hextext, const size_t hexSize);
 
-    bool writeEEPROM(const byte *eeprom,  uint32_t pagesize, uint32_t chipsize);
-    bool verifyEEPROM(const byte *hextext);
+    bool writeEEPROM(const byte *eeprom, const size_t eeprom_size);
+    bool verifyEEPROM(const byte *eeprom, const size_t eeprom_size);
 
     void setUPDI(HardwareSerial *theUART, uint32_t baudrate,
                 int8_t power_pin = -1, bool invertpower = false);

@@ -12,7 +12,6 @@
 
 extern String firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
-extern uint8_t bufferData[MAX_DATA_BUFFER_SIZE];
 extern byte hexData[MAX_HEX_SIZE];
 extern byte eepData[MAX_EEP_SIZE];
 extern String expectedChipName;
@@ -57,7 +56,8 @@ class Storage {
         bool listFirmware();
         bool isFirmwareNameUnique(const String fileName);
         bool deleteFirmware(const String fileName);
-        bool isFirmwareExist(const String fileName);
+        bool isFirmwareExistAndDecoded(const String fileName);
+        bool isFirmwareExistAndNotDecoded(const String fileName);
         void getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName);
         void readFirmware(const String fileName);
         bool readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead);

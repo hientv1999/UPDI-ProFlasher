@@ -280,7 +280,7 @@ void Screen::showStatusBar(){
     }
     // battery and charging status
     display->drawRoundRect(0 ,2, 20, 12, 1, SSD1306_WHITE);
-    display->fillRect(20, 4, 1, 8, SSD1306_WHITE);
+    display->fillRect(20, 4, 2, 8, SSD1306_WHITE);
     display->fillRect(1, 3, 18*battery_level/100, 10, SSD1306_WHITE);
     
     if (battery_level>0){
@@ -295,7 +295,7 @@ void Screen::showStatusBar(){
         display->drawLine(1, 3, 19, 13, SSD1306_WHITE);
         display->drawLine(19, 3, 1, 13, SSD1306_WHITE);
     }
-    display->drawFastHLine(0, 15, SCREEN_WIDTH, SSD1306_WHITE);
+    // display->drawFastHLine(0, 15, SCREEN_WIDTH, SSD1306_WHITE);
 }
 
 void Screen::displayFinishProgramIcon(bool success){

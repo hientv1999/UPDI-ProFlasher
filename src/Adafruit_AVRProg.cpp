@@ -221,25 +221,25 @@ bool Adafruit_AVRProg::programFuse(byte fuse, uint8_t num) {
     @return True if flashing worked out, check the data with verifyImage!
 */
 /**************************************************************************/
-bool Adafruit_AVRProg::writeImage(const byte *hextext, uint32_t pagesize,
-                                  uint32_t chipsize) {
+bool Adafruit_AVRProg::writeImage(const byte *hextext, const size_t hexSize) {
   uint32_t flash_start = g_updi.config->flash_start;
   uint32_t pageaddr = 0;
-
-
-  while (pageaddr < chipsize && hextext) {
-    memset(pageBuffer, 0, sizeof(pageBuffer));
-    std::memcpy(pageBuffer, hextext + pageaddr, pagesize);
+  uint32_t pagesize = g_updi.config->flash_pagesize*64;
+  uint32_t flashsize = g_updi.config->flash_size;
+  uint32_t maxsize = min(flashsize, hexSize);
+  while (pageaddr < maxsize) {
+    uint16_t readsize = min(maxsize - pageaddr, pagesize);
     bool blankpage = true;
-    for (uint16_t i = 0; i < pagesize; i++) {
-      if (pageBuffer[i] != 0xFF)
+    for (uint16_t i = 0; i < readsize; i++) {
+      if (hextext[pageaddr + i] != 0xFF)
         blankpage = false;
+        break;
     }
     if (!blankpage) {
-      if (!flashPage(pageBuffer, flash_start + pageaddr, pagesize))
+      if (!flashPage(const_cast<byte*>(hextext + pageaddr), flash_start + pageaddr, readsize))
         return false;
     }
-    pageaddr += pagesize;
+    pageaddr += readsize;
   }
   return true;
 }
@@ -349,49 +349,45 @@ const byte *Adafruit_AVRProg::readImagePage(const byte *hextext,
     DEBUG_VERBOSE
 */
 /**************************************************************************/
-bool Adafruit_AVRProg::verifyImage(const byte *hextext) {
+bool Adafruit_AVRProg::verifyImage(const byte *hextext, const size_t hexSize) {
+  uint32_t flash_start = g_updi.config->flash_start;
   uint32_t pageaddr = 0;
-  uint16_t pagebuffersize = AVR_PAGESIZE_MAX;
-  uint16_t chipsize = g_updi.config->flash_size;
-  uint8_t buffer1[pagebuffersize], buffer2[pagebuffersize];
-
-  while ((pageaddr < chipsize) && hextext) {
-    memset(buffer1, 0, sizeof(buffer1));
-    std::memcpy(buffer1, hextext + pageaddr, pagebuffersize);
-    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer2, g_updi.config->flash_start + pageaddr, pagebuffersize)) {
+  uint32_t pagesize = AVR_PAGESIZE_MAX;
+  uint32_t flashsize = g_updi.config->flash_size;
+  uint32_t maxsize = min(flashsize, hexSize);
+  while (pageaddr < maxsize) {
+    uint16_t readsize = min(maxsize - pageaddr, pagesize);
+    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, flash_start + pageaddr, readsize)) {
       return false;
     }
 
-    for (uint16_t x = 0; x < pagebuffersize; x++) {
-      if (buffer1[x] != buffer2[x]) {
+    for (uint16_t i = 0; i < readsize; i++) {
+      if (hextext[pageaddr + i] != pageBuffer[i]) {
         return false;
       }
     }
-    pageaddr += pagebuffersize;
+    pageaddr += readsize;
   }
   return true;
 }
 
-bool Adafruit_AVRProg::verifyEEPROM(const byte *hextext) {
+bool Adafruit_AVRProg::verifyEEPROM(const byte *eeprom, const size_t eeprom_size) {
   uint32_t pageaddr = 0;
-  uint16_t pagebuffersize = 32;
-  uint16_t eeprom_size = g_updi.config->eeprom_size;
-  uint8_t buffer1[pagebuffersize], buffer2[pagebuffersize];
-
-  while ((pageaddr < eeprom_size) && hextext) {
-    memset(buffer1, 0, sizeof(buffer1));
-    std::memcpy(buffer1, hextext + pageaddr, pagebuffersize);
-    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, buffer2, AVR_EEPROM_ADDR + pageaddr, pagebuffersize)) {
+  uint32_t pagesize = g_updi.config->eeprom_pagesize;
+  uint32_t chipsize = g_updi.config->eeprom_size;
+  uint32_t maxsize = min(chipsize, eeprom_size);
+  while (pageaddr < maxsize) {
+    uint16_t readsize = min(maxsize - pageaddr, pagesize);
+    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, AVR_EEPROM_ADDR + pageaddr, readsize)) {
       return false;
     }
 
-    for (uint16_t x = 0; x < pagebuffersize; x++) {
-      Serial.printf("%d-%d\n", buffer1[x], buffer2[x]);
-      if (buffer1[x] != buffer2[x]) {
+    for (uint16_t i = 0; i < readsize; i++) {
+      if (eeprom[pageaddr + i] != pageBuffer[i]) {
         return false;
       }
     }
-    pageaddr += pagebuffersize;
+    pageaddr += readsize;
   }
   return true;
 }
@@ -409,25 +405,24 @@ bool Adafruit_AVRProg::flashEEPROM(byte *pagebuff, uint16_t pageaddr,
   return updi_run_tasks(UPDI_TASK_WRITE_EEPROM, pagebuff, pageaddr, pagesize);
 }
 
-bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, uint32_t pagesize, uint32_t chipsize) {
-  
+bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, const size_t eeprom_size) {
   uint32_t pageaddr = 0;
-  while (pageaddr < chipsize && eeprom) {
-    memset(pageBuffer, 0, sizeof(pageBuffer));
-    std::memcpy(pageBuffer, eeprom + pageaddr, pagesize);
+  uint32_t pagesize = g_updi.config->eeprom_pagesize;
+  uint32_t chipsize = g_updi.config->eeprom_size;
+  uint32_t maxsize = min(chipsize, eeprom_size);
+  while (pageaddr < maxsize) {
+    uint16_t readsize = min(maxsize - pageaddr, pagesize);
     bool blankpage = true;
-    for (uint16_t i = 0; i < pagesize; i++) {
-      if (pageBuffer[i] != 0xFF)
+    for (uint16_t i = 0; i < readsize; i++) {
+      if (eeprom[pageaddr + i] != 0xFF)
         blankpage = false;
-    }
-    for (int i=0; i< 15; i++){
-      Serial.print(pageBuffer[i], HEX);
+        break;
     }
     if (!blankpage) {
-      if (!flashEEPROM(pageBuffer, AVR_EEPROM_ADDR + pageaddr, pagesize))
+      if (!flashEEPROM(const_cast<byte*>(eeprom + pageaddr), AVR_EEPROM_ADDR + pageaddr, readsize))
         return false;
     }
-    pageaddr += pagesize;
+    pageaddr += readsize;
   }
   return true;
 }

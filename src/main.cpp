@@ -127,9 +127,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(hexData,
-                            pgm_read_byte(&image_pagesize)*64,  // we'll 'bufferwrite' n pages at a time
-                            pgm_read_word(&chipsize))) {
+    if (!avrprog->writeImage(hexData, hexUsage)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(5);
       break;
@@ -138,7 +136,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexData)){
+    if (!avrprog->verifyImage(hexData, hexUsage)){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -148,9 +146,7 @@ void programming_task(void *arg){
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
     
-    if (!avrprog->writeEEPROM(eepData,
-                            pgm_read_byte(&eeprom_pagesize),  // we'll 'bufferwrite' n pages at a time
-                            pgm_read_word(&eeprom_size))) {
+    if (!avrprog->writeEEPROM(eepData, eepUsage)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(7);
       break;
@@ -159,7 +155,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepData)) {
+    if (!avrprog->verifyEEPROM(eepData, eepUsage)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
@@ -306,16 +302,16 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::WIFI_CONNECTED:
-        xLastWakeTime = xTaskGetTickCount();
-        while(!check_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+        cursor1 = 1;
+        while(!check_next_screen() && cursor1 != 0){
           screen->showStatusBar();
           screen->displayLoading(frame);
           screen->printScrollHorizontalTextInRestrictedArea("A device is connecting", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        xLastWakeTime = xTaskGetTickCount();
-        while(!check_next_screen() && (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(5000))){
+        cursor1 = 1;
+        while(!check_next_screen() && cursor1 != 0){
           screen->showStatusBar();
           screen->displayLoading(frame);
           screen->printScrollHorizontalTextInRestrictedArea("Still loading", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
@@ -454,19 +450,32 @@ void setup() {
   bool noFirmwareFound = false;
   debug_mode = storage->getDebugMode();
   deviceName = storage->getDeviceName();
-
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
   if (storage->listFirmware()){
     if (firmwareCount > 0){
+      // decode any firmware if they are not
+      for (int i=0; i<firmwareCount; i++){
+        if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
+          LOGF("Firmware %s is not decoded", firmwareList[i].c_str());
+          elf->loadFile(FIRMWARE_FOLDER, firmwareList[i]);
+          elf->parseELF();
+          storage->writeProgrammingFile(firmwareList[i]);
+        }
+      }
       firmwareName = storage->getSelectedFileName();
       if (firmwareName == ""){
         // no firmware hasn't been selected. Choose 1st of the list for now
         firmwareName = firmwareList[0];
         storage->updateSelectedFirmware(firmwareName);
       }
-      
-      while (!storage->isFirmwareExist(firmwareName)){
+      // ensure firmware is valid
+      for(;;){
+        if (storage->isFirmwareExistAndDecoded(firmwareName)){
+          LOGLN("Firmware is decoded");
+          break;
+        }
         LOGF("Selected firmware %s doesn't exist or corrupted\n", firmwareName.c_str());
+        // move on next firmware
         storage->deleteFirmware(firmwareName);
         LOGF("Deleted firmware %s\n", firmwareName);
         // reload firmware list

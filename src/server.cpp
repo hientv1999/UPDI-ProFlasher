@@ -77,8 +77,8 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));
     if (index == 0) {
         upload_perc = 0;
-        bufferSize = 0;
-        memset(bufferData, 0, MAX_DATA_BUFFER_SIZE);
+        hexUsage = 0;
+        memset(hexData, 0, MAX_HEX_SIZE);
         ADD_SCREEN(screenWindow::UPLOADING_FIRMWARE);
         file_size = request->contentLength();
         LOGF("Uploading file: %s with total size %d\n", fileName.c_str(), file_size);
@@ -112,19 +112,19 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        if (bufferSize + len > MAX_DATA_BUFFER_SIZE){
-            storage->writeChunkFirmwareFile(firmwareName, bufferData, bufferSize);
-            bufferSize = 0;
+        if (hexUsage + len > MAX_HEX_SIZE){
+            storage->writeChunkFirmwareFile(firmwareName, hexData, hexUsage);
+            hexUsage = 0;
         }
-        memcpy(bufferData + bufferSize, data, len);
-        bufferSize += len;
+        memcpy(hexData + hexUsage, data, len);
+        hexUsage += len;
         upload_perc = uint8_t((uint32_t)(index+len)*100/file_size);
         LOGF("%d / %d bytes\n", index+len, file_size);
     }
     if (final) {
-        if (bufferSize > 0){
-            storage->writeChunkFirmwareFile(firmwareName, bufferData, bufferSize);
-            bufferSize = 0;
+        if (hexUsage > 0){
+            storage->writeChunkFirmwareFile(firmwareName, hexData, hexUsage);
+            hexUsage = 0;
         }
         LOGF("File %s uploaded successfully\n", firmwareName.c_str());
         JsonDocument doc;
@@ -206,7 +206,7 @@ void Website::start(void (*callback)(ServerEvent event)){
     // Attach WiFi event handler for client connection
     WiFi.onEvent(handleWiFiEvent);
 
-    String localIP = WiFi.softAPIP().toString();  // Get the IP address of ESP32 in AP mode
+    localIP = WiFi.softAPIP().toString();  // Get the IP address of ESP32 in AP mode
     localIPURL = "http://" + localIP;
 
     // Disable AMPDU RX on the ESP32 WiFi to fix a bug on Android
@@ -254,6 +254,14 @@ void Website::start(void (*callback)(ServerEvent event)){
     });
     website->on("/scripts.js", HTTP_GET, [](AsyncWebServerRequest *request) {
         request->send(LittleFS, "/web/scripts.js", "application/javascript");
+    });
+
+    website->on("/favicon.png", HTTP_GET, [](AsyncWebServerRequest *request){
+        request->send(LittleFS, "/web/favicon.png", "image/png");
+    });
+
+    website->on("/logo.svg", HTTP_GET, [](AsyncWebServerRequest *request){
+        request->send(LittleFS, "/web/logo.svg", "image/svg+xml");
     });
 
     // AJAX handlers
