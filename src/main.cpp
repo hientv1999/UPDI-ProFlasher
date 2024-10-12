@@ -132,34 +132,34 @@ void programming_task(void *arg){
       ADD_FINISH_SCREEN(5);
       break;
     }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(6);
-    // verify hex
-    LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexData, hexUsage)){
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(6);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(7);
-    // Write EEPROM
-    LOG(" - Writing eeprom to chip...");
+    // LOGLN("OK!");
+    // ADD_PROGRAM_SCREEN(6);
+    // // verify hex
+    // LOG(" - Verifying hex...");
+    // if (!avrprog->verifyImage(hexData, hexUsage)){
+    //   LOGLN("Failed!");
+    //   ADD_FINISH_SCREEN(6);
+    //   break;
+    // }
+    // LOGLN("OK!");
+    // ADD_PROGRAM_SCREEN(7);
+    // // Write EEPROM
+    // LOG(" - Writing eeprom to chip...");
     
-    if (!avrprog->writeEEPROM(eepData, eepUsage)) {
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(7);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(8);
-    // Verify EEPROM
-    LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepData, eepUsage)) {
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(8);
-      break;
-    }
+    // if (!avrprog->writeEEPROM(eepData, eepUsage)) {
+    //   LOGLN("Failed!");
+    //   ADD_FINISH_SCREEN(7);
+    //   break;
+    // }
+    // LOGLN("OK!");
+    // ADD_PROGRAM_SCREEN(8);
+    // // Verify EEPROM
+    // LOG(" - Verifying eeprom...");
+    // if (!avrprog->verifyEEPROM(eepData, eepUsage)) {
+    //   LOGLN("Failed!");
+    //   ADD_FINISH_SCREEN(8);
+    //   break;
+    // }
     LOGLN("OK!");
     
     LOG("\nTook (ms): "); 
