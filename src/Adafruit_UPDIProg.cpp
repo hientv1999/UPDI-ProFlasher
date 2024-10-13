@@ -489,11 +489,7 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
     if (!updi_check()) {
       DEBUG_TASK("UPDI not initialised\n");
 
-      if (!updi_device_force_reset()) {
-        DEBUG_TASK("double BREAK reset failed\n");
-        success = false;
-        break;
-      }
+      // updi_device_force_reset();
       updi_init(false); // re-init the UPDI interface
 
       if (!updi_check()) {
@@ -646,17 +642,17 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
     if (tasks & UPDI_TASK_READ_FLASH) {
       DEBUG("Reading %d bytes starting at %04X\n", size, address);
       if (data == NULL) {
-        Serial.println(F("Data pointer null"));
+        DEBUG_VERBOSE("%s", F("Data pointer null"));
         success = false;
         break;
       }
 
       if (!updi_read_page(address, size, data)) {
-        Serial.println("Reading flash failed");
+        DEBUG_VERBOSE("%s", "Reading flash failed");
         success = false;
         break;
       } else {
-        // Serial.println("Reading flash OK");
+        DEBUG_VERBOSE("%s", "Reading flash OK");
       }
     }
 
@@ -698,23 +694,9 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
         data += flashpagesize;
       }
     }
-
-    // //save eeprom into updi array
-    // if (tasks & UPDI_TASK_READ_EEPROM) {
-    //   DEBUG("Reading eeprom\n");
-    //   DEBUG("Reading %d bytes starting at %04X\n", size, address);
-    //   // read eeprom and store in memory buffer
-    //   // if (!updi_read_data(AVR_EEPROM_ADDR,
-    //         // g_updi.config->eeprom_pagesize, g_updi.config->eeprom_size, data, true))
-    //         // { DEBUG("Reading eeprom failed\n"); break; } else { data->rewind();
-    //         //                     //data->resize(g_updi.config->flash_size,
-    //         // g_updi.config->flash_pagesize); datasize = data->available();
-    //         //   DEBUG("Read %d bytes: \n", datasize);
-    //   // }
-    // }
   } while (0);
 
-  // // leave progmode
+  // leave progmode
   // updi_leave_progmode();
 
   // // Tidy up
@@ -852,18 +834,12 @@ void Adafruit_AVRProg::updi_leave_progmode() {
 */
 /**************************************************************************/
 bool Adafruit_AVRProg::UPDIunlock(void) {
-  updi_init(true);
-
-  if (!updi_check()) {
+  if (!updi_init(true)) {
     DEBUG_TASK("UPDI not initialised\n");
 
-    if (!updi_device_force_reset()) {
-      DEBUG_TASK("double BREAK reset failed\n");
-      return false;
-    }
-    updi_init(false); // re-init the UPDI interface
+    // updi_device_force_reset();
 
-    if (!updi_check()) {
+    if (!updi_init(false)) {
       DEBUG_PHYSICAL("Cannot initialise UPDI, aborting.\n");
       // TODO find out why these are not already correct
       g_updi.initialized = false;

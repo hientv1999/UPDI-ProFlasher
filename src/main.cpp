@@ -66,6 +66,7 @@ void programming_task(void *arg){
     // check device Signature
     uint16_t signature = 0;
     DeviceIdentification* device;
+    bool device_good = false;
     for(;;) {
       LOG(" - Reading signature...");
       signature = avrprog->readSignature();
@@ -78,6 +79,7 @@ void programming_task(void *arg){
         LOG("\t");
         device = avrprog->updi_chip_lookup(signature, NULL);
         LOGLN(device->longname);
+        device_good = true;
         break;
       } else {
         LOGLN("Failed!");
@@ -86,6 +88,7 @@ void programming_task(void *arg){
       }
       delay(10);
     }
+    if (!device_good) break;
     ADD_PROGRAM_SCREEN(2);
     // Signature checking with image
     LOG(" - Checking signature...");
@@ -172,7 +175,8 @@ void programming_task(void *arg){
   if (!button_state){
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   }
-  // ADD CODE change to main screen
+  Serial2.flush();
+  Serial2.end(true);
   vTaskDelete(NULL);
 }
 
@@ -183,8 +187,6 @@ void screen_task(void *arg){
   uint8_t frame = 0;
   uint16_t cursor1, cursor2,cursor3, cursor4;
   for (;;){
-    // LOGF("Free heap memory: %d bytes\n", ESP.getFreeHeap());
-    // LOGF("Max heap block: %d bytes\n", ESP.getMaxAllocHeap());
     screen->clearDisplay();
     switch (current_screen.screen){
       case screenWindow::WELCOME:

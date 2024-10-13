@@ -48,35 +48,29 @@ void Adafruit_AVRProg::setUPDI(HardwareSerial *theSerial, uint32_t baudrate,
 */
 /**************************************************************************/
 bool Adafruit_AVRProg::startUPDI() {
-  DEBUG_VERBOSE(F("Starting Program Mode..."));
+  DEBUG_VERBOSE("%s", F("Starting Program Mode..."));
   if (startProgramMode()) {
-    DEBUG_VERBOSE(F(" [OK]"));
+    DEBUG_VERBOSE("%s", F(" [OK]"));
     return true;
   } else {
-    DEBUG_VERBOSE(F(" [FAIL]"));
+    DEBUG_VERBOSE("%s", F(" [FAIL]"));
     return false;
   }
 }
 
 bool Adafruit_AVRProg::startProgramMode(uint32_t clockspeed) {
-  updi_init(true);
-  if (!updi_check()) {
-    DEBUG_VERBOSE("UPDI not initialised");
-
-    if (!updi_device_force_reset()) {
-      DEBUG_VERBOSE("double BREAK reset failed");
-      return false;
-    }
-    updi_init(false); // re-init the UPDI interface
-
-    if (!updi_check()) {
-      DEBUG_VERBOSE("Cannot initialise UPDI, aborting.");
+  if (!updi_init(true)) {
+    DEBUG_VERBOSE("%s", "UPDI not initialised");
+    // updi_device_force_reset();
+    // re-init the UPDI interface
+    if (!updi_init(false)) {
+      DEBUG_VERBOSE("%s", "Cannot initialise UPDI, aborting.");
       // TODO find out why these are not already correct
       g_updi.initialized = false;
       g_updi.unlocked = false;
       return false;
     } else {
-      DEBUG_VERBOSE("UPDI INITIALISED");
+      DEBUG_VERBOSE("%s", "UPDI INITIALISED");
       g_updi.initialized = true;
     }
   }
@@ -274,7 +268,7 @@ const byte *Adafruit_AVRProg::readImagePage(const byte *hextext,
       continue;
     }
     if (c != ':') {
-      DEBUG_VERBOSE(F(" No colon?"));
+      DEBUG_VERBOSE("%s", F(" No colon?"));
       break;
     }
     // Read the byte count into 'len'
@@ -319,7 +313,7 @@ const byte *Adafruit_AVRProg::readImagePage(const byte *hextext,
       page_idx++;
 
       if (page_idx > pagesize) {
-        DEBUG_VERBOSE("Too much code!");
+        DEBUG_VERBOSE("%s", "Too much code!");
         break;
       }
     }
@@ -327,11 +321,11 @@ const byte *Adafruit_AVRProg::readImagePage(const byte *hextext,
     b = (b << 4) + hexToByte(pgm_read_byte(hextext++));
     cksum += b;
     if (cksum != 0) {
-      DEBUG_VERBOSE(F("Bad checksum: "));
+      DEBUG_VERBOSE("%s", F("Bad checksum: "));
       Serial.print(cksum, HEX);
     }
     if (pgm_read_byte(hextext++) != '\n') {
-      DEBUG_VERBOSE(F("No end of line"));
+      DEBUG_VERBOSE("%s", F("No end of line"));
       break;
     }
     if (page_idx == pagesize)
