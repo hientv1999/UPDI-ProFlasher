@@ -13,8 +13,8 @@
 
 void sleepTimerCallback(TimerHandle_t xTimer){
   LOGLN("Sleep now");
-  esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
-  esp_sleep_enable_ext1_wakeup((1ULL << USB_DETECT), ESP_EXT1_WAKEUP_ANY_HIGH);
+  esp_deep_sleep_enable_gpio_wakeup(1 << PROG_BTN, ESP_GPIO_WAKEUP_GPIO_LOW);
+  esp_deep_sleep_enable_gpio_wakeup(1 << USB_DETECT, ESP_GPIO_WAKEUP_GPIO_HIGH);
   esp_deep_sleep_start();
 }
 
@@ -44,9 +44,9 @@ void serverEvent(ServerEvent event){
 void programming_task(void *arg){
   LOGLN("start programming task");
   digitalWrite(LED_WHITE, HIGH);
-  Serial2.setPins(RX_UDPI, TX_UPDI);
+  Serial1.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg();
-  avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
+  avrprog->setUPDI(&Serial1, 921600, AVR_POWER);
   last_programming_status = false;
   while(!last_programming_status){
     LOGLN("------------------------------");
@@ -175,8 +175,8 @@ void programming_task(void *arg){
   if (!button_state){
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   }
-  Serial2.flush();
-  Serial2.end(true);
+  Serial1.flush();
+  Serial1.end(true);
   vTaskDelete(NULL);
 }
 
@@ -407,7 +407,7 @@ void usbUnplugCb(void *button_handle, void *usr_data){
 }
 
 void setup() {
-  Serial.begin(115200);
+  LOG_BEGIN(115200);
   LOGLN("--------------");
   LOGLN(DEVICE_NAME_DEFAULT);
   sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);

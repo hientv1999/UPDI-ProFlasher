@@ -121,9 +121,9 @@ bool Adafruit_AVRProg::updi_serial_send(uint8_t *data, uint16_t size) {
     b = updi_serial_read_wait(); // wait for data
     if (b != data[i]) {
       good_echo = false;
-      DEBUG_PHYSICAL("\tsend[%d] %02x != %02x\n", i, data[i], b);
+      // DEBUG_PHYSICAL("\tsend[%d] %02x != %02x\n", i, data[i], b);
     } else {
-      DEBUG_PHYSICAL("\tsend[%d] %02x == %02x\n", i, data[i], b);
+      // DEBUG_PHYSICAL("\tsend[%d] %02x == %02x\n", i, data[i], b);
     }
     count++;
   }
@@ -153,7 +153,7 @@ bool Adafruit_AVRProg::updi_serial_send_receive(uint8_t *data, uint16_t size,
       buff[count++] = b;
       if (b == -1)
         timeout = true;
-      DEBUG_PHYSICAL("\treceive %d of %d =  %02x\n", i + 1, len, b);
+      // DEBUG_PHYSICAL("\treceive %d of %d =  %02x\n", i + 1, len, b);
     }
     if (count != len) {
       DEBUG_PHYSICAL("UPDISERIAL receive count error %d != %d\n", count, len);
