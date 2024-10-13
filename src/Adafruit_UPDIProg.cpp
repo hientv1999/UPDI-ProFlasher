@@ -74,7 +74,7 @@ uint8_t _updi_flash_page_buffer[AVR_PAGESIZE_MAX];
 void Adafruit_AVRProg::updi_serial_init() {
   // start slow
   uart->begin(min((uint32_t)_baudrate, (uint32_t)57600), SERIAL_8E2);
-  uart->setTimeout(10);
+  // uart->setTimeout(10);
   DEBUG_PHYSICAL("updi serial init set\n");
 }
 
