@@ -368,12 +368,7 @@ function checkFileRequirement(file){
     }
 
     // Check file size limit
-    if (file.size > 500000) {
-        alert('File size exceeds the limit of 500,000 bytes');
-        return false;
-    }
-
-    if (usedSpace + file.size > totalSpace){
+    if (file.size > totalSpace - usedSpace - 10000){
         alert('File size exceeds the device remaining storage capacity');
         return false;
     }

@@ -90,7 +90,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         } else {
-            if (file_size >= totalSpace - usedSpace || file_size > MAX_ELF_SIZE){
+            if (file_size >= totalSpace - usedSpace - 10000){
                 // If the file size is too big, send an error response
                 request->send(400, "application/json", "{\"error\":\"File size is too big\"}");
                 errorSent = true;  // Set the flag to indicate an error has been sent

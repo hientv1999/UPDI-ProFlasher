@@ -28,8 +28,11 @@
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
 
-#define MAX_ELF_SIZE        500000
-#define MAX_HEX_SIZE        32768
+#define MAX_HEX_SIZE        65536   
+/*
+  add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
+  Then change dram0_0_seg to bigger number for len
+*/ 
 #define MAX_EEP_SIZE        1024
 #define MAX_CHIP_NAME       32
 #define MAX_SECTION_NAME    64

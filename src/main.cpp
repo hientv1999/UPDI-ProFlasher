@@ -193,7 +193,7 @@ void screen_task(void *arg){
         skip = false;
         screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
         screen->refresh();
-        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip && !wifi_mode){
+        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(2000)) && !skip && !wifi_mode){
           vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         // wait until next screen
@@ -379,10 +379,15 @@ void progBtnCb(void *button_handle, void *usr_data){
   xTimerReset(sleepTimer, 0);
   skip = true;
   button_state = true;
-  if (!wifi_mode && current_screen.screen != screenWindow::WELCOME && !enter_prog){
-    // start programming
-    enter_prog = true;
-    xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+  if(current_screen.screen != screenWindow::WELCOME){
+    if (!wifi_mode && !enter_prog){
+      // start programming
+      enter_prog = true;
+      xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+    } 
+  } else {
+    // enter wifi mode
+    wifi_mode = true;
   }
 }
 
@@ -427,11 +432,10 @@ void setup() {
   digitalWrite(AVR_POWER, HIGH);
   // if reset, check prog button for wifi mode
   esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
-  if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
-    wifi_mode = (digitalRead(PROG_BTN) == LOW);
-  } else if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
+  if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
     usb_connected = true;
   }
+  wifi_mode = false;
 
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
@@ -518,13 +522,16 @@ void setup() {
   if (!device_ready && !wifi_mode){
     wifi_mode = true;
   }
-  if (!wifi_mode){
-    // programmer mode
-    LOGLN("ready to program");
-    digitalWrite(LED_GREEN, HIGH);
-    digitalWrite(LED_WHITE, HIGH);
-    ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
-  } else {
+
+  // programmer mode
+  LOGLN("ready to program");
+  digitalWrite(LED_GREEN, HIGH);
+  digitalWrite(LED_WHITE, HIGH);
+  ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+  while (current_screen.screen == screenWindow::WELCOME && !skip){
+    vTaskDelay(50);
+  }
+  if (wifi_mode) {
     // clean up RAM
     LOGLN("Initializing website");
     Website* website = new Website(storage, elf);
