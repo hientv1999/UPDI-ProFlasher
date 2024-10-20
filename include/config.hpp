@@ -13,17 +13,20 @@
 #define WIFI_PASS          "SureGrip"
 #define WIFI_CHANNEL      6
 
-#define AVR_POWER         4
 #define PROG_BTN          0
-#define USB_DETECT        15
-#define LED_RED           16          // error
-#define LED_GREEN         17          // ok
-#define LED_WHITE         32          // busy
+#define AVR_POWER         2
+#define EN_5V             4
+#define PROG_AUTO         13
+#define LED_DATA          15
+#define SDA_SCREEN        18
+#define SCL_SCREEN        19 
 #define RX_UDPI           21
 #define TX_UPDI           22
-#define SCL_SCREEN        19 
-#define SDA_SCREEN        18
+#define USB_DETECT        27
 #define BATT_ADC          36
+#define BATT_FULL         39
+#define EN_PERI           32
+
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
