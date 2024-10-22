@@ -1,6 +1,7 @@
 // UPDI programming
 
 #include <HardwareSerial.h>
+#include <FastLED.h>
 #include "Adafruit_AVRProg.h"
 #include "Button.h"
 #include "screen.hpp"
@@ -11,14 +12,20 @@
 #include "storage.hpp"
 #include "server.hpp"
 
+CRGB leds[1];
+
+
 void sleepTimerCallback(TimerHandle_t xTimer){
   LOGLN("Sleep now");
+  digitalWrite(EN_PERI, LOW);
   esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
+  esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_AUTO), LOW);
   esp_sleep_enable_ext1_wakeup((1ULL << USB_DETECT), ESP_EXT1_WAKEUP_ANY_HIGH);
   esp_deep_sleep_start();
 }
 
 void batteryLevelCallback(TimerHandle_t xTimer){
+  charging = (digitalRead(BATT_FULL) == LOW);
   battery_level = (analogRead(BATT_ADC)*3.3/4095*2-3.2)*100/(4.2-3.2);
 }
 
@@ -43,7 +50,8 @@ void serverEvent(ServerEvent event){
 
 void programming_task(void *arg){
   LOGLN("start programming task");
-  digitalWrite(LED_WHITE, HIGH);
+  leds[0] = CRGB::White;
+  FastLED[0].showLeds(brightness);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg();
   avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
@@ -175,8 +183,6 @@ void programming_task(void *arg){
   if (!button_state){
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   }
-  Serial2.flush();
-  Serial2.end(true);
   vTaskDelete(NULL);
 }
 
@@ -204,8 +210,8 @@ void screen_task(void *arg){
 
       case screenWindow::READY_TO_PROGRAM:
         {
-        digitalWrite(LED_RED, LOW);
-        digitalWrite(LED_GREEN, LOW);
+        leds[0] = CRGB::White;
+        FastLED[0].showLeds(brightness);
         int dotIndex = String(firmwareName).lastIndexOf('.');
         String shortenFirmwareName = (dotIndex > 0) ? String(firmwareName).substring(0, dotIndex) : firmwareName;
         if (!debug_mode){
@@ -228,6 +234,16 @@ void screen_task(void *arg){
         }
       break;
 
+      case screenWindow::DETECTING_AUTO:
+        leds[0] = CRGB::Turquoise;
+        FastLED[0].showLeds(brightness);
+        while(!get_next_screen()){
+          screen->showStatusBar();
+          screen->printScrollVerticalTextInRestrictedArea("Detecting PCB..." , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
 
       case screenWindow::PROGRAM:
         if (debug_mode){
@@ -253,11 +269,12 @@ void screen_task(void *arg){
       case screenWindow::FINISH_PROGRAM:
         skip = false;
         xLastWakeTime = xTaskGetTickCount();
-        digitalWrite(LED_WHITE, LOW);
         if (last_programming_status){
-          digitalWrite(LED_GREEN, HIGH);
+          leds[0] = CRGB::Green;
+          FastLED[0].showLeds(brightness);
         } else {
-          digitalWrite(LED_RED, HIGH);
+          leds[0] = CRGB::Red;
+          FastLED[0].showLeds(brightness);
         }
         if (debug_mode){
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
@@ -374,6 +391,16 @@ void screen_task(void *arg){
   vTaskDelete(NULL);
 }
 
+void autoProgTimerCallback(TimerHandle_t xTimer){
+  if(current_screen.screen != screenWindow::WELCOME){
+    if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
+      // start programming
+      enter_prog = true;
+      xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+    } 
+  }
+}
+
 void progBtnCb(void *button_handle, void *usr_data){
   LOGLN("button press");
   xTimerReset(sleepTimer, 0);
@@ -391,7 +418,7 @@ void progBtnCb(void *button_handle, void *usr_data){
   }
 }
 
-void endprogBtnCb(void *button_handle, void *usr_data){
+void endProgCb(void *button_handle, void *usr_data){
   LOGLN("button release");
   button_state = false;
   if (!wifi_mode){
@@ -400,6 +427,17 @@ void endprogBtnCb(void *button_handle, void *usr_data){
     }
   }
 }
+
+void progAutoCb(void *button_handle, void *usr_data){
+  LOGLN("button press");
+  xTimerReset(sleepTimer, 0);
+  skip = true;
+  button_state = true;
+  ADD_SCREEN(screenWindow::DETECTING_AUTO);
+  TimerHandle_t autoProgTimer = xTimerCreate("Auto Prog Tier", pdMS_TO_TICKS(auto_prog_timer_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
+  xTimerStart(autoProgTimer, 0);
+}
+
 
 void usbPlugCb(void *button_handle, void *usr_data){
   LOGLN("usb plug");
@@ -413,6 +451,19 @@ void usbUnplugCb(void *button_handle, void *usr_data){
 
 void setup() {
   Serial.begin(115200);
+  pinMode(AVR_POWER, OUTPUT);
+  pinMode(USB_DETECT, INPUT_PULLUP);
+  pinMode(BATT_FULL, INPUT);
+  pinMode(PROG_BTN, INPUT_PULLUP);
+  pinMode(PROG_AUTO, INPUT_PULLUP);
+  pinMode(BATT_ADC, INPUT);
+  pinMode(EN_PERI, OUTPUT);
+  pinMode(EN_5V, OUTPUT);
+  digitalWrite(AVR_POWER, HIGH);
+  digitalWrite(EN_PERI, HIGH);
+  digitalWrite(EN_5V, LOW);       // start at low voltage
+  hexData = (byte*) malloc(MAX_HEX_SIZE * sizeof(byte));
+  eepData = (byte*) malloc(MAX_EEP_SIZE * sizeof(byte));
   LOGLN("--------------");
   LOGLN(DEVICE_NAME_DEFAULT);
   sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);
@@ -422,14 +473,11 @@ void setup() {
 
   screenQueue = xQueueCreate(10, sizeof(screen_t));
 
-  pinMode(AVR_POWER, OUTPUT);
-  pinMode(LED_RED, OUTPUT);
-  pinMode(LED_GREEN, OUTPUT);
-  pinMode(LED_WHITE, OUTPUT);
-  pinMode(USB_DETECT, INPUT_PULLUP);
-  pinMode(PROG_BTN, INPUT_PULLUP);
-  pinMode(BATT_ADC, INPUT);
-  digitalWrite(AVR_POWER, HIGH);
+  
+  FastLED.addLeds<WS2812B, LED_DATA, GRB>(leds, 1).setCorrection(UncorrectedColor);
+  FastLED.setBrightness(brightness);
+  FastLED.clear();
+  FastLED.show();
   // if reset, check prog button for wifi mode
   esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
   if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
@@ -440,7 +488,12 @@ void setup() {
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   prog_btn->attachPressDownEventCb(&progBtnCb, NULL);
-  prog_btn->attachPressUpEventCb(&endprogBtnCb, NULL);
+  prog_btn->attachPressUpEventCb(&endProgCb, NULL);
+
+  Button* prog_auto = new Button(static_cast<gpio_num_t>(PROG_AUTO), false);
+  prog_auto->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  prog_auto->attachPressDownEventCb(&progAutoCb, NULL);
+  prog_auto->attachPressUpEventCb(&endProgCb, NULL);
 
   Button* usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), false);
   usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
@@ -455,6 +508,7 @@ void setup() {
   ELF_parser *elf = new ELF_parser(storage);
   bool noFirmwareFound = false;
   debug_mode = storage->getDebugMode();
+  HV_mode = storage->getHVMode();
   deviceName = storage->getDeviceName();
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
   if (storage->listFirmware()){
@@ -462,7 +516,7 @@ void setup() {
       // decode any firmware if they are not
       for (int i=0; i<firmwareCount; i++){
         if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
-          LOGF("Firmware %s is not decoded", firmwareList[i].c_str());
+          LOGF("\nFirmware %s is not decoded\n", firmwareList[i].c_str());
           elf->loadFile(FIRMWARE_FOLDER, firmwareList[i]);
           elf->parseELF();
           storage->writeProgrammingFile(firmwareList[i]);
@@ -525,14 +579,15 @@ void setup() {
 
   // programmer mode
   LOGLN("ready to program");
-  digitalWrite(LED_GREEN, HIGH);
-  digitalWrite(LED_WHITE, HIGH);
+  if (HV_mode)  digitalWrite(EN_5V, HIGH);      // HV mode
+  leds[0] = CRGB::White;
+  FastLED[0].showLeds(brightness);
   ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   while (current_screen.screen == screenWindow::WELCOME && !skip){
     vTaskDelay(50);
   }
   if (wifi_mode) {
-    // clean up RAM
+    digitalWrite(EN_5V, LOW);                   // disable HV mode
     LOGLN("Initializing website");
     Website* website = new Website(storage, elf);
     website->start(serverEvent);

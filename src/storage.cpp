@@ -70,13 +70,22 @@ bool Storage::getDebugMode(){
     return preferences.getBool(DEBUG_MODE, true);
 }
 
-String Storage::getDeviceName(){
-    return preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
-}
-
 void Storage::updateDebugMode(const bool debugMode){
     LOGF("update debug mode to %d\n", debugMode);
     preferences.putBool(DEBUG_MODE, debugMode);
+}
+
+bool Storage::getHVMode(){
+    return preferences.getBool(HV_MODE, true);
+}
+
+void Storage::updateHVMode(const bool HVMode){
+    LOGF("update HV mode to %d\n", HVMode);
+    preferences.putBool(HV_MODE, HVMode);
+}
+
+String Storage::getDeviceName(){
+    return preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
 }
 
 void Storage::updateDeviceName(const String device_name){
@@ -193,14 +202,14 @@ void Storage::readFirmware(const String fileName) {
 
     File hex_file = LittleFS.open(hexPath, "r");
     if (hex_file) {
-        hexUsage = hex_file.readBytes((char*)hexData, sizeof(hexData));  
+        hexUsage = hex_file.readBytes((char*)hexData, MAX_HEX_SIZE);  
         hex_file.close();
     }
 
     // Read eep.txt content in chunks
     File eep_file = LittleFS.open(eepPath, "r");
     if (eep_file) {
-        eepUsage = eep_file.readBytes((char*)eepData, sizeof(eepData));
+        eepUsage = eep_file.readBytes((char*)eepData, MAX_EEP_SIZE);
         eep_file.close();
     }
 

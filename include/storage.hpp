@@ -7,13 +7,14 @@
 
 #define SELECTED_FIRMWARE  "selFir"
 #define DEBUG_MODE         "debug"
+#define HV_MODE            "HV"
 #define DEVICE_NAME        "name"
 #define FIRMWARE_FOLDER    "/firmware"
 
 extern String firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
-extern byte hexData[MAX_HEX_SIZE];
-extern byte eepData[MAX_EEP_SIZE];
+extern byte* hexData;
+extern byte* eepData;
 extern String expectedChipName;
 extern size_t hexUsage;
 extern size_t eepUsage;
@@ -50,6 +51,8 @@ class Storage {
         String getSelectedFileName();
         bool getDebugMode();
         void updateDebugMode(const bool debugMode);
+        bool getHVMode();
+        void updateHVMode(const bool HVMode);
         String getDeviceName();
         void updateDeviceName(const String device_name);
 

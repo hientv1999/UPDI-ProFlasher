@@ -60,6 +60,7 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     doc["usedSpace"] = usedSpace;
     doc["totalSpace"] = totalSpace;
     doc["debugMode"] = debug_mode;
+    doc["HVMode"] = HV_mode;
     doc["fwVersion"] = FW_VERSION;
     doc["name"] = deviceName;
 
@@ -349,6 +350,31 @@ void Website::start(void (*callback)(ServerEvent event)){
                 // Get the parameters from the JSON
                 debug_mode = doc["debug"];
                 storage->updateDebugMode(debug_mode);
+                request->send(200);
+            } else {
+                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+            }
+        } else {
+            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
+        }
+    });
+
+    website->on("/HVMode", HTTP_POST, [](AsyncWebServerRequest *request){
+        LOGLN("HV mode request");
+        xTimerReset(sleepTimer, 0);
+        if (request->hasParam("body", true)) {
+            String body = request->arg("body"); // Get the body of the request
+            JsonDocument doc;
+            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
+            if (error) {
+                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
+                return;
+            }
+            // Check if the required parameters exist
+            if (doc["HV"].is<bool>()) {
+                // Get the parameters from the JSON
+                HV_mode = doc["HV"];
+                storage->updateHVMode(HV_mode);
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request

@@ -56,6 +56,7 @@ enum class screenWindow
 {
     WELCOME,
     READY_TO_PROGRAM,
+    DETECTING_AUTO,
     NO_CONNECTION,
     PROGRAM,
     FINISH_PROGRAM,

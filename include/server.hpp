@@ -12,6 +12,7 @@
 #include <Update.h>
 
 extern bool debug_mode;
+extern bool HV_mode;
 extern String fimrwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 extern size_t hexUsage;
@@ -22,7 +23,7 @@ extern size_t totalSpace;
 extern uint8_t upload_perc;
 extern uint8_t update_perc;
 extern QueueHandle_t screenQueue;
-extern uint8_t hexData[MAX_HEX_SIZE];
+extern byte* hexData;
 extern TimerHandle_t sleepTimer;
 extern String deviceName;
 extern String localIP;

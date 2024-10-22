@@ -63,13 +63,18 @@
 
   <div id="device-settings" class="tab-content">
     <!-- Debug Mode Toggle Switch -->
-    <!-- <div class="debug-mode-section"> -->
-      <h3>Debug Mode</h3>
-      <label class="switch">
-        <input type="checkbox" id="debugToggle" onclick="toggleDebugMode()">
-        <span class="slider round"></span>
-      </label>
-    <!-- </div> -->
+    <h3>Debug Mode</h3>
+    <label class="switch">
+      <input type="checkbox" id="debugToggle" onclick="toggleDebugMode()">
+      <span class="slider round"></span>
+    </label>
+
+    <!-- HV Mode Toggle Switch -->
+    <h3>HV Mode</h3>
+    <label class="switch">
+      <input type="checkbox" id="HVToggle" onclick="toggleHVMode()">
+      <span class="slider round"></span>
+    </label>
 
     <h3>Device Name</h3>
     <input type="text" id="deviceName" placeholder="Enter device name">

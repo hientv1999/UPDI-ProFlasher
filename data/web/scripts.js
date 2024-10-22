@@ -177,10 +177,10 @@ function fetchInitialData() {
             const response = JSON.parse(xhr.responseText);
 
             document.getElementById('debugToggle').checked = response.debugMode; // Debug mode status
+            document.getElementById('HVToggle').checked = response.HVMode; // HV mode status
             setDeviceName(response.name);
             updateTable(response.firmwareArray, response.selectedFirmware);
             updateUsageBar(response.usedSpace, response.totalSpace); // Update with used and total bytes
-            document.getElementById('debugToggle').checked - response.debug;
             updateFirmwareVersion("Current Firmware Version: " + response.fwVersion);
             // You can now update your UI or perform further actions based on the data
         } else if (xhr.status === 400) {
@@ -583,6 +583,41 @@ function toggleDebugMode() {
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
         debug: debugToggle.checked  // Use the selected file name from the row
+    }));
+}
+
+function toggleHVMode() {
+    const HVToggle = document.getElementById('HVToggle');
+    const originalState = HVToggle.checked; // Store the original state
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/HVMode', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+
+        } else if (xhr.status === 400) {
+            try {
+                alert(response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
+        } else {
+            alert('Failed to toggle HV mode');
+            HVToggle.checked = !originalState; // Revert to the original state on error
+        }
+        pageBusy(false); // Reset the page state
+    };
+
+    xhr.onerror = function() {
+        alert('Error occurred during the request');
+        HVToggle.checked = !originalState; // Revert to the original state on error
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        HV: HVToggle.checked  // Use the selected file name from the row
     }));
 }
 
