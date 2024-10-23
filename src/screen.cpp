@@ -248,6 +248,14 @@ void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int
     }
 }
 
+void Screen::setOrientation(bool flipped){
+    if (flipped){
+        display->setRotation(2);
+    } else {
+        display->setRotation(0);
+    }
+}
+
 void Screen::refresh(){
     display->display();
 }

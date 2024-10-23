@@ -67,7 +67,7 @@ String Storage::getSelectedFileName(){
 }
 
 bool Storage::getDebugMode(){
-    return preferences.getBool(DEBUG_MODE, true);
+    return preferences.getBool(DEBUG_MODE, false);
 }
 
 void Storage::updateDebugMode(const bool debugMode){
@@ -76,7 +76,7 @@ void Storage::updateDebugMode(const bool debugMode){
 }
 
 bool Storage::getHVMode(){
-    return preferences.getBool(HV_MODE, true);
+    return preferences.getBool(HV_MODE, false);
 }
 
 void Storage::updateHVMode(const bool HVMode){

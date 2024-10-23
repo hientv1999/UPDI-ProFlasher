@@ -5,8 +5,8 @@
 
 
 String firmwareName;
-byte* hexData;
-byte* eepData;
+byte hexData[MAX_HEX_SIZE];
+byte eepData[MAX_EEP_SIZE];
 String expectedChipName;
 
 size_t hexUsage, eepUsage;
@@ -48,6 +48,8 @@ screen_t current_screen;
 
 TimerHandle_t sleepTimer;
 TimerHandle_t battLevelTimer;
+
+bool screen_flipped = false;
 
 int compareStrings(const char* expect, const char* actual) {
     // Convert both strings to lowercase

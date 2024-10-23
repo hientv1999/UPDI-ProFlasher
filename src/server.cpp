@@ -403,8 +403,10 @@ void Website::start(void (*callback)(ServerEvent event)){
             if (doc["name"].is<String>()) {
                 // Get the parameters from the JSON
                 String name = doc["name"];
-                deviceName = name;
-                storage->updateDeviceName(deviceName);
+                if (name != ""){
+                    deviceName = name;
+                    storage->updateDeviceName(deviceName);
+                }
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request

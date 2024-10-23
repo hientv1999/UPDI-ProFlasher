@@ -2,6 +2,7 @@
 
 #include <HardwareSerial.h>
 #include <FastLED.h>
+#include "SparkFun_LIS2DH12.h"
 #include "Adafruit_AVRProg.h"
 #include "Button.h"
 #include "screen.hpp"
@@ -13,7 +14,7 @@
 #include "server.hpp"
 
 CRGB leds[1];
-
+SPARKFUN_LIS2DH12 accel;
 
 void sleepTimerCallback(TimerHandle_t xTimer){
   LOGLN("Sleep now");
@@ -195,11 +196,18 @@ void screen_task(void *arg){
   for (;;){
     screen->clearDisplay();
     switch (current_screen.screen){
+      case screenWindow::UPDATE_ORIENTATION:
+        screen->setOrientation(screen_flipped);
+        while(!get_next_screen()){
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+      
       case screenWindow::WELCOME:
         skip = false;
         screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
         screen->refresh();
-        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(2000)) && !skip && !wifi_mode){
+        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip && !wifi_mode){
           vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         // wait until next screen
@@ -438,7 +446,6 @@ void progAutoCb(void *button_handle, void *usr_data){
   xTimerStart(autoProgTimer, 0);
 }
 
-
 void usbPlugCb(void *button_handle, void *usr_data){
   LOGLN("usb plug");
   usb_connected = true;
@@ -449,21 +456,42 @@ void usbUnplugCb(void *button_handle, void *usr_data){
   usb_connected = false;
 }
 
+void tiltCb(void *button_handle, void *usr_data){
+  LOGLN("tilt detect");
+  int16_t rawX = accel.getRawX();
+  if (rawX > 7800){
+    if (screen_flipped){
+      screen_flipped = false;
+      // update screen orientation
+      screenWindow holder = current_screen.screen;
+      ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
+      ADD_SCREEN(holder);
+    }
+  } else if (rawX < -7800){
+    if (!screen_flipped){
+      screen_flipped = true;
+      // update screen orientation
+      screenWindow holder = current_screen.screen;
+      ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
+      ADD_SCREEN(holder);
+    }
+  }
+}
+
 void setup() {
   Serial.begin(115200);
   pinMode(AVR_POWER, OUTPUT);
-  pinMode(USB_DETECT, INPUT_PULLUP);
-  pinMode(BATT_FULL, INPUT);
-  pinMode(PROG_BTN, INPUT_PULLUP);
-  pinMode(PROG_AUTO, INPUT_PULLUP);
-  pinMode(BATT_ADC, INPUT);
   pinMode(EN_PERI, OUTPUT);
   pinMode(EN_5V, OUTPUT);
+  pinMode(BATT_FULL, INPUT);
+  pinMode(BATT_ADC, INPUT);
+  pinMode(USB_DETECT, INPUT_PULLUP);
+  pinMode(PROG_BTN, INPUT_PULLUP);
+  pinMode(PROG_AUTO, INPUT_PULLUP);
+  pinMode(ACC_INT, INPUT_PULLUP);
   digitalWrite(AVR_POWER, HIGH);
   digitalWrite(EN_PERI, HIGH);
   digitalWrite(EN_5V, LOW);       // start at low voltage
-  hexData = (byte*) malloc(MAX_HEX_SIZE * sizeof(byte));
-  eepData = (byte*) malloc(MAX_EEP_SIZE * sizeof(byte));
   LOGLN("--------------");
   LOGLN(DEVICE_NAME_DEFAULT);
   sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);
@@ -500,16 +528,43 @@ void setup() {
   usb_detect->attachPressDownEventCb(&usbPlugCb, NULL);
   usb_detect->attachPressUpEventCb(&usbUnplugCb, NULL);
 
+  Button* tilt_detect = new Button(static_cast<gpio_num_t>(ACC_INT), false);
+  tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  tilt_detect->attachPressDownEventCb(&tiltCb, NULL);
+
   skip = false;
-  
-  
   // read saved firmware files
   Storage* storage = new Storage();
   ELF_parser *elf = new ELF_parser(storage);
   bool noFirmwareFound = false;
   debug_mode = storage->getDebugMode();
   HV_mode = storage->getHVMode();
-  deviceName = storage->getDeviceName();
+  deviceName = storage->getDeviceName();  
+
+  Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
+  // start gyro
+  accel.begin();
+  accel.setDataRate(LIS2DH12_POWER_DOWN);
+  accel.setInt1(false);
+  accel.setIntPolarity(LOW);
+  accel.setInt1IA1(true);
+  accel.setInt1Threshold(58);   // about 80 degree tilt
+  accel.setInt1Duration(9);
+  // accel.getInt1();
+  accel.setInt1Latch(false);
+  accel.setDataRate(LIS2DH12_ODR_400Hz);
+  accel.setInt1(true);
+  delay(10);
+  if (accel.getRawX() < -6000){
+    screen_flipped = true;
+  } else {
+    screen_flipped = false;
+  }
+  accel.setDataRate(LIS2DH12_ODR_25Hz);
+  ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
+  if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
+    ADD_SCREEN(screenWindow::WELCOME);  // only welcome if we reset
+  }
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
   if (storage->listFirmware()){
     if (firmwareCount > 0){

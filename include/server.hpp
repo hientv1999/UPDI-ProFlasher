@@ -23,7 +23,7 @@ extern size_t totalSpace;
 extern uint8_t upload_perc;
 extern uint8_t update_perc;
 extern QueueHandle_t screenQueue;
-extern byte* hexData;
+extern uint8_t hexData[MAX_HEX_SIZE];
 extern TimerHandle_t sleepTimer;
 extern String deviceName;
 extern String localIP;

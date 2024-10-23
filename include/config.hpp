@@ -22,6 +22,7 @@
 #define SCL_SCREEN        19 
 #define RX_UDPI           21
 #define TX_UPDI           22
+#define ACC_INT           23
 #define USB_DETECT        27
 #define BATT_ADC          36
 #define BATT_FULL         39
@@ -31,7 +32,7 @@
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
 
-#define MAX_HEX_SIZE        65536   
+#define MAX_HEX_SIZE        40000   
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len
@@ -54,6 +55,7 @@
 
 enum class screenWindow
 {
+    UPDATE_ORIENTATION,
     WELCOME,
     READY_TO_PROGRAM,
     DETECTING_AUTO,

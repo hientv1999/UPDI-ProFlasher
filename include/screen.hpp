@@ -31,7 +31,6 @@ class Screen {
 
     public:
         explicit Screen(){
-            Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
             display = new Adafruit_SSD1306(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire);
             u8g2.begin(*display);
             u8g2.setFont(u8g2_font_unifont_t_vietnamese1);
@@ -55,6 +54,7 @@ class Screen {
                 LOGLN("Screen is FAILED");
             }
         }
+        void setOrientation(bool flipped);
         void refresh();
         void clearDisplay();
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
