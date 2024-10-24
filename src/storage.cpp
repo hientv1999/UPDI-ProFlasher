@@ -124,22 +124,22 @@ bool Storage::deleteFirmware(const String fileName){
 bool Storage::isFirmwareExistAndDecoded(const String fileName) {
     String folderPath = "/firmware/" + fileName + "/";
 
-    // Define the file paths for "hex.txt", "eep.txt", and "chip.txt"
-    String hexFile = folderPath + "hex.txt";
-    String eepFile = folderPath + "eep.txt";
-    String chipFile = folderPath + "chip.txt";
+    // Define the file paths for HEX_FILE, EEP_FILE, and CHIP_FILE
+    String hexFile = folderPath + HEX_FILE;
+    String eepFile = folderPath + EEP_FILE;
+    String chipFile = folderPath + CHIP_FILE;
     
-    // Check if "hex.txt" exists and is non-empty
+    // Check if HEX_FILE exists and is non-empty
     if (!fileExistsAndNonEmpty(hexFile)) {
         return false;
     }
 
-    // Check if "eep.txt" exists and is non-empty
+    // Check if EEP_FILE exists and is non-empty
     if (!fileExistsAndNonEmpty(eepFile)) {
         return false;
     }
 
-    // Check if "chip.txt" exists and is non-empty
+    // Check if CHIP_FILE exists and is non-empty
     if (!fileExistsAndNonEmpty(chipFile)) {
         return false;
     }
@@ -151,7 +151,7 @@ bool Storage::isFirmwareExistAndDecoded(const String fileName) {
 bool Storage::isFirmwareExistAndNotDecoded(const String fileName){
     String folderPath = "/firmware/" + fileName + "/";
 
-    String elfFile = folderPath + "elf.txt";
+    String elfFile = folderPath + ELF_FILE;
     
     return fileExistsAndNonEmpty(elfFile);
     
@@ -162,26 +162,26 @@ void Storage::getFirmwareInfo(const String fileName, size_t &hexSize, size_t &ee
     eepSize = 0;
     chipName = "";
 
-    // File paths for hex.txt, eep.txt, and chip.txt inside the provided folder
-    String hexPath = "/firmware/" + fileName + "/hex.txt";
-    String eepPath = "/firmware/" + fileName + "/eep.txt";
-    String chipPath = "/firmware/" + fileName + "/chip.txt";
+    // File paths for HEX_FILE, EEP_FILE, and CHIP_FILE inside the provided folder
+    String hexPath = "/firmware/" + fileName + "/" + HEX_FILE;
+    String eepPath = "/firmware/" + fileName + "/" + EEP_FILE;
+    String chipPath = "/firmware/" + fileName + "/" + CHIP_FILE;
 
-    // Open hex.txt and get its size
+    // Open HEX_FILE and get its size
     File hexFile = LittleFS.open(hexPath, "r");
     if (hexFile) {
-        hexSize = hexFile.size();  // Get the size of hex.txt
+        hexSize = hexFile.size();  // Get the size of HEX_FILE
         hexFile.close();           // Close the file after reading
     }
 
-    // Open eep.txt and get its size
+    // Open EEP_FILE and get its size
     File eepFile = LittleFS.open(eepPath, "r");
     if (eepFile) {
-        eepSize = eepFile.size();  // Get the size of eep.txt
+        eepSize = eepFile.size();  // Get the size of EEP_FILE
         eepFile.close();           // Close the file after reading
     }
 
-    // Open chip.txt and read its content
+    // Open CHIP_FILE and read its content
     File chipFile = LittleFS.open(chipPath, "r");
     if (chipFile) {
         chipName = chipFile.readString();  // Read the entire content into chipName
@@ -195,10 +195,10 @@ void Storage::readFirmware(const String fileName) {
     eepUsage = 0;
     expectedChipName = "";
 
-    // Paths to hex.txt, eep.txt, and chip.txt
-    String hexPath = "/firmware/" + fileName + "/hex.txt";
-    String eepPath = "/firmware/" + fileName + "/eep.txt";
-    String chipPath = "/firmware/" + fileName + "/chip.txt";
+    // Paths to HEX_FILE, EEP_FILE, and CHIP_FILE
+    String hexPath = "/firmware/" + fileName + "/" + HEX_FILE;
+    String eepPath = "/firmware/" + fileName + "/" + EEP_FILE;
+    String chipPath = "/firmware/" + fileName + "/" + CHIP_FILE;
 
     File hex_file = LittleFS.open(hexPath, "r");
     if (hex_file) {
@@ -206,17 +206,17 @@ void Storage::readFirmware(const String fileName) {
         hex_file.close();
     }
 
-    // Read eep.txt content in chunks
+    // Read  content in chunks
     File eep_file = LittleFS.open(eepPath, "r");
     if (eep_file) {
         eepUsage = eep_file.readBytes((char*)eepData, MAX_EEP_SIZE);
         eep_file.close();
     }
 
-    // Read chip.txt content
+    // Read CHIP_FILE content
     File chipFile = LittleFS.open(chipPath, "r");
     if (chipFile) {
-        expectedChipName = chipFile.readString();  // Read chip.txt content into chipName
+        expectedChipName = chipFile.readString();  // Read CHIP_FILE content into chipName
         chipFile.close();
     }
 }
@@ -269,17 +269,17 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
     return true;
 }
 
-void Storage::writeChunkFirmwareFile(const String fileName, uint8_t* fileData, size_t len) {
+void Storage::writeChunkFirmwareFile(const String firmwareName, const String fileName, uint8_t* fileData, size_t len) {
     
-    String folder = String(FIRMWARE_FOLDER) + "/" + fileName;
+    String folder = String(FIRMWARE_FOLDER) + "/" + firmwareName;
     if (!folderExists(folder)){
         LittleFS.mkdir(folder);
     }
     // Open the file for appending
-    File file = LittleFS.open(folder + "/elf.txt", "a"); // Use "a" for append mode
+    File file = LittleFS.open(folder + "/" + fileName, "a"); // Use "a" for append mode
     // Check if the file is opened successfully
     if (!file) {
-        LOGF("Failed to open file for appending: %s/elf.txt\n", folder.c_str());
+        LOGF("Failed to open file for appending: %s/%s\n", folder.c_str(), fileName.c_str());
         return; // Handle error if necessary
     }
     // Write data to the file
@@ -292,17 +292,17 @@ void Storage::writeChunkFirmwareFile(const String fileName, uint8_t* fileData, s
 
 void Storage::writeProgrammingFile(const String fileName){
     // Paths to the files
-    String hexPath = "/firmware/" + fileName + "/hex.txt";
-    String eepPath = "/firmware/" + fileName + "/eep.txt";
-    String chipPath = "/firmware/" + fileName + "/chip.txt";
-    String elfPath = "/firmware/" + fileName + "/elf.txt";
+    String hexPath = "/firmware/" + fileName + "/" + HEX_FILE;
+    String eepPath = "/firmware/" + fileName + "/" + EEP_FILE;
+    String chipPath = "/firmware/" + fileName + "/" + CHIP_FILE;
+    String elfPath = "/firmware/" + fileName + "/" + ELF_FILE;
 
     // Create the directory if it doesn't exist
     if (!LittleFS.exists("/firmware/" + fileName)) {
         LittleFS.mkdir("/firmware/" + fileName);
     }
 
-    // Write hexFile to hex.txt
+    // Write hexFile to HEX_FILE
     File hex_file = LittleFS.open(hexPath, "w");
     if (hex_file) {
         hex_file.write(hexData, hexUsage); // Write the entire byte array
@@ -311,7 +311,7 @@ void Storage::writeProgrammingFile(const String fileName){
         LOGLN("Failed to open hex file for writing");
     }
 
-    // Write hexFile to eep.txt
+    // Write hexFile to EEP_FILE
     File eep_file = LittleFS.open(eepPath, "w");
     if (eep_file) {
         eep_file.write(eepData, eepUsage); // Write the entire byte array
@@ -320,7 +320,7 @@ void Storage::writeProgrammingFile(const String fileName){
         LOGLN("Failed to open hex file for writing");
     }
 
-    // Write expectedChipName to chip.txt
+    // Write expectedChipName to CHIP_FILE
     File chipFile = LittleFS.open(chipPath, "w");
     if (chipFile) {
         chipFile.print(expectedChipName); // Write chip name
@@ -329,12 +329,12 @@ void Storage::writeProgrammingFile(const String fileName){
         LOGLN("Failed to open chip file for writing");
     }
 
-    // Delete elf.txt if it exists
+    // Delete ell file if it exists
     if (LittleFS.exists(elfPath)) {
         if (LittleFS.remove(elfPath)) {
-            LOGLN("Deleted elf.txt successfully");
+            LOGF("Deleted %s successfully\n", ELF_FILE);
         } else {
-            LOGLN("Failed to delete elf.txt");
+            LOGF("Failed to delete %s\n", ELF_FILE);
         }
     }
 }

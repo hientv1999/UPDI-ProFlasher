@@ -114,7 +114,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // write data to storage
     if (len) {
         if (hexUsage + len > MAX_HEX_SIZE){
-            storage->writeChunkFirmwareFile(firmwareName, hexData, hexUsage);
+            storage->writeChunkFirmwareFile(firmwareName, ELF_FILE, hexData, hexUsage);
             hexUsage = 0;
         }
         memcpy(hexData + hexUsage, data, len);
@@ -124,7 +124,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (hexUsage > 0){
-            storage->writeChunkFirmwareFile(firmwareName, hexData, hexUsage);
+            storage->writeChunkFirmwareFile(firmwareName, ELF_FILE, hexData, hexUsage);
             hexUsage = 0;
         }
         LOGF("File %s uploaded successfully\n", firmwareName.c_str());

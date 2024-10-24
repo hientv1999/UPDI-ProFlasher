@@ -13,6 +13,16 @@
 #define WIFI_PASS          "SureGrip"
 #define WIFI_CHANNEL      6
 
+#define SELECTED_FIRMWARE  "selFir"
+#define DEBUG_MODE         "debug"
+#define HV_MODE            "HV"
+#define DEVICE_NAME        "name"
+#define FIRMWARE_FOLDER    "/firmware"
+#define ELF_FILE           "elf.txt"
+#define HEX_FILE           "hex.txt"
+#define EEP_FILE           "eep.txt"
+#define CHIP_FILE          "chip.txt"
+
 #define PROG_BTN          0
 #define AVR_POWER         2
 #define EN_5V             4

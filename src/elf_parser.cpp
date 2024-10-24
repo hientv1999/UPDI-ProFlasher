@@ -109,13 +109,13 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
                 uint32_t read_amount = section.sh_size;
                 uint32_t read_idx = section.sh_offset;
                 while (read_amount > 0){
-                    uint32_t read_chunk = min(MAX_HEX_SIZE, section.sh_size);
-                    storage->readFileBuffer(folderName, fileName, read_idx, read_amount, reinterpret_cast<uint8_t*>(hexData), bufferSize);
+                    uint32_t read_chunk = min(static_cast<uint32_t>(MAX_HEX_SIZE), section.sh_size);
+                    storage->readFileBuffer(folderName, fileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(hexData), bufferSize);
                     read_amount -= read_chunk;
                     read_idx += read_chunk;
                     hexUsage += read_chunk;
                     // write the chunk immediately to storage
-                    storage->writeChunkFirmwareFile()
+                    storage->writeChunkFirmwareFile(folderName, HEX_FILE, hexData, bufferSize);
                 }
                 break; // Move to the next section name after finding a match
             }
@@ -140,11 +140,19 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
         storage->readFileBuffer(folderName, fileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), bufferSize);
 
         if (strcmp(currentSectionName, ".eeprom") == 0) {
-            
             // Read the section data from the file
-            storage->readFileBuffer(folderName, fileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(eepData + eepUsage), bufferSize);
-            eepUsage = section.sh_size;
-            break; // Found .eeprom section, no need to search further
+            uint32_t read_amount = section.sh_size;
+            uint32_t read_idx = section.sh_offset;
+            while (read_amount > 0){
+                uint32_t read_chunk = min(static_cast<uint32_t>(MAX_EEP_SIZE), section.sh_size);
+                storage->readFileBuffer(folderName, fileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(eepData), bufferSize);
+                read_amount -= read_chunk;
+                read_idx += read_chunk;
+                eepUsage += read_chunk;
+                // write the chunk immediately to storage
+                storage->writeChunkFirmwareFile(folderName, EEP_FILE, eepData, bufferSize);
+            }
+            break; // Move to the next section name after finding a match
         }
     }
     
@@ -223,7 +231,7 @@ void ELF_parser::getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_
 void ELF_parser::loadFile(const String folder, const String file){
     LOGLN("loading file ...");
     folderName = folder;
-    fileName = file + "/elf.txt";
+    fileName = file + "/" + ELF_FILE;
 }
 
 bool ELF_parser::parseELF(){

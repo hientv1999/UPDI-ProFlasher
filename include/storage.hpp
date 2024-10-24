@@ -5,11 +5,7 @@
 #include "LittleFS.h"
 #include <Preferences.h>
 
-#define SELECTED_FIRMWARE  "selFir"
-#define DEBUG_MODE         "debug"
-#define HV_MODE            "HV"
-#define DEVICE_NAME        "name"
-#define FIRMWARE_FOLDER    "/firmware"
+
 
 extern String firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
@@ -64,7 +60,7 @@ class Storage {
         void getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName);
         void readFirmware(const String fileName);
         bool readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead);
-        void writeChunkFirmwareFile(const String fileName, uint8_t* fileData, size_t len);
+        void writeChunkFirmwareFile(const String firmwareName, const String fileName, uint8_t* fileData, size_t len);
         void writeProgrammingFile(const String fileName);
         void getUsage(size_t &usedBytes, size_t &totalBytes);
         
