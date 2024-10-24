@@ -101,16 +101,16 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
             SectionHeader strtab;
             storage->readFileBuffer(folderName, fileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), bufferSize);
             
-            char currentSectionName[MAX_SECTION_NAME]; // Adjust this buffer size if needed
+            char currentSectionName[MAX_SECTION_NAME];
             storage->readFileBuffer(folderName, fileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), bufferSize);
-
+        
             if (strcmp(currentSectionName, sectionName) == 0) {
-                
                 // Read the section data from the file
                 storage->readFileBuffer(folderName, fileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(hexData + hexUsage), bufferSize);
                 hexUsage += section.sh_size;
                 break; // Move to the next section name after finding a match
             }
+            
         }
     }
 

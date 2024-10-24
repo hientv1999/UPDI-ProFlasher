@@ -288,6 +288,8 @@ void Storage::writeChunkFirmwareFile(const String fileName, uint8_t* fileData, s
     file.close();
 }
 
+
+
 void Storage::writeProgrammingFile(const String fileName){
     // Paths to the files
     String hexPath = "/firmware/" + fileName + "/hex.txt";
