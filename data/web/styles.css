@@ -123,16 +123,13 @@ nav a.active {
 }
 
 footer {
-    position: absolute; /* Position it at the bottom */
-    bottom: 0; /* Align to the bottom */
-    left: 0; /* Align to the left */
-    width: 100%; /* Full width */
-    text-align: center; /* Center the text */
-    padding: 1rem; /* Padding for aesthetics */
-    background-color: #1c1c1c; /* Keep the original dark background */
-    color: #388e3c; /* Change text color to a vibrant green */
-    box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.5); /* Subtle shadow for depth */
-    font-weight: bold; /* Make the text bold */
+    text-align: center; 
+    padding: 1rem;
+    background-color: #1c1c1c;
+    color: #388e3c;
+    box-shadow: 0 -2px 5px rgba(0, 0, 0, 0.5);
+    font-weight: bold;
+    width: 100%;
 }
 
 /* Spinner animation */

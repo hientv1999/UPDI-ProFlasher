@@ -36,7 +36,7 @@ bool Storage::listFirmware() {
     File file = root.openNextFile();
     while (file && firmwareCount < MAX_FIRMWARE_COUNT) {
         // Check if the entry is a directory
-        if (file.isDirectory()) {
+        if (file.isDirectory() && strcmp(FIRMWARE_FOLDER, file.name()) != 0) {
             // Add folder name to the list
             firmwareList[firmwareCount] = String(file.name());
             (firmwareCount)++;

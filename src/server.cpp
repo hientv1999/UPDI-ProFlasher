@@ -116,11 +116,12 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         if (hexUsage + len > MAX_HEX_SIZE){
             storage->writeChunkFirmwareFile(firmwareName, ELF_FILE, hexData, hexUsage);
             hexUsage = 0;
+            LOGF("%d / %d bytes\n", index+len, file_size);
         }
         memcpy(hexData + hexUsage, data, len);
         hexUsage += len;
         upload_perc = uint8_t((uint32_t)(index+len)*100/file_size);
-        LOGF("%d / %d bytes\n", index+len, file_size);
+        
     }
     if (final) {
         if (hexUsage > 0){

@@ -465,7 +465,6 @@ bool Adafruit_AVRProg::updi_init(bool force) {
 bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
                                       uint32_t address, uint32_t size) {
   long unsigned int start = millis();
-  // int32_t datasize = 0;
   bool success = true;
 
   if (!(tasks & (UPDI_TASKS))) {
