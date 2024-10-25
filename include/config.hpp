@@ -13,6 +13,16 @@
 #define WIFI_PASS          "SureGrip"
 #define WIFI_CHANNEL      6
 
+#define SELECTED_FIRMWARE       "selFir"
+#define DEBUG_MODE              "debug"
+#define HV_MODE                 "HV"
+#define DEVICE_NAME             "name"
+#define FIRMWARE_FOLDER         "firmware"
+#define ELF_FILE                "elf.txt"
+#define HEX_FILE                "hex.txt"
+#define EEP_FILE                "eep.txt"
+#define CHIP_FILE               "chip.txt"
+
 #define PROG_BTN          0
 #define AVR_POWER         2
 #define EN_5V             4
@@ -32,18 +42,17 @@
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
 
-#define MAX_HEX_SIZE        40000   
+#define UPDI_BUFFER_SIZE    50000
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len
 */ 
-#define MAX_EEP_SIZE        1024
 #define MAX_CHIP_NAME       32
 #define MAX_SECTION_NAME    64
 #define MAX_NAME_RAW        128
 #define MAX_FIRMWARE_COUNT  100
 
-#define MAX_CLIENT          1           /// only 1 device connect to the WiFi
+#define MAX_CLIENT          1           /// only 1 device connect to the WiFi at anytime
 
 #define ON_MCU()  digitalWrite(AVR_POWER, HIGH)
 #define OFF_MCU() digitalWrite(AVR_POWER, LOW)

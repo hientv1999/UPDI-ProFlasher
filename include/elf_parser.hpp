@@ -4,8 +4,7 @@
 #include "config.hpp"
 #include "storage.hpp"
 
-extern byte hexData[MAX_HEX_SIZE];
-extern byte eepData[MAX_EEP_SIZE];
+extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern size_t hexUsage;
 extern size_t eepUsage;
 extern String expectedChipName;
@@ -42,7 +41,7 @@ struct SectionHeader {
 
 class ELF_parser{
     private:
-        static String folderName, fileName;
+        static String folderName, firmwareName, elfFileName;
         String getSectionBodyUTF8(const ElfHeader* header, const String targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
         bool generateHexAndEepFiles(const ElfHeader* header);

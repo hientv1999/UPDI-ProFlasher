@@ -7,6 +7,9 @@
 #endif
 #include "Adafruit_UPDIProg.h"
 #include <cstring>
+#include "config.hpp"
+#include "storage.hpp"
+
 #define VERBOSE 0
 
 #define FUSE_CLOCKSPEED 10000    ///< Fuses need to be programmed slowly
@@ -39,7 +42,7 @@ typedef struct image {
 class Adafruit_AVRProg {
 
   public:
-    Adafruit_AVRProg();
+    Adafruit_AVRProg(Storage* storage, const String firmwareName);
 
     bool eraseChip(void);
 
@@ -47,11 +50,11 @@ class Adafruit_AVRProg {
     bool programFuses(const byte *fuses, uint8_t num_fuses = 5);
     bool programFuse(byte fuse, uint8_t num);
 
-    bool writeImage(const byte *hextext, const size_t hexSize);
-    bool verifyImage(const byte *hextext, const size_t hexSize);
+    bool writeImage(const size_t codeSize);
+    bool verifyImage(const size_t codeSize);
 
-    bool writeEEPROM(const byte *eeprom, const size_t eeprom_size);
-    bool verifyEEPROM(const byte *eeprom, const size_t eeprom_size);
+    bool writeEEPROM(const size_t codeSize);
+    bool verifyEEPROM(const size_t codeSize);
 
     void setUPDI(HardwareSerial *theUART, uint32_t baudrate,
                 int8_t power_pin = -1, bool invertpower = false);
@@ -140,6 +143,8 @@ class Adafruit_AVRProg {
     int8_t _power = -1;
     bool _invertpower = false;
     uint32_t _baudrate;
+    Storage* str;
+    String fwName;
 };
 
 #endif

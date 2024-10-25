@@ -15,6 +15,7 @@
 
 CRGB leds[1];
 SPARKFUN_LIS2DH12 accel;
+Storage* storage;
 
 void sleepTimerCallback(TimerHandle_t xTimer){
   LOGLN("Sleep now");
@@ -54,7 +55,7 @@ void programming_task(void *arg){
   leds[0] = CRGB::White;
   FastLED[0].showLeds(brightness);
   Serial2.setPins(RX_UDPI, TX_UPDI);
-  Adafruit_AVRProg *avrprog = new Adafruit_AVRProg();
+  Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, firmwareName);
   avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
   last_programming_status = false;
   while(!last_programming_status){
@@ -139,7 +140,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(hexData, hexUsage)) {
+    if (!avrprog->writeImage(hexUsage)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(5);
       break;
@@ -148,7 +149,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexData, hexUsage)){
+    if (!avrprog->verifyImage(hexUsage)){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -158,7 +159,7 @@ void programming_task(void *arg){
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
     
-    if (!avrprog->writeEEPROM(eepData, eepUsage)) {
+    if (!avrprog->writeEEPROM(eepUsage)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(7);
       break;
@@ -167,7 +168,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepData, eepUsage)) {
+    if (!avrprog->verifyEEPROM(eepUsage)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
@@ -369,7 +370,11 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->displayUpload(frame);
-          screen->printScrollHorizontalTextInRestrictedArea((String(upload_perc) + "%").c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          if (upload_perc < 100){
+            screen->printScrollHorizontalTextInRestrictedArea((String(upload_perc) + "%").c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          } else {
+            screen->printScrollHorizontalTextInRestrictedArea("Reading...", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          }
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -512,6 +517,14 @@ void setup() {
     usb_connected = true;
   }
   wifi_mode = false;
+  skip = false;
+  // read saved firmware files
+  storage = new Storage();
+  ELF_parser *elf = new ELF_parser(storage);
+  bool noFirmwareFound = false;
+  debug_mode = storage->getDebugMode();
+  HV_mode = storage->getHVMode();
+  deviceName = storage->getDeviceName();
 
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
@@ -531,15 +544,6 @@ void setup() {
   Button* tilt_detect = new Button(static_cast<gpio_num_t>(ACC_INT), false);
   tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   tilt_detect->attachPressDownEventCb(&tiltCb, NULL);
-
-  skip = false;
-  // read saved firmware files
-  Storage* storage = new Storage();
-  ELF_parser *elf = new ELF_parser(storage);
-  bool noFirmwareFound = false;
-  debug_mode = storage->getDebugMode();
-  HV_mode = storage->getHVMode();
-  deviceName = storage->getDeviceName();  
 
   Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
   // start gyro
@@ -574,7 +578,7 @@ void setup() {
           LOGF("\nFirmware %s is not decoded\n", firmwareList[i].c_str());
           elf->loadFile(FIRMWARE_FOLDER, firmwareList[i]);
           elf->parseELF();
-          storage->writeProgrammingFile(firmwareList[i]);
+          storage->cleanELF(firmwareList[i]);
         }
       }
       firmwareName = storage->getSelectedFileName();
@@ -621,7 +625,7 @@ void setup() {
   if (!noFirmwareFound){
     LOG("\nOpening file ");
     LOGLN(firmwareName);  
-    storage->readFirmware(firmwareName);
+    storage->getFirmwareInfo(firmwareName, hexUsage, eepUsage, expectedChipName);
     LOGF("This firmware is for %s\n", expectedChipName.c_str());
     LOGF("Hex size: %d\n", hexUsage);
     LOGF("Eep size: %d\n\n", eepUsage);

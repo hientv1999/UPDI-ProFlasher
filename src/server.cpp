@@ -79,7 +79,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     if (index == 0) {
         upload_perc = 0;
         hexUsage = 0;
-        memset(hexData, 0, MAX_HEX_SIZE);
+        memset(updiBuffer, 0, UPDI_BUFFER_SIZE);
         ADD_SCREEN(screenWindow::UPLOADING_FIRMWARE);
         file_size = request->contentLength();
         LOGF("Uploading file: %s with total size %d\n", fileName.c_str(), file_size);
@@ -113,26 +113,28 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        if (hexUsage + len > MAX_HEX_SIZE){
-            storage->writeChunkFirmwareFile(firmwareName, hexData, hexUsage);
+        if (hexUsage + len > UPDI_BUFFER_SIZE){
+            storage->writeChunkFirmwareFile(firmwareName, ELF_FILE, updiBuffer, hexUsage);
             hexUsage = 0;
+            LOGF("%d / %d bytes\n", index+len, file_size);
         }
-        memcpy(hexData + hexUsage, data, len);
+        memcpy(updiBuffer + hexUsage, data, len);
         hexUsage += len;
         upload_perc = uint8_t((uint32_t)(index+len)*100/file_size);
-        LOGF("%d / %d bytes\n", index+len, file_size);
+        
     }
     if (final) {
         if (hexUsage > 0){
-            storage->writeChunkFirmwareFile(firmwareName, hexData, hexUsage);
+            storage->writeChunkFirmwareFile(firmwareName, ELF_FILE, updiBuffer, hexUsage);
             hexUsage = 0;
         }
+        upload_perc = 100;
         LOGF("File %s uploaded successfully\n", firmwareName.c_str());
         JsonDocument doc;
         // Interpret the ELF
         elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName);
         elf_parser->parseELF();
-        storage->writeProgrammingFile(firmwareName);
+        storage->cleanELF(firmwareName);
         storage->listFirmware();
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = firmwareName;
