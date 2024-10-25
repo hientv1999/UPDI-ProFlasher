@@ -42,7 +42,7 @@
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
 
-#define UPDI_BUFFER_SIZE    50000
+#define UPDI_BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len

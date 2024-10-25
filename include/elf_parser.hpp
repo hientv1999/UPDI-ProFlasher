@@ -42,10 +42,9 @@ struct SectionHeader {
 class ELF_parser{
     private:
         static String folderName, firmwareName, elfFileName;
-        String getSectionBodyUTF8(const ElfHeader* header, const String targetSectionName);
+        bool getSectionBodyUTF8(String &value, const ElfHeader* header, const String targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
         bool generateHexAndEepFiles(const ElfHeader* header);
-        void getHexEepUsage(const ElfHeader* header, size_t &hexUsage, size_t &eepUsage);
         static Storage* storage;
     public:
         explicit ELF_parser(Storage* storagePtr){

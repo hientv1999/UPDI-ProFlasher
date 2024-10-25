@@ -89,6 +89,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             // If the file already exists, send an error response
             request->send(400, "application/json", "{\"error\":\"File already existed\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
+            ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
             return;  // Exit immediately to stop further processing
         } else {
             if (file_size >= totalSpace - usedSpace - 10000){

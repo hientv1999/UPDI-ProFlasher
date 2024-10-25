@@ -375,12 +375,13 @@ function checkFileRequirement(file){
 
     const fileList = document.getElementById("fileList");
     const rows = fileList.querySelectorAll('tr'); // Get all table rows
+    const fileName = file.name.slice(0, -4);
     // Loop through each row to find the matching file name
     for (let i = 0; i < rows.length; i++) {
         const cells = rows[i].querySelectorAll("td");
 
         // Assuming the first cell contains the file name
-        if (cells.length > 0 && cells[0].innerText === file.name) {
+        if (cells.length > 0 && cells[0].innerText === fileName) {
             alert('File already exists. Please choose a different file');
             return false;
         }
@@ -418,7 +419,7 @@ function processFile(file) {
 function uploadFile(formData) {
     // Create a new XMLHttpRequest
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/uploadFile', true); // Change the endpoint as necessary
+    xhr.open('POST', '/uploadFile', true);
 
     xhr.onload = function() {
         if (xhr.status === 200) {
