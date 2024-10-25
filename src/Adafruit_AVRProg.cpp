@@ -2,11 +2,7 @@
 #include "Adafruit_AVRProg.h"
 #include "Adafruit_UPDIProg.h"
 
-#if defined(__AVR__)         // smol mem
-static byte pageBuffer[128]; /* One page of flash */
-#else
-static byte pageBuffer[8 * 1024]; // we can megabuff
-#endif
+static byte pageBuffer[AVR_PAGESIZE_MAX]; /* One page of flash */
 
 
 /**************************************************************************/
@@ -14,7 +10,9 @@ static byte pageBuffer[8 * 1024]; // we can megabuff
     @brief  Instantiate a new programmer, no pins are defined to start
 */
 /**************************************************************************/
-Adafruit_AVRProg::Adafruit_AVRProg() {
+Adafruit_AVRProg::Adafruit_AVRProg(Storage* storage, const String firmwareName) {
+  str = storage;
+  fwName = firmwareName;
 }
 
 
@@ -215,25 +213,32 @@ bool Adafruit_AVRProg::programFuse(byte fuse, uint8_t num) {
     @return True if flashing worked out, check the data with verifyImage!
 */
 /**************************************************************************/
-bool Adafruit_AVRProg::writeImage(const byte *hextext, const size_t hexSize) {
+bool Adafruit_AVRProg::writeImage(const size_t codeSize) {
   uint32_t flash_start = g_updi.config->flash_start;
-  uint32_t pageaddr = 0;
-  uint32_t pagesize = g_updi.config->flash_pagesize*64;
+  uint32_t flashWritePointer = 0;
+  uint32_t pagesize = min(g_updi.config->flash_pagesize*64, UPDI_BUFFER_SIZE);
   uint32_t flashsize = g_updi.config->flash_size;
-  uint32_t maxsize = min(flashsize, (uint32_t)hexSize);
-  while (pageaddr < maxsize) {
-    uint16_t readsize = min(maxsize - pageaddr, pagesize);
+  uint32_t maxsize = min(flashsize, (uint32_t)codeSize);   // size to be programmed
+  size_t bufferSize = 0;
+  size_t bufferReadPointer = 0;
+  while (flashWritePointer < maxsize) {
+    uint16_t readPageSize = min(maxsize - flashWritePointer, pagesize);
     bool blankpage = true;
-    for (uint16_t i = 0; i < readsize; i++) {
-      if (hextext[pageaddr + i] != 0xFF)
+    if (bufferSize - bufferReadPointer < readPageSize){
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(HEX_FILE), flashWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      bufferReadPointer = 0;
+    }
+    for (size_t i = 0; i < readPageSize; i++) {
+      if (updiBuffer[i + bufferReadPointer] != 0xFF)
         blankpage = false;
         break;
     }
     if (!blankpage) {
-      if (!flashPage(const_cast<byte*>(hextext + pageaddr), flash_start + pageaddr, readsize))
+      if (!flashPage(updiBuffer + bufferReadPointer, flash_start + flashWritePointer, readPageSize))
         return false;
     }
-    pageaddr += readsize;
+    flashWritePointer += readPageSize;
+    bufferReadPointer += readPageSize;
   }
   return true;
 }
@@ -343,45 +348,55 @@ const byte *Adafruit_AVRProg::readImagePage(const byte *hextext,
     DEBUG_VERBOSE
 */
 /**************************************************************************/
-bool Adafruit_AVRProg::verifyImage(const byte *hextext, const size_t hexSize) {
+bool Adafruit_AVRProg::verifyImage(const size_t codeSize) {
   uint32_t flash_start = g_updi.config->flash_start;
-  uint32_t pageaddr = 0;
-  uint32_t pagesize = AVR_PAGESIZE_MAX;
+  uint32_t flashWritePointer = 0;
+  uint32_t pagesize = min(AVR_PAGESIZE_MAX, UPDI_BUFFER_SIZE);
   uint32_t flashsize = g_updi.config->flash_size;
-  uint32_t maxsize = min(flashsize, (uint32_t)hexSize);
-  while (pageaddr < maxsize) {
-    uint16_t readsize = min(maxsize - pageaddr, pagesize);
-    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, flash_start + pageaddr, readsize)) {
-      return false;
+  uint32_t maxsize = min(flashsize, (uint32_t)codeSize);
+  size_t bufferSize = 0;
+  size_t bufferReadPointer = 0;
+  while (flashWritePointer < maxsize) {
+    uint16_t readPageSize = min(maxsize - flashWritePointer, pagesize);
+    if (bufferSize - bufferReadPointer < readPageSize){
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(HEX_FILE), flashWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      bufferReadPointer = 0;
     }
-
-    for (uint16_t i = 0; i < readsize; i++) {
-      if (hextext[pageaddr + i] != pageBuffer[i]) {
+    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, flash_start + flashWritePointer, readPageSize)) return false;
+    
+    for (size_t i = 0; i < readPageSize; i++) {
+      if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]) {
         return false;
       }
     }
-    pageaddr += readsize;
+    flashWritePointer += readPageSize;
+    bufferReadPointer += readPageSize;
   }
   return true;
 }
 
-bool Adafruit_AVRProg::verifyEEPROM(const byte *eeprom, const size_t eeprom_size) {
-  uint32_t pageaddr = 0;
-  uint32_t pagesize = g_updi.config->eeprom_pagesize;
-  uint32_t chipsize = g_updi.config->eeprom_size;
-  uint32_t maxsize = min(chipsize, (uint32_t)eeprom_size);
-  while (pageaddr < maxsize) {
-    uint16_t readsize = min(maxsize - pageaddr, pagesize);
-    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, AVR_EEPROM_ADDR + pageaddr, readsize)) {
-      return false;
+bool Adafruit_AVRProg::verifyEEPROM(const size_t codeSize) {
+  uint32_t eeprom_start = AVR_EEPROM_ADDR;
+  uint32_t eepromWritePointer = 0;
+  uint32_t pagesize = min(AVR_PAGESIZE_MAX, UPDI_BUFFER_SIZE);
+  uint32_t eepromSize = g_updi.config->eeprom_size;
+  uint32_t maxsize = min(eepromSize, (uint32_t)codeSize);
+  size_t bufferSize = 0;
+  size_t bufferReadPointer = 0;
+  while (eepromWritePointer < maxsize) {
+    uint16_t readPageSize = min(maxsize - eepromWritePointer, pagesize);
+    if (bufferSize - bufferReadPointer < readPageSize){
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(EEP_FILE), eepromWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      bufferReadPointer = 0;
     }
-
-    for (uint16_t i = 0; i < readsize; i++) {
-      if (eeprom[pageaddr + i] != pageBuffer[i]) {
+    if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, eeprom_start + eepromWritePointer, readPageSize)) return false;
+    for (size_t i = 0; i < readPageSize; i++) {
+      if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]) {
         return false;
       }
     }
-    pageaddr += readsize;
+    eepromWritePointer += readPageSize;
+    bufferReadPointer += readPageSize;
   }
   return true;
 }
@@ -399,24 +414,33 @@ bool Adafruit_AVRProg::flashEEPROM(byte *pagebuff, uint16_t pageaddr,
   return updi_run_tasks(UPDI_TASK_WRITE_EEPROM, pagebuff, pageaddr, pagesize);
 }
 
-bool Adafruit_AVRProg::writeEEPROM(const byte *eeprom, const size_t eeprom_size) {
-  uint32_t pageaddr = 0;
-  uint32_t pagesize = g_updi.config->eeprom_pagesize;
-  uint32_t chipsize = g_updi.config->eeprom_size;
-  uint32_t maxsize = min(chipsize, (uint32_t)eeprom_size);
-  while (pageaddr < maxsize) {
-    uint16_t readsize = min(maxsize - pageaddr, pagesize);
+bool Adafruit_AVRProg::writeEEPROM(const size_t codeSize) {
+  uint32_t eeprom_start = AVR_EEPROM_ADDR;
+  uint32_t eepromWritePointer = 0;
+  uint32_t pagesize = min(g_updi.config->eeprom_pagesize, static_cast<uint16_t>(UPDI_BUFFER_SIZE));
+  uint32_t eepromSize = g_updi.config->eeprom_size;
+  uint32_t maxsize = min(eepromSize, (uint32_t)codeSize);   // size to be programmed
+  size_t bufferSize = 0;
+  size_t bufferReadPointer = 0;
+  
+  while (eepromWritePointer < maxsize) {
+    uint16_t readPageSize = min(maxsize - eepromWritePointer, pagesize);
     bool blankpage = true;
-    for (uint16_t i = 0; i < readsize; i++) {
-      if (eeprom[pageaddr + i] != 0xFF)
+    if (bufferSize - bufferReadPointer < readPageSize){
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(EEP_FILE), eepromWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      bufferReadPointer = 0;
+    }
+    for (size_t i = 0; i < readPageSize; i++) {
+      if (updiBuffer[i + bufferReadPointer] != 0xFF)
         blankpage = false;
         break;
     }
     if (!blankpage) {
-      if (!flashEEPROM(const_cast<byte*>(eeprom + pageaddr), AVR_EEPROM_ADDR + pageaddr, readsize))
+      if (!flashEEPROM(updiBuffer + bufferReadPointer, eeprom_start + eepromWritePointer, readPageSize))
         return false;
     }
-    pageaddr += readsize;
+    eepromWritePointer += readPageSize;
+    bufferReadPointer += readPageSize;
   }
   return true;
 }

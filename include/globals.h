@@ -5,8 +5,7 @@
 
 
 String firmwareName;
-byte hexData[MAX_HEX_SIZE];
-byte eepData[MAX_EEP_SIZE];
+byte updiBuffer[UPDI_BUFFER_SIZE];
 String expectedChipName;
 
 size_t hexUsage, eepUsage;

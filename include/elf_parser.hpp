@@ -4,8 +4,7 @@
 #include "config.hpp"
 #include "storage.hpp"
 
-extern byte hexData[MAX_HEX_SIZE];
-extern byte eepData[MAX_EEP_SIZE];
+extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern size_t hexUsage;
 extern size_t eepUsage;
 extern String expectedChipName;

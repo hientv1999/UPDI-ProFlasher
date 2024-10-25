@@ -9,8 +9,7 @@
 
 extern String firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
-extern byte hexData[MAX_HEX_SIZE];
-extern byte eepData[MAX_EEP_SIZE];
+extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern String expectedChipName;
 extern size_t hexUsage;
 extern size_t eepUsage;
@@ -58,10 +57,9 @@ class Storage {
         bool isFirmwareExistAndDecoded(const String fileName);
         bool isFirmwareExistAndNotDecoded(const String fileName);
         void getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName);
-        void readFirmware(const String fileName);
         bool readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead);
         void writeChunkFirmwareFile(const String firmwareName, const String fileName, uint8_t* fileData, size_t len);
-        void writeProgrammingFile(const String fileName);
+        void cleanELF(const String firmwareName);
         void getUsage(size_t &usedBytes, size_t &totalBytes);
         
 };

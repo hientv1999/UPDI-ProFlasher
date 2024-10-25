@@ -111,13 +111,13 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
                 uint32_t read_idx = section.sh_offset;
                 while (read_amount > 0){
                     esp_task_wdt_reset();
-                    uint32_t read_chunk = min(static_cast<uint32_t>(MAX_HEX_SIZE), read_amount);
-                    storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(hexData), bufferSize);
+                    uint32_t read_chunk = min(static_cast<uint32_t>(UPDI_BUFFER_SIZE), read_amount);
+                    storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), bufferSize);
                     read_amount -= read_chunk;
                     read_idx += read_chunk;
                     hexUsage += read_chunk;
                     // write the chunk immediately to storage
-                    storage->writeChunkFirmwareFile(firmwareName, HEX_FILE, hexData, bufferSize);
+                    storage->writeChunkFirmwareFile(firmwareName, HEX_FILE, updiBuffer, bufferSize);
                 }
                 break; // Move to the next section name after finding a match
             }
@@ -147,13 +147,13 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
             uint32_t read_idx = section.sh_offset;
             while (read_amount > 0){
                 esp_task_wdt_reset();
-                uint32_t read_chunk = min(static_cast<uint32_t>(MAX_EEP_SIZE), read_amount);
-                storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(eepData), bufferSize);
+                uint32_t read_chunk = min(static_cast<uint32_t>(UPDI_BUFFER_SIZE), read_amount);
+                storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), bufferSize);
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
                 eepUsage += read_chunk;
                 // write the chunk immediately to storage
-                storage->writeChunkFirmwareFile(firmwareName, EEP_FILE, eepData, bufferSize);
+                storage->writeChunkFirmwareFile(firmwareName, EEP_FILE, updiBuffer, bufferSize);
             }
             break; // Move to the next section name after finding a match
         }

@@ -21,15 +21,15 @@ bool Storage::listFirmware() {
     firmwareCount = 0;
 
     // Open the directory
-    if (!LittleFS.exists(FIRMWARE_FOLDER)) {
+    if (!LittleFS.exists("/" + String(FIRMWARE_FOLDER))) {
         // create folder
-        LittleFS.mkdir(FIRMWARE_FOLDER);
+        LittleFS.mkdir("/" + String(FIRMWARE_FOLDER));
     }
-    File root = LittleFS.open(FIRMWARE_FOLDER);
+    File root = LittleFS.open("/" + String(FIRMWARE_FOLDER));
     if (!root.isDirectory()) {
         // make it a folder
-        LittleFS.remove(FIRMWARE_FOLDER);
-        LittleFS.mkdir(FIRMWARE_FOLDER);
+        LittleFS.remove("/" + String(FIRMWARE_FOLDER));
+        LittleFS.mkdir("/" + String(FIRMWARE_FOLDER));
     }
 
     // Iterate over the entries in the folder
@@ -49,7 +49,7 @@ bool Storage::listFirmware() {
 }
 
 bool Storage::isFirmwareNameUnique(const String fileName){
-    String fullPath = String(FIRMWARE_FOLDER) + "/" + fileName;
+    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
     if (LittleFS.exists(fullPath)) {
         LOGF("File %s already exists in firmware folder\n", fullPath.c_str());
         return false; // File already exists, so it's not unique
@@ -94,7 +94,7 @@ void Storage::updateDeviceName(const String device_name){
 }
 
 bool Storage::deleteFirmware(const String fileName){
-    String fullPath = String(FIRMWARE_FOLDER) + "/" + fileName;
+    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
 
     File dir = LittleFS.open(fullPath);
     if (!dir || !dir.isDirectory()) {
@@ -189,39 +189,6 @@ void Storage::getFirmwareInfo(const String fileName, size_t &hexSize, size_t &ee
     }
 }
 
-void Storage::readFirmware(const String fileName) {
-    // Initialize usage and chip name
-    hexUsage = 0;
-    eepUsage = 0;
-    expectedChipName = "";
-
-    // Paths to HEX_FILE, EEP_FILE, and CHIP_FILE
-    String hexPath = "/firmware/" + fileName + "/" + HEX_FILE;
-    String eepPath = "/firmware/" + fileName + "/" + EEP_FILE;
-    String chipPath = "/firmware/" + fileName + "/" + CHIP_FILE;
-
-    File hex_file = LittleFS.open(hexPath, "r");
-    if (hex_file) {
-        hexUsage = hex_file.readBytes((char*)hexData, MAX_HEX_SIZE);  
-        hex_file.close();
-    }
-
-    // Read  content in chunks
-    File eep_file = LittleFS.open(eepPath, "r");
-    if (eep_file) {
-        eepUsage = eep_file.readBytes((char*)eepData, MAX_EEP_SIZE);
-        eep_file.close();
-    }
-
-    // Read CHIP_FILE content
-    File chipFile = LittleFS.open(chipPath, "r");
-    if (chipFile) {
-        expectedChipName = chipFile.readString();  // Read CHIP_FILE content into chipName
-        chipFile.close();
-    }
-}
-
-
 
 bool Storage::readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead){
     // build the file directory
@@ -238,7 +205,7 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
         return false;
     }
 
-    if (readAmount > MAX_HEX_SIZE){
+    if (readAmount > UPDI_BUFFER_SIZE){
         LOGLN("Read amount is too big!");
         file.close();
         return false;
@@ -271,7 +238,8 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
 
 void Storage::writeChunkFirmwareFile(const String firmwareName, const String fileName, uint8_t* fileData, size_t len) {
     
-    String folder = String(FIRMWARE_FOLDER) + "/" + firmwareName;
+    String folder = "/" + String(FIRMWARE_FOLDER) + "/" + firmwareName;
+    // Create the directory if it doesn't exist
     if (!folderExists(folder)){
         LittleFS.mkdir(folder);
     }
@@ -289,36 +257,10 @@ void Storage::writeChunkFirmwareFile(const String firmwareName, const String fil
 }
 
 
-
-void Storage::writeProgrammingFile(const String fileName){
+void Storage::cleanELF(const String firmwareName){
     // Paths to the files
-    String hexPath = "/firmware/" + fileName + "/" + HEX_FILE;
-    String eepPath = "/firmware/" + fileName + "/" + EEP_FILE;
-    String chipPath = "/firmware/" + fileName + "/" + CHIP_FILE;
-    String elfPath = "/firmware/" + fileName + "/" + ELF_FILE;
-
-    // Create the directory if it doesn't exist
-    if (!LittleFS.exists("/firmware/" + fileName)) {
-        LittleFS.mkdir("/firmware/" + fileName);
-    }
-
-    // Write hexFile to HEX_FILE
-    File hex_file = LittleFS.open(hexPath, "w");
-    if (hex_file) {
-        hex_file.write(hexData, hexUsage); // Write the entire byte array
-        hex_file.close();
-    } else {
-        LOGLN("Failed to open hex file for writing");
-    }
-
-    // Write hexFile to EEP_FILE
-    File eep_file = LittleFS.open(eepPath, "w");
-    if (eep_file) {
-        eep_file.write(eepData, eepUsage); // Write the entire byte array
-        eep_file.close();
-    } else {
-        LOGLN("Failed to open hex file for writing");
-    }
+    String chipPath = "/" + String(FIRMWARE_FOLDER) + "/" + firmwareName + "/" + CHIP_FILE;
+    String elfPath = "/" + String(FIRMWARE_FOLDER) + "/" + firmwareName + "/" + ELF_FILE;
 
     // Write expectedChipName to CHIP_FILE
     File chipFile = LittleFS.open(chipPath, "w");
