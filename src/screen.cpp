@@ -103,7 +103,7 @@ void Screen::printScrollHorizontalTextInRestrictedArea(const char* text, const i
     // char text[processedText.length() + 1];
     // strcpy(text, processedText.c_str());
     uint16_t string_pixel_length = u8g2.getUTF8Width(text);
-    display->fillRect(left_x_raw, y, right_x_raw - left_x_raw, CHAR_HEIGHT, SSD1306_BLACK);
+    display->fillRect(left_x_raw, y, right_x_raw - left_x_raw, CHAR_HEIGHT, SH110X_BLACK);
     if (width_field <= 0){
         return;
     }
@@ -180,7 +180,7 @@ void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int
     uint8_t height_occupied_text = occupiedHeight(text, width_field);
     uint8_t lengthOfChar = 0;
     uint8_t lengthOfLastChar = 0;
-    display->fillRect(left_x, top_y, width_field, height_field, SSD1306_BLACK);
+    display->fillRect(left_x, top_y, width_field, height_field, SH110X_BLACK);
     // the entire string may fit in 1 screen
     if (height_occupied_text <= height_field){ 
         current_cursor = top_y + (height_field - height_occupied_text)/2;
@@ -265,86 +265,86 @@ void Screen::clearDisplay(){
 }
 
 void Screen::showStatusBar(){
-    display->fillRect(0, 0, SCREEN_WIDTH, 16, SSD1306_BLACK);
+    display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
     uint8_t status_count = 0;
     
-    // microphone status
+    // WiFi mode icon
     if (wifi_mode){
-        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SSD1306_WHITE);
+        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SH110X_WHITE);
         status_count ++;
     }
     
 
-    // warning icon
+    // debug icon
     if (debug_mode){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SSD1306_WHITE);
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SH110X_WHITE);
         status_count ++;
     }
 
     // plug status
     if (usb_connected){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status, 16, 16, SSD1306_WHITE);
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status, 16, 16, SH110X_WHITE);
         status_count ++;
     }
     // battery and charging status
-    display->drawRoundRect(0 ,2, 20, 12, 1, SSD1306_WHITE);
-    display->fillRect(20, 4, 2, 8, SSD1306_WHITE);
-    display->fillRect(1, 3, 18*battery_level/100, 10, SSD1306_WHITE);
+    display->drawRoundRect(0 ,2, 20, 12, 1, SH110X_WHITE);
+    display->fillRect(20, 4, 2, 8, SH110X_WHITE);
+    display->fillRect(1, 3, 18*battery_level/100, 10, SH110X_WHITE);
     
     if (battery_level>0){
         // charge icon
         if (charging){
-            display->drawBitmap(SCREEN_WIDTH-34-20*status_count+4, 0, charging_status, 16, 16, SSD1306_WHITE);
+            display->drawBitmap(SCREEN_WIDTH-34-20*status_count+4, 0, charging_status, 16, 16, SH110X_WHITE);
         }
         u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
         u8g2.print(String(battery_level)+"%");
     } else {
         // crossbar
-        display->drawLine(1, 3, 19, 13, SSD1306_WHITE);
-        display->drawLine(19, 3, 1, 13, SSD1306_WHITE);
+        display->drawLine(1, 3, 19, 13, SH110X_WHITE);
+        display->drawLine(19, 3, 1, 13, SH110X_WHITE);
     }
-    // display->drawFastHLine(0, 15, SCREEN_WIDTH, SSD1306_WHITE);
+    // display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
 }
 
 void Screen::displayFinishProgramIcon(bool success){
     if (success){
-        display->drawBitmap(0, 16, ok_icon, 48, 48, SSD1306_WHITE);
+        display->drawBitmap(0, 16, ok_icon, 48, 48, SH110X_WHITE);
     } else {
-        display->drawBitmap(0, 16, error_icon, 48, 48, SSD1306_WHITE);
+        display->drawBitmap(0, 16, error_icon, 48, 48, SH110X_WHITE);
     }
 }
 
 void Screen::displayLoading(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     frame %= sizeof(loading)/sizeof(loading[0]);
-    display->drawBitmap(0, 16, loading[frame], 48, 48, SSD1306_WHITE);
+    display->drawBitmap(0, 16, loading[frame], 48, 48, SH110X_WHITE);
     frame++;    
 }
 
 void Screen::displayWiFi(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     frame %= sizeof(wifi)/sizeof(wifi[0]);
-    display->drawBitmap(0, 16, wifi[frame], 48, 48, SSD1306_WHITE);
+    display->drawBitmap(0, 16, wifi[frame], 48, 48, SH110X_WHITE);
     frame++;  
 }
 
 void Screen::displayAccessed(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     frame %= sizeof(accessed)/sizeof(accessed[0]);
-    display->drawBitmap(0, 16, accessed[frame], 48, 48, SSD1306_WHITE);
+    display->drawBitmap(0, 16, accessed[frame], 48, 48, SH110X_WHITE);
     frame++;  
 }
 
 void Screen::displayUpload(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     frame %= sizeof(upload)/sizeof(upload[0]);
-    display->drawBitmap(0, 16, upload[frame], 48, 48, SSD1306_WHITE);
+    display->drawBitmap(0, 16, upload[frame], 48, 48, SH110X_WHITE);
     frame++;  
 }
 
 void Screen::displayUpdate(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SSD1306_BLACK);
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     frame %= sizeof(update)/sizeof(update[0]);
-    display->drawBitmap(0, 16, update[frame], 48, 48, SSD1306_WHITE);
+    display->drawBitmap(0, 16, update[frame], 48, 48, SH110X_WHITE);
     frame++;  
 }

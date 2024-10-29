@@ -2,7 +2,7 @@
 #define SCREEN_H
 
 #include <Adafruit_GFX.h>
-#include <Adafruit_SSD1306.h>
+#include <Adafruit_SH110X.h>
 #include <U8g2_for_Adafruit_GFX.h>
 #include "config.hpp"
 #include "animations.hpp"
@@ -16,7 +16,7 @@
 
 class Screen {
     private:
-        Adafruit_SSD1306* display;
+        Adafruit_SH1106G* display;
         U8G2_FOR_ADAFRUIT_GFX u8g2;
         int8_t PRINT_OFFSET_Y;
         int8_t PRINT_OFFSET_X;
@@ -31,24 +31,25 @@ class Screen {
 
     public:
         explicit Screen(){
-            display = new Adafruit_SSD1306(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire);
+            display = new Adafruit_SH1106G(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire);
             u8g2.begin(*display);
             u8g2.setFont(u8g2_font_unifont_t_vietnamese1);
             PRINT_OFFSET_Y = u8g2.getFontAscent() - u8g2.getFontDescent() + 2;
             PRINT_OFFSET_X = u8g2.getFontDescent() + 2;
             TickType_t start_time = xTaskGetTickCount();
-            bool connection = display->begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+            bool connection = display->begin( OLED_ADDR, true);
             while(!connection && xTaskGetTickCount() - start_time <= configTICK_RATE_HZ) { // Address 0x3D for 128x64
                 vTaskDelay(0.1*configTICK_RATE_HZ);
-                connection = display->begin(SSD1306_SWITCHCAPVCC, OLED_ADDR);
+                connection = display->begin( OLED_ADDR, true);
             }
             if (connection){
                 LOGLN("Screen is OK");
-                display->setTextColor(SSD1306_WHITE);
+                display->setTextColor(SH110X_WHITE);
                 display->setTextSize(2);
                 display->setTextWrap(false);
                 display->clearDisplay();
                 display->display();
+                
                 // changeLanguageScreen();
             } else {
                 LOGLN("Screen is FAILED");
