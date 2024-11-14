@@ -178,6 +178,7 @@ function fetchInitialData() {
 
             document.getElementById('debugToggle').checked = response.debugMode; // Debug mode status
             document.getElementById('HVToggle').checked = response.HVMode; // HV mode status
+            currentDeviceName = response.name;
             setDeviceName(response.name);
             updateTable(response.firmwareArray, response.selectedFirmware);
             updateUsageBar(response.usedSpace, response.totalSpace); // Update with used and total bytes
@@ -185,19 +186,19 @@ function fetchInitialData() {
             // You can now update your UI or perform further actions based on the data
         } else if (xhr.status === 400) {
             try {
-                alert(response.error);  // Log the error message
+                showAlert('Failed to fetch initial data', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
         } else {
-            alert('Failed to fetch initial data');
+            showAlert('Failed to fetch initial data', 'Unknown Error');
         }
         pageBusy(false); // Reset the page state
         uploadingBusy(false);
     };
 
     xhr.onerror = function() {
-        alert('Error occurred during the request');
+        showAlert('Failed to fetch initial data', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
         pageBusy(false); // Reset the page state
         uploadingBusy(false);
     };
@@ -219,18 +220,18 @@ function sendSelectFile(row) {
             selectFile(row);
         } else if (xhr.status === 400) {
             try {
-                alert(response.error);  // Log the error message
+                showAlert('Failed to select the file', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
         } else {
-            alert('Failed to select the file');
+            showAlert('Failed to select the file', 'Unknown Error');
         }
         pageBusy(false); // Reset the page state
     };
 
     xhr.onerror = function() {
-        alert('Error occurred during the request');
+        showAlert('Failed to select the file', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
         pageBusy(false); // Reset the page state
     };
 
@@ -284,18 +285,18 @@ function deleteFile(event, fileName) {
                 updateUsageBar(response.usedSpace, response.totalSpace);
             } else if (xhr.status === 400) {
                 try {
-                    alert(response.error);  // Log the error message
+                    showAlert('Failed to delete the file', response.error);  // Log the error message
                 } catch (e) {
                     // Do nothing on error
                 }
             } else {
-                alert('Failed to delete the file');
+                showAlert('Failed to delete the file', 'Unknown Error');
             }
             pageBusy(false); // Reset the page state
         };
 
         xhr.onerror = function() {
-            alert('Error occurred during the request');
+            showAlert('Failed to delete the file', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
             pageBusy(false); // Reset the page state
         };
 
@@ -363,13 +364,13 @@ function interpolateColor(percentage) {
 function checkFileRequirement(file){
     // Check file format
     if (!file.name.endsWith('.elf')) {
-        alert('Invalid file format. Please upload an .elf file');
+        showAlert('Failed to upload file', 'Please upload an .elf file');
         return false;
     }
 
     // Check file size limit
     if (file.size > totalSpace - usedSpace - 10000){
-        alert('File size exceeds the device remaining storage capacity');
+        showAlert('Failed to upload file', 'File size exceeds the device remaining storage capacity');
         return false;
     }
 
@@ -382,7 +383,7 @@ function checkFileRequirement(file){
 
         // Assuming the first cell contains the file name
         if (cells.length > 0 && cells[0].innerText === fileName) {
-            alert('File already exists. Please choose a different file');
+            showAlert('Failed to upload file', 'File already exists. Please choose a different file');
             return false;
         }
     }
@@ -394,7 +395,7 @@ function handleFileInput(event) {
 
     // Check if more than one file is selected
     if (files.length > 1) {
-        alert("Only one file upload is allowed at a time. Please select a single file.");
+        showAlert('Failed to upload file', 'Only one file upload is allowed at a time. Please select a single file.');
         return; // Exit the function if more than one file is selected
     }
 
@@ -434,7 +435,7 @@ function uploadFile(formData) {
         } else {
             // Handle the server response for file already existing or any other error
             try {
-                alert(response.error);  // Log the error message
+                showAlert('Failed to upload file', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
@@ -448,7 +449,7 @@ function uploadFile(formData) {
 
     
     xhr.onerror = function() {
-        alert('Error occurred during the upload request');
+        showAlert('Failed to upload file', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
         pageBusy(false); // Reset the page state in case of an error
         uploadingBusy(false);
     };
@@ -468,7 +469,7 @@ function dragFileHandle(event) {
 
     // Check if more than one file is selected
     if (files.length > 1) {
-        alert("Only one file upload is allowed at a time. Please select a single file.");
+        showAlert('Failed to upload file', 'Only one file upload is allowed at a time. Please select a single file.');
         return; // Exit the function if more than one file is selected
     }
 
@@ -489,7 +490,7 @@ function handleFirmwareInput(event) {
 
     // Check if more than one file is selected
     if (files.length > 1) {
-        alert("Only one file upload is allowed at a time. Please select a single file.");
+        showAlert('Failed to upload file', 'Only one file upload is allowed at a time. Please select a single file.');
         return; // Exit the function if more than one file is selected
     }
     
@@ -501,7 +502,7 @@ function updateDeviceFirmware(event) {
     event.preventDefault(); // Prevent default behavior of the drop event
     const files = event.dataTransfer.files; // Get the files from the drop event
     if (files.length > 1) {
-        alert("Only one file upload is allowed at a time. Please select a single file.");
+        showAlert('Failed to update firmware', 'Only one file upload is allowed at a time. Please select a single file.');
         return; // Exit the function if more than one file is selected
     }
     uploadDeviceFirmware(files[0]);
@@ -511,12 +512,12 @@ function updateDeviceFirmware(event) {
 // Common function to upload firmware with the selected file
 function uploadDeviceFirmware(file) {
     if (file.size > 2000000) {
-        alert('File size exceeds the limit of 2,000,000 bytes');
+        showAlert('Failed to update firmware', 'File size exceeds the limit of 2,000,000 bytes');
         return;
     }
 
     if (!file.name.endsWith('.bin')) {
-        alert('Invalid file format. Please upload a .bin file');
+        showAlert('Failed to update firmware', 'Invalid file format. Please upload a .bin file');
         return ;
     }
     pageBusy(true);
@@ -527,25 +528,25 @@ function uploadDeviceFirmware(file) {
     xhr.open('POST', '/updateDeviceFirmware', true);
     xhr.onload = function() {
         if (xhr.status === 200) {
-            alert('Firmware is updated successfully. You can close this');
+            showAlert('Firmware is updated successfully', 'You can close this window');
             // Optionally update the UI or show a success message
         } else if (xhr.status === 400) {
             try {
-                alert(response.error);  // Log the error message
+                showAlert('Failed to update firmware', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
         } else {
-            alert('Failed to update firmware');
+            showAlert('Failed to update firmware', 'Unknown Error');
         }
         pageBusy(false);
         uploadingBusy(false);
     };
 
     xhr.onerror = function() {
+        showAlert('Failed to update firmware', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
         pageBusy(false);
         uploadingBusy(false);
-        alert('Error occurred during the firmware update');
     };
 
     // Send the file data
@@ -564,19 +565,19 @@ function toggleDebugMode() {
 
         } else if (xhr.status === 400) {
             try {
-                alert(response.error);  // Log the error message
+                showAlert('Failed to toggle debug mode', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
         } else {
-            alert('Failed to toggle debug mode');
+            showAlert('Failed to toggle debug mode', 'Unknown Error');
             debugToggle.checked = !originalState; // Revert to the original state on error
         }
         pageBusy(false); // Reset the page state
     };
 
     xhr.onerror = function() {
-        alert('Error occurred during the request');
+        showAlert('Failed to toggle debug mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
         debugToggle.checked = !originalState; // Revert to the original state on error
         pageBusy(false); // Reset the page state
     };
@@ -599,19 +600,19 @@ function toggleHVMode() {
 
         } else if (xhr.status === 400) {
             try {
-                alert(response.error);  // Log the error message
+                showAlert('Failed to toggle 5V mode', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
         } else {
-            alert('Failed to toggle HV mode');
+            showAlert('Failed to toggle 5V mode', 'Unknown Error');
             HVToggle.checked = !originalState; // Revert to the original state on error
         }
         pageBusy(false); // Reset the page state
     };
 
     xhr.onerror = function() {
-        alert('Error occurred during the request');
+        showAlert('Failed to toggle 5V mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
         HVToggle.checked = !originalState; // Revert to the original state on error
         pageBusy(false); // Reset the page state
     };
@@ -626,18 +627,59 @@ function updateDeviceName(deviceName) {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');  // Set content type to JSON
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            currentDeviceName = deviceName;
+        } else if (xhr.status === 400) {
+            try {
+                showAlert('Failed to set device name', response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
+        } else {
+            showAlert('Failed to set device name', 'Unknown Error');
+            
+            setDeviceName(currentDeviceName);
+        }
+        pageBusy(false); // Reset the page state
+    };
 
-    // Prepare JSON payload
-    const data = JSON.stringify({
-        name: deviceName  // Send the device name in JSON format
-    });
+    xhr.onerror = function() {
+        showAlert('Failed to set device name', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        setDeviceName(currentDeviceName);
+        pageBusy(false); // Reset the page state
+    };
 
     // Send the request with the JSON payload
-    xhr.send(data);
+    xhr.send(JSON.stringify({
+        name: deviceName  // Send the device name in JSON format
+    }));
 }
 
 function setDeviceName(name) {
     document.getElementById("deviceName").value = name;
+    document.title = name; 
+    document.getElementById("page-title").innerText = name;
+}
+
+function showAlert(title, body) {
+    const alertElement = document.getElementById('customAlert');
+    const titleElement = alertElement.querySelector('h3');  // Target the title element
+    const bodyElement = alertElement.querySelector('p');    // Target the body element
+    
+    // Set the title and body dynamically
+    titleElement.innerHTML = title;
+    bodyElement.innerHTML = body;
+    
+    // Display the alert box
+    alertElement.style.display = 'flex';
+    document.body.classList.add('alert-active');
+}
+
+function closeAlert() {
+    // Hide the alert box when the button is clicked
+    document.getElementById('customAlert').style.display = 'none';
+    document.body.classList.remove('alert-active');
 }
 
 document.getElementById('fileInput').addEventListener('change', handleFileInput);
@@ -675,6 +717,7 @@ document.getElementById("deviceName").addEventListener("blur", function() {
 
 let usedSpace = 0;
 let totalSpace = 0;
+let currentDeviceName = "UPDI ProFlasher"; 
 // Call the function to fetch initial data when the page loads
 window.onload = fetchInitialData;
 
