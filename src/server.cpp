@@ -378,6 +378,11 @@ void Website::start(void (*callback)(ServerEvent event)){
                 // Get the parameters from the JSON
                 HV_mode = doc["HV"];
                 storage->updateHVMode(HV_mode);
+                if (HV_mode){
+                    digitalWrite(EN_5V, HIGH);
+                } else {
+                    digitalWrite(EN_5V, LOW);
+                }
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request

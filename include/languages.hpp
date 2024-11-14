@@ -24,7 +24,7 @@ char* status_short[] = {
 };
 
 char* status_full[] = {
-  "No connection detected",
+  "No UPDI response detected",
   "Reading signature failed",
   "Mismatched signature",
   "Reading fuses failed",

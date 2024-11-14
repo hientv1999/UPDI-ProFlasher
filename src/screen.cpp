@@ -167,7 +167,6 @@ void Screen::printScrollHorizontalTextInRestrictedArea(const char* text, const i
 }
 
 void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical){
-    
     int16_t left_x = left_x_raw + 1;
     int16_t right_x = right_x_raw - 1;
     int16_t top_y = top_y_raw;
@@ -248,12 +247,33 @@ void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int
     }
 }
 
+void Screen::displayPointToLine(uint16_t &frame){
+    display->clearDisplay();
+    display->drawRoundRect(frame,SCREEN_HEIGHT/2-1, (SCREEN_WIDTH/2-frame)*2, 3, 5, SH110X_WHITE);
+    display->display();
+}
+
+void Screen::displayLineToRect(uint16_t &frame){
+    display->fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT/2-frame, SH110X_BLACK);
+    display->fillRect(0, SCREEN_HEIGHT/2+frame+1, SCREEN_WIDTH, SCREEN_HEIGHT/2-frame, SH110X_BLACK);
+    display->drawRoundRect(-1, SCREEN_HEIGHT/2-1-frame, SCREEN_WIDTH+2, 3+frame*2, 5, SH110X_WHITE);
+    display->display();
+}
+
+void Screen::turnOffScreen(){
+    Wire.beginTransmission(0x3C);
+    Wire.write(0x00);
+    Wire.write(SH110X_DISPLAYOFF);
+    Wire.endTransmission();
+}
+
 void Screen::setOrientation(bool flipped){
     if (flipped){
         display->setRotation(2);
     } else {
         display->setRotation(0);
     }
+    display->display();
 }
 
 void Screen::refresh(){
@@ -294,7 +314,7 @@ void Screen::showStatusBar(){
     if (battery_level>0){
         // charge icon
         if (charging){
-            display->drawBitmap(SCREEN_WIDTH-34-20*status_count+4, 0, charging_status, 16, 16, SH110X_WHITE);
+            display->drawBitmap(SCREEN_WIDTH-16-20*status_count+4, 0, charging_status, 16, 16, SH110X_WHITE);
         }
         u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
         u8g2.print(String(battery_level)+"%");
@@ -303,7 +323,7 @@ void Screen::showStatusBar(){
         display->drawLine(1, 3, 19, 13, SH110X_WHITE);
         display->drawLine(19, 3, 1, 13, SH110X_WHITE);
     }
-    // display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
+    display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
 }
 
 void Screen::displayFinishProgramIcon(bool success){

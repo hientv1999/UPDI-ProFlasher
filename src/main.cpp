@@ -17,18 +17,35 @@ CRGB leds[1];
 SPARKFUN_LIS2DH12 accel;
 Storage* storage;
 
+void setLED(CRGB color){
+  leds[0] = color;
+  FastLED[0].showLeds(brightness);
+}
+
 void sleepTimerCallback(TimerHandle_t xTimer){
+  ADD_SCREEN(screenWindow::SLEEP);
   LOGLN("Sleep now");
-  digitalWrite(EN_PERI, LOW);
-  esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
-  esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_AUTO), LOW);
-  esp_sleep_enable_ext1_wakeup((1ULL << USB_DETECT), ESP_EXT1_WAKEUP_ANY_HIGH);
-  esp_deep_sleep_start();
+  
 }
 
 void batteryLevelCallback(TimerHandle_t xTimer){
+  LOGLN("check batt");
   charging = (digitalRead(BATT_FULL) == LOW);
-  battery_level = (analogRead(BATT_ADC)*3.3/4095*2-3.2)*100/(4.2-3.2);
+  int adcTotal = 0;
+  for (int i = 0; i < 10; i++) {
+      adcTotal += analogRead(BATT_ADC);
+      vTaskDelay(10);  // Small delay for stable readings
+  }
+  float voltage = adcTotal / 10.0 * 3.3 / 4095 * 15.1 / 10;
+  const float* levels = charging ? battLevelsCharging : battLevels;
+  int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
+  for (int i = 0; i < levelsCount; i++) {
+    if (voltage < levels[i]) {
+      battery_level = (i * 100) / levelsCount;  // Map level to percentage
+      return;
+    }
+  }
+  battery_level = 100;  // Fully charged
 }
 
 void serverEvent(ServerEvent event){
@@ -52,8 +69,7 @@ void serverEvent(ServerEvent event){
 
 void programming_task(void *arg){
   LOGLN("start programming task");
-  leds[0] = CRGB::White;
-  FastLED[0].showLeds(brightness);
+  setLED(CRGB::White);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, firmwareName);
   avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
@@ -194,18 +210,13 @@ void screen_task(void *arg){
   TickType_t xLastWakeTime = xTaskGetTickCount();
   uint8_t frame = 0;
   uint16_t cursor1, cursor2,cursor3, cursor4;
+  get_next_screen();
   for (;;){
     screen->clearDisplay();
-    switch (current_screen.screen){
-      case screenWindow::UPDATE_ORIENTATION:
-        screen->setOrientation(screen_flipped);
-        while(!get_next_screen()){
-          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
-        }
-      break;
-      
+    switch (current_screen.screen){     
       case screenWindow::WELCOME:
         skip = false;
+        screen->setOrientation(screen_flipped);
         screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
         screen->refresh();
         while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip && !wifi_mode){
@@ -217,10 +228,15 @@ void screen_task(void *arg){
         }
       break;
 
+      case screenWindow::UPDATE_ORIENTATION:
+        screen->setOrientation(screen_flipped);
+        while(!get_next_screen()){
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
       case screenWindow::READY_TO_PROGRAM:
         {
-        leds[0] = CRGB::White;
-        FastLED[0].showLeds(brightness);
         int dotIndex = String(firmwareName).lastIndexOf('.');
         String shortenFirmwareName = (dotIndex > 0) ? String(firmwareName).substring(0, dotIndex) : firmwareName;
         if (!debug_mode){
@@ -244,8 +260,7 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::DETECTING_AUTO:
-        leds[0] = CRGB::Turquoise;
-        FastLED[0].showLeds(brightness);
+        setLED(CRGB::Turquoise);
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->printScrollVerticalTextInRestrictedArea("Detecting PCB..." , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
@@ -279,11 +294,9 @@ void screen_task(void *arg){
         skip = false;
         xLastWakeTime = xTaskGetTickCount();
         if (last_programming_status){
-          leds[0] = CRGB::Green;
-          FastLED[0].showLeds(brightness);
+          setLED(CRGB::Green);
         } else {
-          leds[0] = CRGB::Red;
-          FastLED[0].showLeds(brightness);
+          setLED(CRGB::Red);
         }
         if (debug_mode){
           while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip){
@@ -399,6 +412,40 @@ void screen_task(void *arg){
         }
         ESP.restart();
       break;
+      
+      case screenWindow::SLEEP:
+        screen->clearDisplay();
+        screen->refresh();
+        cursor1 = 0;
+        xLastWakeTime = xTaskGetTickCount();
+        while (xTaskGetTickCount() - xLastWakeTime <= configTICK_RATE_HZ){
+          screen->printScrollHorizontalTextInRestrictedArea("Good Night", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
+          screen->refresh();
+          vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        uint16_t frame = SCREEN_HEIGHT/2 - (SCREEN_HEIGHT/2)%4;
+        while (frame > 0){
+          screen->printScrollHorizontalTextInRestrictedArea("Good Night", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
+          screen->displayLineToRect(frame);
+          frame -= 4;
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        while (frame < SCREEN_WIDTH/2){
+          screen->printScrollHorizontalTextInRestrictedArea("Good Night", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
+          screen->displayPointToLine(frame);
+          frame += 4;
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        screen->clearDisplay();
+        screen->turnOffScreen();
+        setLED(CRGB::Black);
+        accel.setDataRate(LIS2DH12_POWER_DOWN);
+        digitalWrite(EN_5V, LOW);
+        digitalWrite(EN_PERI, LOW);
+        esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
+        esp_sleep_enable_ext1_wakeup((1ULL << PROG_AUTO), ESP_EXT1_WAKEUP_ALL_LOW);
+        esp_deep_sleep_start();
+      break;
     }
   }
   vTaskDelete(NULL);
@@ -426,8 +473,11 @@ void progBtnCb(void *button_handle, void *usr_data){
       xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
     } 
   } else {
-    // enter wifi mode
-    wifi_mode = true;
+    if (esp_sleep_get_wakeup_cause() == ESP_SLEEP_WAKEUP_UNDEFINED){
+      // enter wifi mode
+      LOGLN("trigger wifi");
+      wifi_mode = true;
+    }
   }
 }
 
@@ -454,17 +504,20 @@ void progAutoCb(void *button_handle, void *usr_data){
 void usbPlugCb(void *button_handle, void *usr_data){
   LOGLN("usb plug");
   usb_connected = true;
+  xTimerStop(sleepTimer, 0);
 }
 
 void usbUnplugCb(void *button_handle, void *usr_data){
   LOGLN("usb unplug");
   usb_connected = false;
+  xTimerStart(sleepTimer, 0);
 }
 
 void tiltCb(void *button_handle, void *usr_data){
   LOGLN("tilt detect");
-  int16_t rawX = accel.getRawX();
-  if (rawX > 7800){
+  int16_t rawY = accel.getRawY();
+  LOGLN(rawY);
+  if (rawY > 6000){
     if (screen_flipped){
       screen_flipped = false;
       // update screen orientation
@@ -472,7 +525,7 @@ void tiltCb(void *button_handle, void *usr_data){
       ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
       ADD_SCREEN(holder);
     }
-  } else if (rawX < -7800){
+  } else if (rawY < -6000){
     if (!screen_flipped){
       screen_flipped = true;
       // update screen orientation
@@ -499,9 +552,8 @@ void setup() {
   digitalWrite(EN_5V, LOW);       // start at low voltage
   LOGLN("--------------");
   LOGLN(DEVICE_NAME_DEFAULT);
-  sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);
-  xTimerStart(sleepTimer, 0);
-  battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(10000), pdFALSE, (void *) 0, batteryLevelCallback);
+  sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);  
+  battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(10000), pdTRUE, (void *) 0, batteryLevelCallback);
   xTimerStart(battLevelTimer, 0);
 
   screenQueue = xQueueCreate(10, sizeof(screen_t));
@@ -513,8 +565,11 @@ void setup() {
   FastLED.show();
   // if reset, check prog button for wifi mode
   esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
-  if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
+  // if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1 || digitalRead(USB_DETECT) == HIGH){
+  if (digitalRead(USB_DETECT) == HIGH){
     usb_connected = true;
+  } else {
+    xTimerStart(sleepTimer, 0);
   }
   wifi_mode = false;
   skip = false;
@@ -554,22 +609,24 @@ void setup() {
   accel.setInt1IA1(true);
   accel.setInt1Threshold(58);   // about 80 degree tilt
   accel.setInt1Duration(9);
-  // accel.getInt1();
+  accel.getInt1();
   accel.setInt1Latch(false);
   accel.setDataRate(LIS2DH12_ODR_400Hz);
   accel.setInt1(true);
+  LOGLN("accelerater init");
   delay(10);
-  if (accel.getRawX() < -6000){
-    screen_flipped = true;
-  } else {
+  int16_t rawY = accel.getRawY();
+  LOGLN(rawY);
+  if (rawY > -3000){
     screen_flipped = false;
+  } else {
+    screen_flipped = true;
   }
   accel.setDataRate(LIS2DH12_ODR_25Hz);
-  ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
   if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
     ADD_SCREEN(screenWindow::WELCOME);  // only welcome if we reset
   }
-  xTaskCreate(screen_task, "screen_task", 4096, NULL, 1, &screen_taskTH);
+  xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
   if (storage->listFirmware()){
     if (firmwareCount > 0){
       // decode any firmware if they are not
@@ -632,15 +689,13 @@ void setup() {
     device_ready = true;
   }
   // device ready
-  if (!device_ready && !wifi_mode){
+  if (!device_ready){
     wifi_mode = true;
   }
-
+  batteryLevelCallback(NULL);
   // programmer mode
   LOGLN("ready to program");
-  if (HV_mode)  digitalWrite(EN_5V, HIGH);      // HV mode
-  leds[0] = CRGB::White;
-  FastLED[0].showLeds(brightness);
+  if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
   ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   while (current_screen.screen == screenWindow::WELCOME && !skip){
     vTaskDelay(50);

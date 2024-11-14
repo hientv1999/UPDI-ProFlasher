@@ -43,12 +43,12 @@ class Screen {
                 connection = display->begin( OLED_ADDR, true);
             }
             if (connection){
-                LOGLN("Screen is OK");
                 display->setTextColor(SH110X_WHITE);
                 display->setTextSize(2);
                 display->setTextWrap(false);
                 display->clearDisplay();
                 display->display();
+                LOGLN("Screen is OK");
                 
                 // changeLanguageScreen();
             } else {
@@ -60,6 +60,9 @@ class Screen {
         void clearDisplay();
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
+        void displayPointToLine(uint16_t &frame);
+        void displayLineToRect(uint16_t &frame);
+        void turnOffScreen();
         void showStatusBar();
         void displayFinishProgramIcon(bool success);
         void displayLoading(uint8_t &frame);

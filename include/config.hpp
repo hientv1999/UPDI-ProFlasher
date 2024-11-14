@@ -54,6 +54,11 @@
 
 #define MAX_CLIENT          1           /// only 1 device connect to the WiFi at anytime
 
+const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
+const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
+
+
+
 #define ON_MCU()  digitalWrite(AVR_POWER, HIGH)
 #define OFF_MCU() digitalWrite(AVR_POWER, LOW)
 #define POWER_CYCLE()  do { \
@@ -64,8 +69,8 @@
 
 enum class screenWindow
 {
-    UPDATE_ORIENTATION,
     WELCOME,
+    UPDATE_ORIENTATION,
     READY_TO_PROGRAM,
     DETECTING_AUTO,
     NO_CONNECTION,
@@ -76,7 +81,8 @@ enum class screenWindow
     BROWSER_ACCESSED,
     UPLOADING_FIRMWARE,
     UPDATING_DEVICE_FW,
-    UPDATE_SUCCESS
+    UPDATE_SUCCESS,
+    SLEEP
 };
 
 typedef struct {
@@ -86,6 +92,8 @@ typedef struct {
 } screen_t;
 
 #define ADD_SCREEN(window) do { \
+    LOG("next screen: "); \
+    LOGLN(static_cast<int>(window)); \
     screen_t event = {(window), "", 0};\
     xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
