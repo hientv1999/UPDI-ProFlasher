@@ -571,6 +571,7 @@ function toggleDebugMode() {
             } catch (e) {
                 // Do nothing on error
             }
+            debugToggle.checked = !originalState; // Revert to the original state on error
         } else {
             showAlert('Failed to toggle debug mode', 'Unknown Error');
             debugToggle.checked = !originalState; // Revert to the original state on error
@@ -606,6 +607,7 @@ function toggleHVMode() {
             } catch (e) {
                 // Do nothing on error
             }
+            HVToggle.checked = !originalState; // Revert to the original state on error
         } else {
             showAlert('Failed to toggle 5V mode', 'Unknown Error');
             HVToggle.checked = !originalState; // Revert to the original state on error
@@ -643,6 +645,8 @@ function updateBrightness(b){
             } catch (e) {
                 // Do nothing on error
             }
+            brightness.value = currentBrightness; // Revert to the original state on error
+            brightnessLabel.value = currentBrightness + "%";
         } else {
             showAlert('Failed to change brightness', 'Unknown Error');
             brightness.value = currentBrightness; // Revert to the original state on error
@@ -676,6 +680,7 @@ function updateDeviceName(deviceName) {
             } catch (e) {
                 // Do nothing on error
             }
+            setDeviceName(currentDeviceName);
         } else {
             showAlert('Failed to set device name', 'Unknown Error');
             
