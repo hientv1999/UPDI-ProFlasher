@@ -175,9 +175,11 @@ function fetchInitialData() {
         if (xhr.status === 200) {
             // Parse the response JSON
             const response = JSON.parse(xhr.responseText);
-
             document.getElementById('debugToggle').checked = response.debugMode; // Debug mode status
             document.getElementById('HVToggle').checked = response.HVMode; // HV mode status
+            document.getElementById('brightnessSlider').value = response.brightness;    // LED brightness
+            document.getElementById('brightnessSliderValue').value = response.brightness + "%";    // LED brightness
+            currentBrightness = response.brightness;
             currentDeviceName = response.name;
             setDeviceName(response.name);
             updateTable(response.firmwareArray, response.selectedFirmware);
@@ -623,6 +625,44 @@ function toggleHVMode() {
     }));
 }
 
+function updateBrightness(b){
+    const brightness = document.getElementById('brightnessSlider');
+    const brightnessLabel = document.getElementById('brightnessSliderValue');
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/brightness', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            brightness.value = b;
+            brightnessLabel.value = b + "%";
+            currentBrightness = b;
+        } else if (xhr.status === 400) {
+            try {
+                showAlert('Failed to change brightness', response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
+        } else {
+            showAlert('Failed to change brightness', 'Unknown Error');
+            brightness.value = currentBrightness; // Revert to the original state on error
+            brightnessLabel.value = currentBrightness + "%";
+        }
+        pageBusy(false); // Reset the page state
+    };
+
+    xhr.onerror = function() {
+        showAlert('Failed to change brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        HVToggle.checked = !originalState; // Revert to the original state on error
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        HV: HVToggle.checked  // Use the selected file name from the row
+    }));
+}
+
 function updateDeviceName(deviceName) {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
@@ -718,6 +758,7 @@ document.getElementById("deviceName").addEventListener("blur", function() {
 let usedSpace = 0;
 let totalSpace = 0;
 let currentDeviceName = "UPDI ProFlasher"; 
+let currentBrightness = 0;
 // Call the function to fetch initial data when the page loads
 window.onload = fetchInitialData;
 

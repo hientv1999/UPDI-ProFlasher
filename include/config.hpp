@@ -16,6 +16,7 @@
 #define SELECTED_FIRMWARE       "selFir"
 #define DEBUG_MODE              "debug"
 #define HV_MODE                 "HV"
+#define BRIGHTNESS              "brightness"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
 #define ELF_FILE                "elf.txt"
@@ -57,7 +58,7 @@
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
 
-
+#define DEFAULT_BRIGHTNESS  50
 
 #define ON_MCU()  digitalWrite(AVR_POWER, HIGH)
 #define OFF_MCU() digitalWrite(AVR_POWER, LOW)

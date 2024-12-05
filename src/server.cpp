@@ -61,6 +61,7 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     doc["totalSpace"] = totalSpace;
     doc["debugMode"] = debug_mode;
     doc["HVMode"] = HV_mode;
+    doc["brightness"] = brightness;
     doc["fwVersion"] = FW_VERSION;
     doc["name"] = deviceName;
 
@@ -383,6 +384,32 @@ void Website::start(void (*callback)(ServerEvent event)){
                 } else {
                     digitalWrite(EN_5V, LOW);
                 }
+                request->send(200);
+            } else {
+                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+            }
+        } else {
+            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
+        }
+    });
+
+    website->on("/brightness", HTTP_POST, [](AsyncWebServerRequest *request){
+        LOGLN("Brightness request");
+        xTimerReset(sleepTimer, 0);
+        if (request->hasParam("body", true)) {
+            String body = request->arg("body"); // Get the body of the request
+            JsonDocument doc;
+            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
+            if (error) {
+                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
+                return;
+            }
+            // Check if the required parameters exist
+            if (doc["brightness"].is<int>()) {
+                // Get the parameters from the JSON
+                brightness = doc["brightness"];
+                storage->updateBrightness(brightness);
+                FastLED[0].showLeds(brightness);
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request

@@ -48,6 +48,8 @@ class Storage {
         void updateDebugMode(const bool debugMode);
         bool getHVMode();
         void updateHVMode(const bool HVMode);
+        uint8_t getBrightness();
+        void updateBrightness(const uint8_t b);
         String getDeviceName();
         void updateDeviceName(const String device_name);
 

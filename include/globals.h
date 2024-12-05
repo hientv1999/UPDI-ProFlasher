@@ -30,7 +30,7 @@ int8_t battery_level = 0;
 bool device_ready = false;
 bool enter_prog = false;
 bool skip = false;
-uint8_t brightness = 10;
+uint8_t brightness = DEFAULT_BRIGHTNESS;
 bool HV_mode = false;
 uint16_t auto_prog_timer_ms = 500;
 

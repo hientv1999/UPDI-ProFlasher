@@ -10,9 +10,11 @@
 #include "elf_parser.hpp"
 #include "ArduinoJson.h"
 #include <Update.h>
+#include <FastLED.h>
 
 extern bool debug_mode;
 extern bool HV_mode;
+extern uint8_t brightness;
 extern String fimrwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 extern size_t hexUsage;

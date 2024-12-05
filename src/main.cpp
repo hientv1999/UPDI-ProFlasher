@@ -443,7 +443,7 @@ void screen_task(void *arg){
         digitalWrite(EN_5V, LOW);
         digitalWrite(EN_PERI, LOW);
         esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
-        esp_sleep_enable_ext1_wakeup((1ULL << PROG_AUTO), ESP_EXT1_WAKEUP_ALL_LOW);
+        esp_sleep_enable_ext1_wakeup((1ULL << USB_DETECT), ESP_EXT1_WAKEUP_ANY_HIGH);
         esp_deep_sleep_start();
       break;
     }
@@ -563,14 +563,7 @@ void setup() {
   FastLED.setBrightness(brightness);
   FastLED.clear();
   FastLED.show();
-  // if reset, check prog button for wifi mode
-  esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
-  // if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1 || digitalRead(USB_DETECT) == HIGH){
-  if (digitalRead(USB_DETECT) == HIGH){
-    usb_connected = true;
-  } else {
-    xTimerStart(sleepTimer, 0);
-  }
+  
   wifi_mode = false;
   skip = false;
   // read saved firmware files
@@ -623,8 +616,13 @@ void setup() {
     screen_flipped = true;
   }
   accel.setDataRate(LIS2DH12_ODR_25Hz);
-  if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
+  esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
+  if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
+    usb_connected = true;
+  } else if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
     ADD_SCREEN(screenWindow::WELCOME);  // only welcome if we reset
+  } else {
+    xTimerStart(sleepTimer, 0);
   }
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
   if (storage->listFirmware()){
