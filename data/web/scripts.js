@@ -637,7 +637,7 @@ function updateBrightness(b){
     xhr.onload = function() {
         if (xhr.status === 200) {
             brightness.value = b;
-            brightnessLabel.value = b + "%";
+            brightnessLabel.innerHTML = b + "%";
             currentBrightness = b;
         } else if (xhr.status === 400) {
             try {
@@ -646,24 +646,25 @@ function updateBrightness(b){
                 // Do nothing on error
             }
             brightness.value = currentBrightness; // Revert to the original state on error
-            brightnessLabel.value = currentBrightness + "%";
+            brightnessLabel.innerHTML = currentBrightness + "%";
         } else {
             showAlert('Failed to change brightness', 'Unknown Error');
             brightness.value = currentBrightness; // Revert to the original state on error
-            brightnessLabel.value = currentBrightness + "%";
+            brightnessLabel.innerHTML = currentBrightness + "%";
         }
         pageBusy(false); // Reset the page state
     };
 
     xhr.onerror = function() {
         showAlert('Failed to change brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        HVToggle.checked = !originalState; // Revert to the original state on error
+        brightness.value = currentBrightness; // Revert to the original state on error
+        brightnessLabel.innerHTML = currentBrightness + "%";
         pageBusy(false); // Reset the page state
     };
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
-        HV: HVToggle.checked  // Use the selected file name from the row
+        brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
     }));
 }
 

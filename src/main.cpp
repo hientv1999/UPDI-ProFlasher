@@ -72,7 +72,7 @@ void programming_task(void *arg){
   setLED(CRGB::White);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, firmwareName);
-  avrprog->setUPDI(&Serial2, 921600, AVR_POWER);
+  avrprog->setUPDI(&Serial2, 921600, UPDI_EN);
   last_programming_status = false;
   while(!last_programming_status){
     LOGLN("------------------------------");
@@ -538,7 +538,7 @@ void tiltCb(void *button_handle, void *usr_data){
 
 void setup() {
   Serial.begin(115200);
-  pinMode(AVR_POWER, OUTPUT);
+  pinMode(UPDI_EN, OUTPUT);
   pinMode(EN_PERI, OUTPUT);
   pinMode(EN_5V, OUTPUT);
   pinMode(BATT_FULL, INPUT);
@@ -547,7 +547,7 @@ void setup() {
   pinMode(PROG_BTN, INPUT_PULLUP);
   pinMode(PROG_AUTO, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT_PULLUP);
-  digitalWrite(AVR_POWER, HIGH);
+  digitalWrite(UPDI_EN, HIGH);
   digitalWrite(EN_PERI, HIGH);
   digitalWrite(EN_5V, LOW);       // start at low voltage
   LOGLN("--------------");
@@ -572,7 +572,12 @@ void setup() {
   bool noFirmwareFound = false;
   debug_mode = storage->getDebugMode();
   HV_mode = storage->getHVMode();
+  brightness = storage->getBrightness();
   deviceName = storage->getDeviceName();
+  LOGLN("Loaded settings");
+  LOGF("Debug Mode: %d\n", debug_mode);
+  LOGF("HV Mode: %d\n", HV_mode);
+  LOGF("Brightness: %d\n", brightness);
 
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
@@ -609,7 +614,6 @@ void setup() {
   LOGLN("accelerater init");
   delay(10);
   int16_t rawY = accel.getRawY();
-  LOGLN(rawY);
   if (rawY > -3000){
     screen_flipped = false;
   } else {

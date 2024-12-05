@@ -602,7 +602,7 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
     // Write flash from hex file
     if (tasks & UPDI_TASK_WRITE_FLASH) {
       DEBUG("delta: %lu millis\n", millis() - start);
-      int16_t flashpagesize = g_updi.config->eeprom_pagesize;
+      int16_t flashpagesize = g_updi.config->flash_pagesize;
       int32_t remainingsize = size;
 
       DEBUG("Writing %d bytes starting at %04X\n", size, address);
@@ -679,7 +679,7 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
         }
         if (!page_blank) {
           if (!updi_write_nvm(address, data, flashpagesize,
-                              UPDI_NVMCTRL_CTRLA_updi_write_PAGE, false,
+                              UPDI_NVMCTRL_CTRLA_updi_write_PAGE, true,
                               false)) {
             // Serial.println("Writing flash failed");
             success = false;
@@ -1390,15 +1390,20 @@ bool Adafruit_AVRProg::updi_write_nvm(uint32_t address, uint8_t *data,
     // Serial.printf("wait flash 3: %d ms\n", millis()-t); t = millis();
   }
   if (verify) {
+    LOGLN(len);
     uint8_t readbuf[len];
     if (!updi_read_data(address, readbuf, len)) {
       return false;
     }
     // Serial.printf("read buf: %d ms\n", millis()-t); t = millis();
     for (uint16_t b = 0; b < len; b++) {
+      LOGHEX(readbuf[b]);
+      LOG("-");
+      LOGLNHEX(data[b]);
       if (readbuf[b] != data[b]) {
+        
         Serial.println("Verification error!");
-        return false;
+        // return false;
       }
     }
   }

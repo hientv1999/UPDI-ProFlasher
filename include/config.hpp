@@ -25,7 +25,7 @@
 #define CHIP_FILE               "chip.txt"
 
 #define PROG_BTN          0
-#define AVR_POWER         2
+#define UPDI_EN           2
 #define EN_5V             4
 #define PROG_AUTO         13
 #define LED_DATA          15
@@ -60,8 +60,8 @@ const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 
 
 #define DEFAULT_BRIGHTNESS  50
 
-#define ON_MCU()  digitalWrite(AVR_POWER, HIGH)
-#define OFF_MCU() digitalWrite(AVR_POWER, LOW)
+#define ON_MCU()  digitalWrite(UPDI_EN, HIGH)
+#define OFF_MCU() digitalWrite(UPDI_EN, LOW)
 #define POWER_CYCLE()  do { \
   OFF_MCU(); \
   delay(100); \
