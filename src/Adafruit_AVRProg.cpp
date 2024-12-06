@@ -390,7 +390,7 @@ bool Adafruit_AVRProg::verifyEEPROM(const size_t codeSize) {
       bufferReadPointer = 0;
     }
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, eeprom_start + eepromWritePointer, readPageSize)) return false;
-    for (size_t i = 0; i < readPageSize; i++) {
+    for (uint16_t i = 0; i < readPageSize; i++) {
       if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]) {
         return false;
       }
@@ -430,7 +430,7 @@ bool Adafruit_AVRProg::writeEEPROM(const size_t codeSize) {
       if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(EEP_FILE), eepromWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
       bufferReadPointer = 0;
     }
-    for (size_t i = 0; i < readPageSize; i++) {
+    for (uint16_t i = 0; i < readPageSize; i++) {
       if (updiBuffer[i + bufferReadPointer] != 0xFF)
         blankpage = false;
         break;

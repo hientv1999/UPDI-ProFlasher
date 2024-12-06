@@ -492,7 +492,7 @@ void endProgCb(void *button_handle, void *usr_data){
 }
 
 void progAutoCb(void *button_handle, void *usr_data){
-  LOGLN("button press");
+  LOGLN("detect board");
   xTimerReset(sleepTimer, 0);
   skip = true;
   button_state = true;
