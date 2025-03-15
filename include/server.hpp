@@ -29,6 +29,7 @@ extern uint8_t updiBuffer[UPDI_BUFFER_SIZE];
 extern TimerHandle_t sleepTimer;
 extern String deviceName;
 extern String localIP;
+extern screen_t current_screen;
 
 enum class ServerEvent {
     CONNECTED,

@@ -284,6 +284,10 @@ void Screen::clearDisplay(){
     display->clearDisplay();
 }
 
+void Screen::setContrast(uint8_t val){
+    display->setContrast(val*2.55);
+}
+
 void Screen::showStatusBar(){
     display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
     uint8_t status_count = 0;

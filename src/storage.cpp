@@ -66,17 +66,10 @@ String Storage::getSelectedFileName(){
     return preferences.getString(SELECTED_FIRMWARE, "");
 }
 
-bool Storage::getDebugMode(){
-    return preferences.getBool(DEBUG_MODE, false);
-}
 
 void Storage::updateDebugMode(const bool debugMode){
     LOGF("update debug mode to %d\n", debugMode);
     preferences.putBool(DEBUG_MODE, debugMode);
-}
-
-bool Storage::getHVMode(){
-    return preferences.getBool(HV_MODE, false);
 }
 
 void Storage::updateHVMode(const bool HVMode){
@@ -84,17 +77,9 @@ void Storage::updateHVMode(const bool HVMode){
     preferences.putBool(HV_MODE, HVMode);
 }
 
-uint8_t Storage::getBrightness(){
-    return preferences.getChar(BRIGHTNESS, DEFAULT_BRIGHTNESS);
-}
-
 void Storage::updateBrightness(const uint8_t b){
     LOGF("update brightness to %d\n", b);
     preferences.putChar(BRIGHTNESS, b);
-}
-
-String Storage::getDeviceName(){
-    return preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
 }
 
 void Storage::updateDeviceName(const String device_name){

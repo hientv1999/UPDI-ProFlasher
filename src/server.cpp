@@ -135,8 +135,15 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         JsonDocument doc;
         // Interpret the ELF
         elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName);
-        elf_parser->parseELF();
-        storage->cleanELF(firmwareName);
+        if (!elf_parser->parseELF()){
+            hexUsage = 0;
+            eepUsage = 0;
+            doc["error"] = "Uploaded file data is broken";
+            storage->deleteFirmware(firmwareName);
+        } else {
+            storage->cleanELF(firmwareName);
+        }
+        
         storage->listFirmware();
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = firmwareName;
@@ -409,6 +416,10 @@ void Website::start(void (*callback)(ServerEvent event)){
                 // Get the parameters from the JSON
                 brightness = doc["brightness"];
                 storage->updateBrightness(brightness);
+                // update screen orientation
+                screenWindow holder = current_screen.screen;
+                ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
+                ADD_SCREEN(holder);
                 FastLED[0].showLeds(brightness);
                 request->send(200);
             } else {

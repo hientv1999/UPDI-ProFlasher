@@ -14,6 +14,8 @@ extern String expectedChipName;
 extern size_t hexUsage;
 extern size_t eepUsage;
 extern bool debug_mode;
+extern bool HV_mode;
+extern uint8_t brightness;
 extern String deviceName;
 
 class Storage {
@@ -39,18 +41,23 @@ class Storage {
             LOGF("Storage usage: %.2f %%  (%.2f / %.2f KB)\n", (LittleFS.usedBytes())*100.0/LittleFS.totalBytes(), LittleFS.usedBytes()/1024.0, LittleFS.totalBytes()/1024.0);
         
             preferences.begin(DEVICE_NAME, false);
+
+            debug_mode = preferences.getBool(DEBUG_MODE, false);
+            HV_mode = preferences.getBool(HV_MODE, false);
+            brightness = preferences.getChar(BRIGHTNESS, DEFAULT_BRIGHTNESS);
+            deviceName = preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
+            LOGLN("Loaded settings");
+            LOGF("Debug Mode: %d\n", debug_mode);
+            LOGF("HV Mode: %d\n", HV_mode);
+            LOGF("Brightness: %d\n", brightness);
             
         };
 
         void updateSelectedFirmware(const String fileName);
         String getSelectedFileName();
-        bool getDebugMode();
         void updateDebugMode(const bool debugMode);
-        bool getHVMode();
         void updateHVMode(const bool HVMode);
-        uint8_t getBrightness();
         void updateBrightness(const uint8_t b);
-        String getDeviceName();
         void updateDeviceName(const String device_name);
 
         bool listFirmware();

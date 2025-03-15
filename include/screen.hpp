@@ -58,6 +58,7 @@ class Screen {
         void setOrientation(bool flipped);
         void refresh();
         void clearDisplay();
+        void setContrast(uint8_t val);
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
         void displayPointToLine(uint16_t &frame);

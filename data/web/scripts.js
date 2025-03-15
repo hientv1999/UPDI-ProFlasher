@@ -428,12 +428,15 @@ function uploadFile(formData) {
         if (xhr.status === 200) {
             // Parse the JSON response from the server
             const response = JSON.parse(xhr.responseText);
-
-            removePendingRow();
-            addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName);
-
-            // Update the storage usage bar based on the response
-            updateUsageBar(response.usedSpace, response.totalSpace);
+            try {
+                showAlert('Failed to upload file', response.error);  // Log the error message
+                removePendingRow();
+            } catch (e) {
+                removePendingRow();
+                addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName);
+                // Update the storage usage bar based on the response
+                updateUsageBar(response.usedSpace, response.totalSpace);
+            }
         } else {
             // Handle the server response for file already existing or any other error
             try {
@@ -441,7 +444,7 @@ function uploadFile(formData) {
             } catch (e) {
                 // Do nothing on error
             }
-            xhr.abort(); // Abort the upload if the file already exists
+            xhr.abort(); // Abort the upload if the upload is rejected
             removePendingRow();
         }
         // Reset the page state when the upload is finished

@@ -209,8 +209,10 @@ void programming_task(void *arg){
 void screen_task(void *arg){
   LOGLN("start screen task");
   Screen *screen = new Screen();
+  screen->setContrast(brightness);
   TickType_t xLastWakeTime = xTaskGetTickCount();
   uint8_t frame = 0;
+  uint16_t long_frame = 0;
   uint16_t cursor1, cursor2,cursor3, cursor4;
   get_next_screen();
   for (;;){
@@ -219,10 +221,25 @@ void screen_task(void *arg){
       case screenWindow::WELCOME:
         skip = false;
         screen->setOrientation(screen_flipped);
-        screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
-        screen->refresh();
-        while ((xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000)) && !skip && !wifi_mode){
-          vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        long_frame = SCREEN_WIDTH/2;
+        while (long_frame > 0){
+          screen->displayPointToLine(long_frame);
+          long_frame -= 4;
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        while (long_frame <= SCREEN_HEIGHT/2+4){
+          screen->clearDisplay();
+          screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+          screen->displayLineToRect(long_frame);
+          long_frame += 4;
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        frame = 0;
+        while (frame <= 50 && !skip && !wifi_mode){
+          frame ++;
+          screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         // wait until next screen
         while(!get_next_screen()){
@@ -232,6 +249,13 @@ void screen_task(void *arg){
 
       case screenWindow::UPDATE_ORIENTATION:
         screen->setOrientation(screen_flipped);
+        while(!get_next_screen()){
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+      case screenWindow::UPDATE_BRIGHTNESS:
+        screen->setContrast(brightness);
         while(!get_next_screen()){
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -408,7 +432,7 @@ void screen_task(void *arg){
       case screenWindow::UPDATE_SUCCESS:
         screen->showStatusBar();
         for (int i=3; i> 0; i--){
-          screen->printScrollVerticalTextInRestrictedArea(String("Device restart in " + i).c_str(), 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->printScrollVerticalTextInRestrictedArea(("Device restart in " + String(i)).c_str(), 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           screen->refresh();
           vTaskDelay(configTICK_RATE_HZ);
         }
@@ -445,7 +469,7 @@ void screen_task(void *arg){
         digitalWrite(EN_5V, LOW);
         digitalWrite(EN_PERI, LOW);
         esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
-        esp_sleep_enable_ext1_wakeup((1ULL << USB_DETECT), ESP_EXT1_WAKEUP_ANY_HIGH);
+        // esp_sleep_enable_ext1_wakeup((1ULL << USB_DETECT), ESP_EXT1_WAKEUP_ANY_HIGH);
         esp_deep_sleep_start();
       break;
     }
@@ -549,13 +573,12 @@ void setup() {
   pinMode(PROG_BTN, INPUT_PULLUP);
   pinMode(PROG_AUTO, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT_PULLUP);
-  digitalWrite(UPDI_EN, HIGH);
   digitalWrite(EN_PERI, HIGH);
   digitalWrite(EN_5V, LOW);       // start at low voltage
   LOGLN("--------------");
   LOGLN(DEVICE_NAME_DEFAULT);
   sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);  
-  battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(10000), pdTRUE, (void *) 0, batteryLevelCallback);
+  battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, batteryLevelCallback);
   xTimerStart(battLevelTimer, 0);
 
   screenQueue = xQueueCreate(10, sizeof(screen_t));
@@ -572,14 +595,7 @@ void setup() {
   storage = new Storage();
   ELF_parser *elf = new ELF_parser(storage);
   bool noFirmwareFound = false;
-  debug_mode = storage->getDebugMode();
-  HV_mode = storage->getHVMode();
-  brightness = storage->getBrightness();
-  deviceName = storage->getDeviceName();
-  LOGLN("Loaded settings");
-  LOGF("Debug Mode: %d\n", debug_mode);
-  LOGF("HV Mode: %d\n", HV_mode);
-  LOGF("Brightness: %d\n", brightness);
+  
 
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
@@ -698,21 +714,23 @@ void setup() {
     wifi_mode = true;
   }
   batteryLevelCallback(NULL);
-  // programmer mode
-  LOGLN("ready to program");
-  if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
+  
   ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   while (current_screen.screen == screenWindow::WELCOME && !skip){
     vTaskDelay(50);
   }
   if (wifi_mode) {
-    digitalWrite(EN_5V, LOW);                   // disable HV mode
+    OFF_UPDI();
     LOGLN("Initializing website");
     Website* website = new Website(storage, elf);
     website->start(serverEvent);
     // WiFi mode
     ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
-
+  } else {
+    // programmer mode
+    LOGLN("ready to program");
+    ON_UPDI();
+    if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
   }
   vTaskDelete(NULL);
 }

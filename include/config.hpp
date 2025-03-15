@@ -9,9 +9,8 @@
 
 #define DEVICE_NAME_DEFAULT       "UPDI-ProFlasher"
 
-#define WIFI_NAME         
 #define WIFI_PASS          "SureGrip"
-#define WIFI_CHANNEL      6
+#define WIFI_CHANNEL      1
 
 #define SELECTED_FIRMWARE       "selFir"
 #define DEBUG_MODE              "debug"
@@ -43,6 +42,7 @@
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
 #define AUTO_PROGRAM_DELAY_MS           500
+#define CHECK_BATT_PERIOD_MS            60000
 
 #define UPDI_BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
@@ -61,18 +61,19 @@ const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 
 
 #define DEFAULT_BRIGHTNESS  50
 
-#define ON_MCU()  digitalWrite(UPDI_EN, HIGH)
-#define OFF_MCU() digitalWrite(UPDI_EN, LOW)
+#define ON_UPDI()  digitalWrite(UPDI_EN, HIGH)
+#define OFF_UPDI() digitalWrite(UPDI_EN, LOW)
 #define POWER_CYCLE()  do { \
-  OFF_MCU(); \
+  OFF_UPDI(); \
   delay(100); \
-  ON_MCU(); \
+  ON_UPDI(); \
 } while(0)
 
 enum class screenWindow
 {
     WELCOME,
     UPDATE_ORIENTATION,
+    UPDATE_BRIGHTNESS,
     READY_TO_PROGRAM,
     DETECTING_AUTO,
     NO_CONNECTION,
