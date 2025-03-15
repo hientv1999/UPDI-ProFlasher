@@ -30,7 +30,7 @@
 #define PROG_AUTO         13
 #define LED_DATA          15
 #define SDA_SCREEN        18
-#define SCL_SCREEN        19 
+#define SCL_SCREEN        19
 #define RX_UDPI           21
 #define TX_UPDI           22
 #define ACC_INT           23
@@ -42,6 +42,7 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
+#define AUTO_PROGRAM_DELAY_MS           500
 
 #define UPDI_BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*

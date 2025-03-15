@@ -1,5 +1,7 @@
 // UPDI programming
-
+#include <Arduino.h>
+#include "soc/soc.h"
+#include "soc/rtc_cntl_reg.h"
 #include <HardwareSerial.h>
 #include <FastLED.h>
 #include "SparkFun_LIS2DH12.h"
@@ -419,19 +421,19 @@ void screen_task(void *arg){
         cursor1 = 0;
         xLastWakeTime = xTaskGetTickCount();
         while (xTaskGetTickCount() - xLastWakeTime <= configTICK_RATE_HZ){
-          screen->printScrollHorizontalTextInRestrictedArea("Good Night", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea("Goodbye", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
           screen->refresh();
           vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         uint16_t frame = SCREEN_HEIGHT/2 - (SCREEN_HEIGHT/2)%4;
         while (frame > 0){
-          screen->printScrollHorizontalTextInRestrictedArea("Good Night", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea("Goodbye", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
           screen->displayLineToRect(frame);
           frame -= 4;
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         while (frame < SCREEN_WIDTH/2){
-          screen->printScrollHorizontalTextInRestrictedArea("Good Night", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea("Goodbye", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
           screen->displayPointToLine(frame);
           frame += 4;
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -537,13 +539,13 @@ void tiltCb(void *button_handle, void *usr_data){
 }
 
 void setup() {
+  WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
   Serial.begin(115200);
   pinMode(UPDI_EN, OUTPUT);
   pinMode(EN_PERI, OUTPUT);
   pinMode(EN_5V, OUTPUT);
   pinMode(BATT_FULL, INPUT);
   pinMode(BATT_ADC, INPUT);
-  pinMode(USB_DETECT, INPUT_PULLUP);
   pinMode(PROG_BTN, INPUT_PULLUP);
   pinMode(PROG_AUTO, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT_PULLUP);
@@ -591,8 +593,8 @@ void setup() {
 
   Button* usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), false);
   usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
-  usb_detect->attachPressDownEventCb(&usbPlugCb, NULL);
-  usb_detect->attachPressUpEventCb(&usbUnplugCb, NULL);
+  usb_detect->attachPressDownEventCb(&usbUnplugCb, NULL);
+  usb_detect->attachPressUpEventCb(&usbPlugCb, NULL);
 
   Button* tilt_detect = new Button(static_cast<gpio_num_t>(ACC_INT), false);
   tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
@@ -605,7 +607,7 @@ void setup() {
   accel.setInt1(false);
   accel.setIntPolarity(LOW);
   accel.setInt1IA1(true);
-  accel.setInt1Threshold(58);   // about 80 degree tilt
+  accel.setInt1Threshold(40);   // about 45 degree tilt
   accel.setInt1Duration(9);
   accel.getInt1();
   accel.setInt1Latch(false);
@@ -625,6 +627,7 @@ void setup() {
     usb_connected = true;
   } else if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
     ADD_SCREEN(screenWindow::WELCOME);  // only welcome if we reset
+    xTimerStart(sleepTimer, 0);
   } else {
     xTimerStart(sleepTimer, 0);
   }
