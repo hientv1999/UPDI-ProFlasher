@@ -167,12 +167,31 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
     static size_t firmware_size = 0;
     JsonDocument doc;
     if (index == 0){
-        if (Update.begin(UPDATE_SIZE_UNKNOWN)){
-            firmware_size =  request->contentLength();
-            LOGF("Uploading firmware with total size %d\n", firmware_size);
-        }
         update_perc = 0;
-        ADD_SCREEN(screenWindow::UPDATING_DEVICE_FW);
+        firmware_size =  request->contentLength();
+        if (fileName.indexOf("firmware") != -1){
+            if (Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)){
+                LOGF("Uploading firmware with total size %d\n", firmware_size);
+                ADD_SCREEN(screenWindow::UPDATING_DEVICE_FW);
+            } else {
+                ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
+                LOGLN("Update Failed:");
+                request->send(400, "application/json", "{\"error\":\"Firmware size too big\"}");
+            }
+        } else if (fileName.indexOf("littlefs") != - 1){
+            if (Update.begin(UPDATE_SIZE_UNKNOWN, U_SPIFFS)){
+                LOGF("Uploading SPIFFS with total size %d\n", firmware_size);
+                ADD_SCREEN(screenWindow::UPDATING_DEVICE_FW);
+            } else {
+                ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
+                LOGLN("Update Failed:");
+                request->send(400, "application/json", "{\"error\":\"Firmware size too big\"}");
+            }
+        } else {
+            ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
+            LOGLN("Update Failed:");
+            request->send(400, "application/json", "{\"error\":\"Invalid firmware\"}");
+        }
     }
     if (!Update.hasError()) {
         // Write the incoming data to flash
@@ -184,10 +203,10 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
                LOGF("Update Success: %u bytes\n", index + len);
                 // Serialize and send the response
                 request->send(200);
-                ADD_SCREEN(screenWindow::UPDATE_SUCCESS);
+                // ADD_SCREEN(screenWindow::UPDATE_SUCCESS);
             } else {
                 LOGLN("Update Failed:");
-                request->send(400, "application/json", "{\"error\":\"File already existed\"}");
+                request->send(400, "application/json", "{\"error\":\"Corrupted file\"}");
             }
         } else {
             LOGF("%d / %d bytes\n", index+len, firmware_size);
@@ -195,7 +214,7 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
         }
     } else {
         LOGLN("Update Failed:");
-        request->send(400, "application/json", "{\"error\":\"File already existed\"}");
+        request->send(400, "application/json", "{\"error\":\"Corrupted file\"}");
     }
 }
 

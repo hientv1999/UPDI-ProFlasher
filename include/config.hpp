@@ -25,7 +25,7 @@
 #define CHIP_FILE               "chip.txt"
 
 #define PROG_BTN          0
-#define UPDI_EN           2
+#define UPDI_EN           5
 #define EN_5V             4
 #define PROG_AUTO         13
 #define LED_DATA          15

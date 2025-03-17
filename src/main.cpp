@@ -230,6 +230,7 @@ void programming_task(void *arg){
     ADD_FINISH_SCREEN(9);
   }
   enter_prog = false;
+  OFF_UPDI();
   vTaskDelete(NULL);
 }
 
@@ -371,6 +372,7 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::READY_TO_PROGRAM:
+        setLED(CRGB::Black);
         while(!get_next_screen()){
           screen->showStatusBar();
           if (engineer_mode){
@@ -640,35 +642,39 @@ void progAutoCb(void *button_handle, void *usr_data){
 void progAutoRemoveCb(void *button_handle, void *usr_data){
   LOGLN("remove board");
   skip = true;
-  xTimerStop(autoProgTimer, 0);
   if (!enter_prog){
+    xTimerStop(autoProgTimer, 0);
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   }
 }
 void usbPlugCb(void *button_handle, void *usr_data){
-  LOGLN("usb plug");
-  usb_connected = true;
-  if (!device_standby){
-    screenWindow holder = current_screen.screen;
-    ADD_SCREEN(screenWindow::USB_PLUG);
-    ADD_SCREEN(holder);
-  } else {
-    ADD_SCREEN(screenWindow::USB_PLUG);
+  if (!usb_connected){
+    LOGLN("usb plug");
+    usb_connected = true;
+    if (!device_standby){
+      screenWindow holder = current_screen.screen;
+      ADD_SCREEN(screenWindow::USB_PLUG);
+      ADD_SCREEN(holder);
+    } else {
+      ADD_SCREEN(screenWindow::USB_PLUG);
+    }
+    xTimerStop(sleepTimer, 0);
   }
-  xTimerStop(sleepTimer, 0);
 }
 
 void usbUnplugCb(void *button_handle, void *usr_data){
-  LOGLN("usb unplug");
-  usb_connected = false;
-  if (!device_standby){
-    screenWindow holder = current_screen.screen;
-    ADD_SCREEN(screenWindow::USB_UNPLUG);
-    ADD_SCREEN(holder);
-  } else {
-    ADD_SCREEN(screenWindow::USB_UNPLUG);
+  if (usb_connected){
+    LOGLN("usb unplug");
+    usb_connected = false;
+    if (!device_standby){
+      screenWindow holder = current_screen.screen;
+      ADD_SCREEN(screenWindow::USB_UNPLUG);
+      ADD_SCREEN(holder);
+    } else {
+      ADD_SCREEN(screenWindow::USB_UNPLUG);
+    }
+    xTimerStart(sleepTimer, 0);
   }
-  xTimerStart(sleepTimer, 0);
 }
 
 void chargeStatusCb(void *button_handle, void *usr_data){

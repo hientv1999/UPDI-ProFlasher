@@ -494,71 +494,116 @@ function updateFirmwareVersion(version) {
 
 // Handle file selection from the file input
 function handleFirmwareInput(event) {
-    const files = event.target.files; // Get the files from the input
+    event.preventDefault(); // Prevent default behavior of the drop event
+    const files = event.dataTransfer.files; // Get the files from the drop event
 
-    // Check if more than one file is selected
-    if (files.length > 1) {
-        showAlert('Failed to upload file', 'Only one file upload is allowed at a time. Please select a single file.');
-        return; // Exit the function if more than one file is selected
+    if (files.length > 2) {
+        showAlert('Failed to update firmware', 'Maximum 2 files are allowed at a time. Please retry.');
+        return;
     }
-    
-    uploadDeviceFirmware(files[0]);
+
+    // Convert FileList to an array
+    const fileQueue = Array.from(files);
+    const uploadResults = {}; // To store success/failure for each file
+
+    // Start uploading the first file
+    uploadNextFile(fileQueue, uploadResults);
 }
 
 // Upload firmware via drag-and-drop or file input
 function updateDeviceFirmware(event) {
     event.preventDefault(); // Prevent default behavior of the drop event
     const files = event.dataTransfer.files; // Get the files from the drop event
-    if (files.length > 1) {
-        showAlert('Failed to update firmware', 'Only one file upload is allowed at a time. Please select a single file.');
-        return; // Exit the function if more than one file is selected
-    }
-    uploadDeviceFirmware(files[0]);
-}
 
-
-// Common function to upload firmware with the selected file
-function uploadDeviceFirmware(file) {
-    if (file.size > 2000000) {
-        showAlert('Failed to update firmware', 'File size exceeds the limit of 2,000,000 bytes');
+    if (files.length > 2) {
+        showAlert('Failed to update firmware', 'Maximum 2 files are allowed at a time. Please retry.');
         return;
     }
 
-    if (!file.name.endsWith('.bin')) {
-        showAlert('Failed to update firmware', 'Invalid file format. Please upload a .bin file');
-        return ;
+    // Convert FileList to an array
+    const fileQueue = Array.from(files);
+    const uploadResults = {}; // To store success/failure for each file
+
+    // Start uploading the first file
+    uploadNextFile(fileQueue, uploadResults);
+}
+
+// Function to upload files sequentially
+function uploadNextFile(queue, uploadResults) {
+    if (queue.length === 0) {
+        // When all files are processed, show the final result
+        showFinalUploadStatus(uploadResults);
+        return;
     }
+
+    const file = queue.shift(); // Get the next file from the queue
+    if (!file.name.endsWith('.bin')) {
+        uploadResults[file.name] = "Invalid file format";
+        uploadNextFile(queue, uploadResults); // Continue to next file
+        return;
+    }
+
     pageBusy(true);
     uploadingBusy(true);
+
     const formData = new FormData();
     formData.append('file', file);
+
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/updateDeviceFirmware', true);
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            showAlert('Firmware is updated successfully', 'You can close this window');
-            // Optionally update the UI or show a success message
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to update firmware', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
+
+    xhr.onload = function () {
+        pageBusy(false);
+        uploadingBusy(false);
+
+        try {
+            // Ensure the server response is valid JSON
+            const response = xhr.responseText ? JSON.parse(xhr.responseText) : {};
+
+            if (xhr.status === 200 && response.error === undefined) {
+                uploadResults[file.name] = "Success";
+            } else {
+                uploadResults[file.name] = response.error || "Unknown error";
             }
-        } else {
-            showAlert('Failed to update firmware', 'Unknown Error');
+        } catch (e) {
+            uploadResults[file.name] = "Invalid server response"; // This is triggered if JSON parsing fails
         }
-        pageBusy(false);
-        uploadingBusy(false);
+
+        uploadNextFile(queue, uploadResults); // Continue to the next file
     };
 
-    xhr.onerror = function() {
-        showAlert('Failed to update firmware', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+    xhr.onerror = function () {
+        uploadResults[file.name] = "No WiFi connection";
         pageBusy(false);
         uploadingBusy(false);
+        uploadNextFile(queue, uploadResults); // Continue to next file
     };
 
-    // Send the file data
     xhr.send(formData);
+}
+
+// Function to show final status message after both uploads
+function showFinalUploadStatus(results) {
+    let successList = [];
+    let failureList = [];
+
+    for (const [fileName, status] of Object.entries(results)) {
+        if (status === "Success") {
+            successList.push(fileName);
+        } else {
+            failureList.push(`${fileName}: ${status}`);
+        }
+    }
+
+    let message = "";
+    if (successList.length > 0) {
+        message += `Successfully updated: <b>${successList.join(", ")}</b><br>`;
+    }
+    if (failureList.length > 0) {
+        message += `Failed to update: <b>${failureList.join(", ")}</b>`;
+    }
+
+    showAlert("Firmware update completed", message);
 }
 
 function toggleEngineerMode() {
