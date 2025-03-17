@@ -59,9 +59,10 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     doc["selectedFirmware"] = storage->getSelectedFileName();
     doc["usedSpace"] = usedSpace;
     doc["totalSpace"] = totalSpace;
-    doc["debugMode"] = debug_mode;
+    doc["engineerMode"] = engineer_mode;
     doc["HVMode"] = HV_mode;
-    doc["brightness"] = brightness;
+    doc["led_brightness"] = led_brightness;
+    doc["screen_brightness"] = screen_brightness;
     doc["fwVersion"] = FW_VERSION;
     doc["name"] = deviceName;
 
@@ -134,6 +135,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         LOGF("File %s uploaded successfully\n", firmwareName.c_str());
         JsonDocument doc;
         // Interpret the ELF
+        ADD_SCREEN(screenWindow::PROCESSING_FILES);
         elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName);
         if (!elf_parser->parseELF()){
             hexUsage = 0;
@@ -345,8 +347,8 @@ void Website::start(void (*callback)(ServerEvent event)){
         LOGLN("upload request finish");
     }, handleFileUpload);
 
-    website->on("/debugMode", HTTP_POST, [](AsyncWebServerRequest *request){
-        LOGLN("debug mode request");
+    website->on("/engineerMode", HTTP_POST, [](AsyncWebServerRequest *request){
+        LOGLN("engineer mode request");
         xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
@@ -357,10 +359,10 @@ void Website::start(void (*callback)(ServerEvent event)){
                 return;
             }
             // Check if the required parameters exist
-            if (doc["debug"].is<bool>()) {
+            if (doc["engineer"].is<bool>()) {
                 // Get the parameters from the JSON
-                debug_mode = doc["debug"];
-                storage->updateDebugMode(debug_mode);
+                engineer_mode = doc["engineer"];
+                storage->updateEngineerMode(engineer_mode);
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
@@ -400,8 +402,8 @@ void Website::start(void (*callback)(ServerEvent event)){
         }
     });
 
-    website->on("/brightness", HTTP_POST, [](AsyncWebServerRequest *request){
-        LOGLN("Brightness request");
+    website->on("/LEDBrightness", HTTP_POST, [](AsyncWebServerRequest *request){
+        LOGLN("LED brightness request");
         xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
@@ -412,15 +414,39 @@ void Website::start(void (*callback)(ServerEvent event)){
                 return;
             }
             // Check if the required parameters exist
-            if (doc["brightness"].is<int>()) {
+            if (doc["led_brightness"].is<int>()) {
                 // Get the parameters from the JSON
-                brightness = doc["brightness"];
-                storage->updateBrightness(brightness);
-                // update screen orientation
+                led_brightness = doc["led_brightness"];
+                storage->updateLEDBrightness(led_brightness);
+                FastLED[0].showLeds(led_brightness);
+                request->send(200);
+            } else {
+                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+            }
+        } else {
+            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
+        }
+    });
+
+    website->on("/screenBrightness", HTTP_POST, [](AsyncWebServerRequest *request){
+        LOGLN("Screen brightness request");
+        xTimerReset(sleepTimer, 0);
+        if (request->hasParam("body", true)) {
+            String body = request->arg("body"); // Get the body of the request
+            JsonDocument doc;
+            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
+            if (error) {
+                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
+                return;
+            }
+            // Check if the required parameters exist
+            if (doc["screen_brightness"].is<int>()) {
+                // Get the parameters from the JSON
+                screen_brightness = doc["screen_brightness"];
+                storage->updateScreenBrightness(screen_brightness);
                 screenWindow holder = current_screen.screen;
                 ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
                 ADD_SCREEN(holder);
-                FastLED[0].showLeds(brightness);
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request

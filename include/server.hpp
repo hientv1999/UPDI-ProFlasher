@@ -12,9 +12,10 @@
 #include <Update.h>
 #include <FastLED.h>
 
-extern bool debug_mode;
+extern bool engineer_mode;
 extern bool HV_mode;
-extern uint8_t brightness;
+extern uint8_t led_brightness;
+extern uint8_t screen_brightness;
 extern String fimrwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 extern size_t hexUsage;

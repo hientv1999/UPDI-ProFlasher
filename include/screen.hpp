@@ -59,6 +59,7 @@ class Screen {
         void refresh();
         void clearDisplay();
         void setContrast(uint8_t val);
+        void displayProcessingFile(uint8_t &frame);
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
         void displayPointToLine(uint16_t &frame);
@@ -71,6 +72,9 @@ class Screen {
         void displayAccessed(uint8_t &frame);
         void displayUpload(uint8_t &frame);
         void displayUpdate(uint8_t &frame);
+        void displayPlugInUSB(uint8_t &frame);
+        void displayUnPlugUSB(uint8_t &frame);
+        void displayChargingStandby(bool show_next_bar);
 };
 
 #endif

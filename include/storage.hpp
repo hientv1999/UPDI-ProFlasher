@@ -13,9 +13,10 @@ extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern String expectedChipName;
 extern size_t hexUsage;
 extern size_t eepUsage;
-extern bool debug_mode;
+extern bool engineer_mode;
 extern bool HV_mode;
-extern uint8_t brightness;
+extern uint8_t led_brightness;
+extern uint8_t screen_brightness;
 extern String deviceName;
 
 class Storage {
@@ -42,22 +43,24 @@ class Storage {
         
             preferences.begin(DEVICE_NAME, false);
 
-            debug_mode = preferences.getBool(DEBUG_MODE, false);
+            engineer_mode = preferences.getBool(ENGINEER_MODE, false);
             HV_mode = preferences.getBool(HV_MODE, false);
-            brightness = preferences.getChar(BRIGHTNESS, DEFAULT_BRIGHTNESS);
+            led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
+            screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             deviceName = preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
             LOGLN("Loaded settings");
-            LOGF("Debug Mode: %d\n", debug_mode);
+            LOGF("Engineer Mode: %d\n", engineer_mode);
             LOGF("HV Mode: %d\n", HV_mode);
-            LOGF("Brightness: %d\n", brightness);
-            
+            LOGF("LED brightness: %d\n", led_brightness);
+            LOGF("Screen brightness: %d\n", screen_brightness);
         };
 
         void updateSelectedFirmware(const String fileName);
         String getSelectedFileName();
-        void updateDebugMode(const bool debugMode);
+        void updateEngineerMode(const bool engineerMode);
         void updateHVMode(const bool HVMode);
-        void updateBrightness(const uint8_t b);
+        void updateLEDBrightness(const uint8_t b);
+        void updateScreenBrightness(const uint8_t b);
         void updateDeviceName(const String device_name);
 
         bool listFirmware();

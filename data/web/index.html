@@ -62,32 +62,57 @@
   </div>
 
   <div id="device-settings" class="tab-content">
-    <!-- Debug Mode Toggle Switch -->
-    <h3>Debug Mode</h3>
+    <!-- Engineer Mode Toggle Switch -->
+    <h3>
+      Engineer Mode
+      <span class="info-icon" tabindex="0" data-tooltip="Enables debug message and quick firmware switching by long-pressing the Program button">ℹ</span>
+    </h3>
     <label class="switch">
-      <input type="checkbox" id="debugToggle" onclick="toggleDebugMode()">
+      <input type="checkbox" id="engineerToggle" onclick="toggleEngineerMode()">
       <span class="slider round"></span>
     </label>
 
     <!-- 5V Mode Toggle Switch -->
-    <h3>5V Mode</h3>
+    <h3>
+      5V Mode
+      <span class="info-icon" tabindex="0" data-tooltip="Enables 5V supply and signals; verify your target device's specifications before use">ℹ</span>
+    </h3>
     <label class="switch">
       <input type="checkbox" id="HVToggle" onclick="toggleHVMode()">
       <span class="slider round"></span>
     </label>
 
-    <!-- Brightness Control Slider -->
-    <h3>Brightness Level</h3>
+    <!-- LED Brightness Control Slider -->
+    <h3>
+      LED Brightness
+      <span class="info-icon" tabindex="0" data-tooltip="Controls the onboard status RGB LED brightness">ℹ</span>
+    </h3>
     <div class="brightness-slider-container">
-        <input type="range" min="0" max="100" value="50" class="brightness-range" id="brightnessSlider" onchange="updateBrightness(this.value)">
-        <span class="brightness-slider-value" id="brightnessSliderValue">50%</span>
+        <input type="range" min="0" max="100" value="50" class="brightness-range" id="LEDBrightnessSlider" onchange="updateLEDBrightness(this.value)">
+        <span class="brightness-slider-value" id="LEDBrightnessSliderValue">50%</span>
     </div>
 
-    <h3>Device Name</h3>
+    <!-- Screen Brightness Control Slider -->
+    <h3>
+      Screen Brightness
+      <span class="info-icon" tabindex="0" data-tooltip="Controls the onboard OLED screen brightness">ℹ</span>
+    </h3>
+    <div class="brightness-slider-container">
+        <input type="range" min="0" max="100" value="50" class="brightness-range" id="ScreenBrightnessSlider" onchange="updateScreenBrightness(this.value)">
+        <span class="brightness-slider-value" id="ScreenBrightnessSliderValue">50%</span>
+    </div>
+
+    <h3>
+      Device Name
+      <span class="info-icon" tabindex="0" data-tooltip="Changes the device and WiFi names">ℹ</span>
+    </h3>
     <input type="text" id="deviceName" placeholder="Enter device name" value="UPDI ProFlasher">
 
     <div class="upload-section" id="uploadSection">
-        <h3>Update Firmware</h3>
+        <h3>
+          Update Firmware
+          <span class="info-icon" tabindex="0" data-tooltip="Only accept .bin file">ℹ</span>
+        </h3>
         <p id="firmwareVersion">Current Firmware Version: 1.0.0</p> <!-- Display the current firmware version here -->
         <div id="firmwareDropArea" class="drop-area" ondrop="updateDeviceFirmware(event)">
           <p>Drag or click here to select firmware to update</p>
@@ -99,7 +124,7 @@
   
 
   <footer>
-      <p>Made by Xander To, 2024</p>
+      <p>Made by Xander To, 2025</p>
   </footer>
 
   <div id="customAlert" class="custom-alert">

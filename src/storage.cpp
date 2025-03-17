@@ -67,9 +67,9 @@ String Storage::getSelectedFileName(){
 }
 
 
-void Storage::updateDebugMode(const bool debugMode){
-    LOGF("update debug mode to %d\n", debugMode);
-    preferences.putBool(DEBUG_MODE, debugMode);
+void Storage::updateEngineerMode(const bool engineerMode){
+    LOGF("update engineer mode to %d\n", engineerMode);
+    preferences.putBool(ENGINEER_MODE, engineerMode);
 }
 
 void Storage::updateHVMode(const bool HVMode){
@@ -77,9 +77,14 @@ void Storage::updateHVMode(const bool HVMode){
     preferences.putBool(HV_MODE, HVMode);
 }
 
-void Storage::updateBrightness(const uint8_t b){
-    LOGF("update brightness to %d\n", b);
-    preferences.putChar(BRIGHTNESS, b);
+void Storage::updateLEDBrightness(const uint8_t b){
+    LOGF("update LED brightness to %d\n", b);
+    preferences.putChar(LED_BRIGHTNESS, b);
+}
+
+void Storage::updateScreenBrightness(const uint8_t b){
+    LOGF("update Screen brightness to %d\n", b);
+    preferences.putChar(SCREEN_BRIGHTNESS, b);
 }
 
 void Storage::updateDeviceName(const String device_name){

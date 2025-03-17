@@ -175,11 +175,14 @@ function fetchInitialData() {
         if (xhr.status === 200) {
             // Parse the response JSON
             const response = JSON.parse(xhr.responseText);
-            document.getElementById('debugToggle').checked = response.debugMode; // Debug mode status
+            document.getElementById('engineerToggle').checked = response.engineerMode; // Engineer mode status
             document.getElementById('HVToggle').checked = response.HVMode; // HV mode status
-            document.getElementById('brightnessSlider').value = response.brightness;    // LED brightness
-            document.getElementById('brightnessSliderValue').value = response.brightness + "%";    // LED brightness
-            currentBrightness = response.brightness;
+            document.getElementById('LEDBrightnessSlider').value = response.led_brightness;    // LED brightness
+            document.getElementById('LEDBrightnessSliderValue').value = response.led_brightness + "%";    // LED brightness
+            document.getElementById('ScreenBrightnessSlider').value = response.screen_brightness;    // Screen brightness
+            document.getElementById('ScreenBrightnessSliderValue').value = response.screen_brightness + "%";    // Screen brightness
+            currentLEDBrightness = response.led_brightness;
+            currentScreenBrightness = response.screen_brightness;
             currentDeviceName = response.name;
             setDeviceName(response.name);
             updateTable(response.firmwareArray, response.selectedFirmware);
@@ -428,10 +431,10 @@ function uploadFile(formData) {
         if (xhr.status === 200) {
             // Parse the JSON response from the server
             const response = JSON.parse(xhr.responseText);
-            try {
+            if (response.error === undefined){
                 showAlert('Failed to upload file', response.error);  // Log the error message
                 removePendingRow();
-            } catch (e) {
+            } else {
                 removePendingRow();
                 addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName);
                 // Update the storage usage bar based on the response
@@ -558,39 +561,39 @@ function uploadDeviceFirmware(file) {
     xhr.send(formData);
 }
 
-function toggleDebugMode() {
-    const debugToggle = document.getElementById('debugToggle');
-    const originalState = debugToggle.checked; // Store the original state
+function toggleEngineerMode() {
+    const engineerToggle = document.getElementById('engineerToggle');
+    const originalState = engineerToggle.checked; // Store the original state
     pageBusy(true);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/debugMode', true);
+    xhr.open('POST', '/engineerMode', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     xhr.onload = function() {
         if (xhr.status === 200) {
 
         } else if (xhr.status === 400) {
             try {
-                showAlert('Failed to toggle debug mode', response.error);  // Log the error message
+                showAlert('Failed to toggle engineer mode', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
-            debugToggle.checked = !originalState; // Revert to the original state on error
+            engineerToggle.checked = !originalState; // Revert to the original state on error
         } else {
-            showAlert('Failed to toggle debug mode', 'Unknown Error');
-            debugToggle.checked = !originalState; // Revert to the original state on error
+            showAlert('Failed to toggle engineer mode', 'Unknown Error');
+            engineerToggle.checked = !originalState; // Revert to the original state on error
         }
         pageBusy(false); // Reset the page state
     };
 
     xhr.onerror = function() {
-        showAlert('Failed to toggle debug mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        debugToggle.checked = !originalState; // Revert to the original state on error
+        showAlert('Failed to toggle engineer mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        engineerToggle.checked = !originalState; // Revert to the original state on error
         pageBusy(false); // Reset the page state
     };
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
-        debug: debugToggle.checked  // Use the selected file name from the row
+        engineer: engineerToggle.checked  // Use the selected file name from the row
     }));
 }
 
@@ -630,44 +633,85 @@ function toggleHVMode() {
     }));
 }
 
-function updateBrightness(b){
-    const brightness = document.getElementById('brightnessSlider');
-    const brightnessLabel = document.getElementById('brightnessSliderValue');
+function updateLEDBrightness(b){
+    const brightness = document.getElementById('LEDBrightnessSlider');
+    const brightnessLabel = document.getElementById('LEDBrightnessSliderValue');
     pageBusy(true);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/brightness', true);
+    xhr.open('POST', '/LEDBrightness', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     xhr.onload = function() {
         if (xhr.status === 200) {
             brightness.value = b;
             brightnessLabel.innerHTML = b + "%";
-            currentBrightness = b;
+            currentLEDBrightness = b;
         } else if (xhr.status === 400) {
             try {
-                showAlert('Failed to change brightness', response.error);  // Log the error message
+                showAlert('Failed to change LED brightness', response.error);  // Log the error message
             } catch (e) {
                 // Do nothing on error
             }
-            brightness.value = currentBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentBrightness + "%";
+            brightness.value = currentLEDBrightness; // Revert to the original state on error
+            brightnessLabel.innerHTML = currentLEDBrightness + "%";
         } else {
-            showAlert('Failed to change brightness', 'Unknown Error');
-            brightness.value = currentBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentBrightness + "%";
+            showAlert('Failed to change LED brightness', 'Unknown Error');
+            brightness.value = currentLEDBrightness; // Revert to the original state on error
+            brightnessLabel.innerHTML = currentLEDBrightness + "%";
         }
         pageBusy(false); // Reset the page state
     };
 
     xhr.onerror = function() {
-        showAlert('Failed to change brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        brightness.value = currentBrightness; // Revert to the original state on error
-        brightnessLabel.innerHTML = currentBrightness + "%";
+        showAlert('Failed to change LED brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        brightness.value = currentLEDBrightness; // Revert to the original state on error
+        brightnessLabel.innerHTML = currentLEDBrightness + "%";
         pageBusy(false); // Reset the page state
     };
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
-        brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
+        led_brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
+    }));
+}
+
+function updateScreenBrightness(b){
+    const brightness = document.getElementById('ScreenBrightnessSlider');
+    const brightnessLabel = document.getElementById('ScreenBrightnessSliderValue');
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/screenBrightness', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            brightness.value = b;
+            brightnessLabel.innerHTML = b + "%";
+            currentScreenBrightness = b;
+        } else if (xhr.status === 400) {
+            try {
+                showAlert('Failed to change Screen brightness', response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
+            brightness.value = currentScreenBrightness; // Revert to the original state on error
+            brightnessLabel.innerHTML = currentScreenBrightness + "%";
+        } else {
+            showAlert('Failed to change Screen brightness', 'Unknown Error');
+            brightness.value = currentScreenBrightness; // Revert to the original state on error
+            brightnessLabel.innerHTML = currentScreenBrightness + "%";
+        }
+        pageBusy(false); // Reset the page state
+    };
+
+    xhr.onerror = function() {
+        showAlert('Failed to change Screen brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        brightness.value = currentScreenBrightness; // Revert to the original state on error
+        brightnessLabel.innerHTML = currentScreenBrightness + "%";
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        screen_brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
     }));
 }
 
@@ -767,7 +811,8 @@ document.getElementById("deviceName").addEventListener("blur", function() {
 let usedSpace = 0;
 let totalSpace = 0;
 let currentDeviceName = "UPDI ProFlasher"; 
-let currentBrightness = 0;
+let currentLEDBrightness = 0;
+let currentScreenBrightness = 0;
 // Call the function to fetch initial data when the page loads
 window.onload = fetchInitialData;
 

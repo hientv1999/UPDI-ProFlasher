@@ -1,5 +1,5 @@
 #include "screen.hpp"
-extern bool wifi_mode, debug_mode, usb_connected, charging;
+extern bool wifi_mode, engineer_mode, usb_connected, charging;
 extern int8_t battery_level;
 
 uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
@@ -288,6 +288,13 @@ void Screen::setContrast(uint8_t val){
     display->setContrast(val*2.55);
 }
 
+void Screen::displayProcessingFile(uint8_t &frame){
+    display->fillRect((SCREEN_WIDTH-64)/2 ,(SCREEN_HEIGHT-64)/2, 64, 64, SH110X_BLACK);
+    frame %= sizeof(processing)/sizeof(processing[0]);
+    display->drawBitmap((SCREEN_WIDTH-64)/2, (SCREEN_HEIGHT-64)/2, processing[frame], 64, 64, SH110X_WHITE);
+    frame++;
+}
+
 void Screen::showStatusBar(){
     display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
     uint8_t status_count = 0;
@@ -300,7 +307,7 @@ void Screen::showStatusBar(){
     
 
     // debug icon
-    if (debug_mode){
+    if (engineer_mode){
         display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SH110X_WHITE);
         status_count ++;
     }
@@ -371,4 +378,73 @@ void Screen::displayUpdate(uint8_t &frame){
     frame %= sizeof(update)/sizeof(update[0]);
     display->drawBitmap(0, 16, update[frame], 48, 48, SH110X_WHITE);
     frame++;  
+}
+
+void Screen::displayPlugInUSB(uint8_t &i){
+    display->clearDisplay();
+    // draw cable
+    display->drawBitmap(i+24, (SCREEN_HEIGHT-26)/2, usb_c_cable_plugin, 192, 26, SH110X_WHITE);
+    display->drawRoundRect(i+10, (SCREEN_HEIGHT-20)/2, 16, 20, 2, SH110X_WHITE);  
+    display->drawRoundRect(i+9, (SCREEN_HEIGHT-22)/2, 18, 22, 3, SH110X_WHITE); 
+    // black box
+    display->fillRect(0, (SCREEN_HEIGHT-26)/2 , 24, 26, SH110X_BLACK);
+    // draw socket
+    display->drawRoundRect(19, (SCREEN_HEIGHT-32)/2, 11, 32, 6, SH110X_WHITE);
+    display->drawRoundRect(20, (SCREEN_HEIGHT-30)/2, 9, 30, 5, SH110X_WHITE);  
+    display->drawFastVLine(24, (SCREEN_HEIGHT-24)/2, 24, SH110X_WHITE);
+    if (i > 40){
+        i-=8;
+    } else if (i>15){
+        i-=4;
+    } else if (i>5){
+        i-=2;
+    } else if (i>0){
+        i-=1;
+    }
+}
+
+void Screen::displayUnPlugUSB(uint8_t &i){
+    display->clearDisplay();
+    // draw cable
+    display->drawBitmap(i+24, (SCREEN_HEIGHT-26)/2, usb_c_cable_plugin, 192, 26, SH110X_WHITE);
+    display->drawRoundRect(i+10, (SCREEN_HEIGHT-20)/2, 16, 20, 2, SH110X_WHITE);  
+    display->drawRoundRect(i+9, (SCREEN_HEIGHT-22)/2, 18, 22, 3, SH110X_WHITE); 
+    // black box
+    display->fillRect(0, (SCREEN_HEIGHT-26)/2 , 24, 26, SH110X_BLACK);
+    // draw socket
+    display->drawRoundRect(19, (SCREEN_HEIGHT-32)/2, 11, 32, 6, SH110X_WHITE);
+    display->drawRoundRect(20, (SCREEN_HEIGHT-30)/2, 9, 30, 5, SH110X_WHITE);  
+    display->drawFastVLine(24, (SCREEN_HEIGHT-24)/2, 24, SH110X_WHITE);
+    if (i<5){
+        i+=1;
+    } else if (i<15){
+        i+=2;
+    } else if (i<40){
+        i+=4;
+    } else if (i<128){
+        i+=8;
+    }
+}
+
+void Screen::displayChargingStandby(bool show_next_bar){
+    display->clearDisplay();
+    display->drawRoundRect(0, 0, 114, SCREEN_HEIGHT, 4, SH110X_WHITE);
+    display->fillRoundRect(114, SCREEN_HEIGHT/2 - 14, 3, 28, 1, SH110X_WHITE);
+    display->drawFastVLine(114, SCREEN_HEIGHT/2 - 14, 28, SH110X_WHITE);
+    if (battery_level > 0){
+        for (uint8_t i=0; i<battery_level/10; i++){
+            display->fillRoundRect(3+11*i, 3, 9, SCREEN_HEIGHT-6, 1, SH110X_WHITE);
+        }
+        if (charging){
+            display->drawBitmap(114, (SCREEN_HEIGHT-18)/2, charge_lightning, 18, 18, SH110X_WHITE);
+            if (show_next_bar){
+                display->fillRoundRect(3+11*battery_level/10, 3, 9, SCREEN_HEIGHT-6, 1, SH110X_WHITE);
+            }
+        } else {
+            display->fillRoundRect(3+99, 3, 9, SCREEN_HEIGHT-6, 1, SH110X_WHITE);
+        }
+    } else {
+        display->drawLine(0, 0, 114, SCREEN_HEIGHT, SH110X_WHITE);
+        display->drawLine(0, SCREEN_HEIGHT, 114, 0, SH110X_WHITE);
+    }
 }

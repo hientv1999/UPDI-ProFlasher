@@ -13,9 +13,10 @@
 #define WIFI_CHANNEL      1
 
 #define SELECTED_FIRMWARE       "selFir"
-#define DEBUG_MODE              "debug"
+#define ENGINEER_MODE           "engineer"
 #define HV_MODE                 "HV"
-#define BRIGHTNESS              "brightness"
+#define LED_BRIGHTNESS          "LEDBrgt"
+#define SCREEN_BRIGHTNESS       "ScreenBrgt"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
 #define ELF_FILE                "elf.txt"
@@ -41,8 +42,10 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define SLEEP_TIMER_PERIOD_MS           300000
+#define CHARGE_STATUS_TIMER_PERIOD_MS   1000
 #define AUTO_PROGRAM_DELAY_MS           500
 #define CHECK_BATT_PERIOD_MS            60000
+#define LONG_PRESS_TIMER_MS             1000
 
 #define UPDI_BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
@@ -72,8 +75,13 @@ const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 
 enum class screenWindow
 {
     WELCOME,
+    USB_PLUG,
+    CHARGING,
+    USB_UNPLUG,
     UPDATE_ORIENTATION,
     UPDATE_BRIGHTNESS,
+    PROCESSING_FILES,
+    SWITCH_FIRMWARE,
     READY_TO_PROGRAM,
     DETECTING_AUTO,
     NO_CONNECTION,
