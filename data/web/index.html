@@ -65,7 +65,7 @@
     <!-- Engineer Mode Toggle Switch -->
     <h3>
       Engineer Mode
-      <span class="info-icon" tabindex="0" data-tooltip="Enables debug message and quick firmware switching by long-pressing the Program button">ℹ</span>
+      <span class="info-icon" tabindex="0" data-tooltip="Enables debug message and quick firmware switching">ℹ</span>
     </h3>
     <label class="switch">
       <input type="checkbox" id="engineerToggle" onclick="toggleEngineerMode()">
@@ -88,8 +88,8 @@
       <span class="info-icon" tabindex="0" data-tooltip="Controls the onboard status RGB LED brightness">ℹ</span>
     </h3>
     <div class="brightness-slider-container">
-        <input type="range" min="0" max="100" value="50" class="brightness-range" id="LEDBrightnessSlider" onchange="updateLEDBrightness(this.value)">
-        <span class="brightness-slider-value" id="LEDBrightnessSliderValue">50%</span>
+        <input type="range" min="0" max="100" value="0" class="brightness-range" id="LEDBrightnessSlider" onchange="updateLEDBrightness(this.value)">
+        <span class="brightness-slider-value" id="LEDBrightnessSliderValue">0%</span>
     </div>
 
     <!-- Screen Brightness Control Slider -->
@@ -98,8 +98,18 @@
       <span class="info-icon" tabindex="0" data-tooltip="Controls the onboard OLED screen brightness">ℹ</span>
     </h3>
     <div class="brightness-slider-container">
-        <input type="range" min="0" max="100" value="50" class="brightness-range" id="ScreenBrightnessSlider" onchange="updateScreenBrightness(this.value)">
-        <span class="brightness-slider-value" id="ScreenBrightnessSliderValue">50%</span>
+        <input type="range" min="0" max="100" value="0" class="brightness-range" id="ScreenBrightnessSlider" onchange="updateScreenBrightness(this.value)">
+        <span class="brightness-slider-value" id="ScreenBrightnessSliderValue">0%</span>
+    </div>
+
+    <!-- Sleep Timer Control Slider -->
+    <h3>
+      Sleep Timer
+      <span class="info-icon" tabindex="0" data-tooltip="Sleeps after inactivity (in minutes, 0 = never)">ℹ</span>
+    </h3>
+    <div class="brightness-slider-container">
+        <input type="range" min="0" max="60" value="0" class="brightness-range" id="SleepTimerSlider" onchange="updateSleepTimer(this.value)">
+        <span class="brightness-slider-value" id="SleepTimerSliderValue">0m</span>
     </div>
 
     <h3>

@@ -4,6 +4,7 @@ DNSServer Website::dnsServer;
 Storage* Website::storage;
 ELF_parser* Website::elf_parser;
 void (*Website::eventCallback)(ServerEvent event);
+void (*Website::sleepCallback)(TimerHandle_t xTimer);
 TimerHandle_t Website::processDNSRequestTimer;
 
 void Website::handleWiFiEvent(WiFiEvent_t event) {
@@ -63,6 +64,7 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     doc["HVMode"] = HV_mode;
     doc["led_brightness"] = led_brightness;
     doc["screen_brightness"] = screen_brightness;
+    doc["sleep_timer"] = sleep_timer;
     doc["fwVersion"] = FW_VERSION;
     doc["name"] = deviceName;
 
@@ -220,8 +222,9 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
 
 String localIPURL;
 
-void Website::start(void (*callback)(ServerEvent event)){
-    eventCallback = callback;
+void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHandle_t xTimer)){
+    eventCallback = wifi_cb;
+    sleepCallback = sleep_cb;
 
     // Set the WiFi mode to access point and station
 	WiFi.mode(WIFI_MODE_AP);
@@ -275,7 +278,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 	website->on("/favicon.ico", [](AsyncWebServerRequest *request) { request->send(404); });	// webpage icon
 
     website->on("/", HTTP_GET, [](AsyncWebServerRequest *request) {
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (eventCallback){
             eventCallback(ServerEvent::ACCESSED);
         }
@@ -302,7 +305,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/deleteFile", HTTP_POST, [&](AsyncWebServerRequest *request){
         LOGLN("Delete request");
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -337,7 +340,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/selectFile", HTTP_POST, [&](AsyncWebServerRequest *request){
         LOGLN("Select request");
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -368,7 +371,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/engineerMode", HTTP_POST, [](AsyncWebServerRequest *request){
         LOGLN("engineer mode request");
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -393,7 +396,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/HVMode", HTTP_POST, [](AsyncWebServerRequest *request){
         LOGLN("HV mode request");
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -423,7 +426,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/LEDBrightness", HTTP_POST, [](AsyncWebServerRequest *request){
         LOGLN("LED brightness request");
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -435,7 +438,9 @@ void Website::start(void (*callback)(ServerEvent event)){
             // Check if the required parameters exist
             if (doc["led_brightness"].is<int>()) {
                 // Get the parameters from the JSON
-                led_brightness = doc["led_brightness"];
+                uint8_t num = doc["led_brightness"];
+                if (num > 100) num = 100;
+                led_brightness = num;
                 storage->updateLEDBrightness(led_brightness);
                 FastLED[0].showLeds(led_brightness);
                 request->send(200);
@@ -449,7 +454,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/screenBrightness", HTTP_POST, [](AsyncWebServerRequest *request){
         LOGLN("Screen brightness request");
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -461,11 +466,53 @@ void Website::start(void (*callback)(ServerEvent event)){
             // Check if the required parameters exist
             if (doc["screen_brightness"].is<int>()) {
                 // Get the parameters from the JSON
-                screen_brightness = doc["screen_brightness"];
+                uint8_t num = doc["screen_brightness"];
+                if (num > 100) num = 100;
+                screen_brightness = num;
                 storage->updateScreenBrightness(screen_brightness);
                 screenWindow holder = current_screen.screen;
                 ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
                 ADD_SCREEN(holder);
+                request->send(200);
+            } else {
+                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+            }
+        } else {
+            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
+        }
+    });
+
+    website->on("/sleepTimer", HTTP_POST, [](AsyncWebServerRequest *request){
+        LOGLN("Sleep Timer request");
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
+        if (request->hasParam("body", true)) {
+            String body = request->arg("body"); // Get the body of the request
+            JsonDocument doc;
+            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
+            if (error) {
+                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
+                return;
+            }
+            // Check if the required parameters exist
+            if (doc["sleep_timer"].is<int>()) {
+                // Get the parameters from the JSON
+                uint8_t num = doc["sleep_timer"];
+                if (num > 60) num = 100;
+                sleep_timer = num;
+                if (sleep_timer == 0){
+                    if (sleepTimer != NULL) {
+                        xTimerStop(sleepTimer, 0);
+                        sleepTimer = NULL;
+                    }
+                } else {
+                    if (sleepTimer != NULL){
+                        xTimerChangePeriod(sleepTimer, pdMS_TO_TICKS(60000*sleep_timer), 0);
+                    } else {
+                        if (sleepCallback != NULL) sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(60000*sleep_timer), pdFALSE, (void *) 0, sleepCallback);  
+                        xTimerStart(sleepTimer, 0);
+                    }
+                }
+                storage->updateSleepTimer(sleep_timer);
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
@@ -481,7 +528,7 @@ void Website::start(void (*callback)(ServerEvent event)){
 
     website->on("/updateName", HTTP_POST, [](AsyncWebServerRequest *request) {
         LOGLN("udpate name request");
-        xTimerReset(sleepTimer, 0);
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (request->hasParam("body", true)) {
             String body = request->arg("body"); // Get the body of the request
             JsonDocument doc;
@@ -515,7 +562,7 @@ void Website::start(void (*callback)(ServerEvent event)){
     LOGLN(localIPURL);
 }
 
-void Website::onTimerCallback(TimerHandle_t xTimer){
+void Website::onDNSTimerCallback(TimerHandle_t xTimer){
 
     dnsServer.processNextRequest();
 }

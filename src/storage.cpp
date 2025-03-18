@@ -87,6 +87,11 @@ void Storage::updateScreenBrightness(const uint8_t b){
     preferences.putChar(SCREEN_BRIGHTNESS, b);
 }
 
+void Storage::updateSleepTimer(const uint8_t b){
+    LOGF("update Sleep timer to %d\n", b);
+    preferences.putChar(SLEEP_TIMER, b);
+}
+
 void Storage::updateDeviceName(const String device_name){
     LOGF("update device name to %s\n", device_name.c_str());
     preferences.putString(DEVICE_NAME, device_name);

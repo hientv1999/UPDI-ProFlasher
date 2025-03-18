@@ -16,6 +16,7 @@ extern bool engineer_mode;
 extern bool HV_mode;
 extern uint8_t led_brightness;
 extern uint8_t screen_brightness;
+extern uint8_t sleep_timer;
 extern String fimrwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 extern size_t hexUsage;
@@ -52,11 +53,12 @@ class Website{
 
         // Callback function pointer for handling WiFi events
         static void (*eventCallback)(ServerEvent event);
+        static void (*sleepCallback)(TimerHandle_t xTimer);
         static void handleWiFiEvent(WiFiEvent_t event);
 
         static TimerHandle_t processDNSRequestTimer;
-        static void onTimerCallback(TimerHandle_t xTimer);
-
+        static void onDNSTimerCallback(TimerHandle_t xTimer);
+        
         static void parseFirmwareData(void *parameter);
         static void parseOneFirmwareData(void *parameter);
         static void handleInitialDataRequest(AsyncWebServerRequest *request);
@@ -79,14 +81,14 @@ class Website{
                         pdMS_TO_TICKS(500), // Timer period in ticks (1 second)
                         pdTRUE,              // Auto-reload
                         (void *) 0,          // Timer ID
-                        onTimerCallback);    // Callback function
+                        onDNSTimerCallback);    // Callback function
     };
 
         ~Website() {
             delete website;
         };
 
-        void start(void (*callback)(ServerEvent event));
+        void start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHandle_t xTimer));
 };
 
 // class CaptiveRequestHandler : public AsyncWebHandler {

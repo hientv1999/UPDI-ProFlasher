@@ -17,6 +17,7 @@
 #define HV_MODE                 "HV"
 #define LED_BRIGHTNESS          "LEDBrgt"
 #define SCREEN_BRIGHTNESS       "ScreenBrgt"
+#define SLEEP_TIMER             "SleepTmr"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
 #define ELF_FILE                "elf.txt"
@@ -41,7 +42,6 @@
 
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
-#define SLEEP_TIMER_PERIOD_MS           300000
 #define CHARGE_STATUS_TIMER_PERIOD_MS   1000
 #define AUTO_PROGRAM_DELAY_MS           500
 #define CHECK_BATT_PERIOD_MS            60000
@@ -63,6 +63,7 @@ const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
 
 #define DEFAULT_BRIGHTNESS  50
+#define DEFAULT_SLEEP_TIMER 5
 
 #define ON_UPDI()  digitalWrite(UPDI_EN, HIGH)
 #define OFF_UPDI() digitalWrite(UPDI_EN, LOW)

@@ -19,6 +19,26 @@ CRGB leds[1];
 SPARKFUN_LIS2DH12 accel;
 Storage* storage;
 
+String formatWithColons(uint32_t number) {
+  String formattedString = String(number); // Convert number to string
+  String result = "";
+  int length = formattedString.length();
+  int count = 0;
+
+  // Loop through the string in reverse
+  for (int i = length - 1; i >= 0; i--) {
+      result = formattedString[i] + result; // Append current character to result
+      count++;
+
+      // Add a colon every 3 digits, but not at the start
+      if (count % 3 == 0 && i != 0) {
+          result = "," + result; // Add colon
+      }
+  }
+
+  return result;
+}
+
 void setLED(CRGB color){
   leds[0] = color;
   FastLED[0].showLeds(led_brightness);
@@ -45,9 +65,12 @@ void batteryLevelCallback(TimerHandle_t xTimer){
       return;
     }
   }
-  battery_level = 100;  // Fully charged
+  if (charging){
+    battery_level = 90;
+  } else {
+    battery_level = 100;  // Fully charged
+  }
 }
-
 
 void chargeStatusCallback(TimerHandle_t xTimer){
   LOGLN("check charge status");
@@ -55,9 +78,9 @@ void chargeStatusCallback(TimerHandle_t xTimer){
   batteryLevelCallback(NULL);
   if (device_standby){
     if (!charging || battery_level <= 0){
-      xTimerStart(sleepTimer, 0);
+      if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
     } else {
-      xTimerStop(sleepTimer, 0);
+      if (sleepTimer != NULL) xTimerStop(sleepTimer, 0);
     }
   }
 }
@@ -264,7 +287,7 @@ void screen_task(void *arg){
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         frame = 0;
-        while (frame <= 50 && !skip && !wifi_mode){
+        while (frame <= 150 && !skip && !wifi_mode){
           frame ++;
           screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->refresh();
@@ -582,11 +605,14 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
 }
 
 void progBtnCb(void *button_handle, void *usr_data){
-  LOGLN("button press");
-  xTimerReset(sleepTimer, 0);
-  long_press = false;
-  xTimerStart(longPressTimer, 0);
-  
+  if (ignore_prog){
+    ignore_prog = false;
+  } else {
+    LOGLN("button press");
+    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
+    long_press = false;
+    xTimerStart(longPressTimer, 0);
+  }  
 }
 
 void endProgCb(void *button_handle, void *usr_data){
@@ -630,16 +656,20 @@ void endProgCb(void *button_handle, void *usr_data){
 }
 
 void progAutoCb(void *button_handle, void *usr_data){
-  LOGLN("detect board");
-  xTimerReset(sleepTimer, 0);
-  if (!enter_prog){
-    skip = true;
-    ADD_SCREEN(screenWindow::DETECTING_AUTO);
-    xTimerStart(autoProgTimer, 0);
+  if (ignore_progAuto){
+    ignore_progAuto = false;
+  } else {
+    LOGLN("detect board");
+    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
+    if (!enter_prog){
+      skip = true;
+      ADD_SCREEN(screenWindow::DETECTING_AUTO);
+      xTimerStart(autoProgTimer, 0);
+    }
   }
 }
 
-void progAutoRemoveCb(void *button_handle, void *usr_data){
+void endProgAutoCb(void *button_handle, void *usr_data){
   LOGLN("remove board");
   skip = true;
   if (!enter_prog){
@@ -658,23 +688,28 @@ void usbPlugCb(void *button_handle, void *usr_data){
     } else {
       ADD_SCREEN(screenWindow::USB_PLUG);
     }
-    xTimerStop(sleepTimer, 0);
+    if (sleepTimer != NULL) xTimerStop(sleepTimer, 0);
   }
 }
 
 void usbUnplugCb(void *button_handle, void *usr_data){
-  if (usb_connected){
-    LOGLN("usb unplug");
-    usb_connected = false;
-    if (!device_standby){
-      screenWindow holder = current_screen.screen;
-      ADD_SCREEN(screenWindow::USB_UNPLUG);
-      ADD_SCREEN(holder);
-    } else {
-      ADD_SCREEN(screenWindow::USB_UNPLUG);
+  if (ignore_usbUnplug){
+    ignore_usbUnplug = false;
+  } else {
+    if (usb_connected){
+      LOGLN("usb unplug");
+      usb_connected = false;
+      if (!device_standby){
+        screenWindow holder = current_screen.screen;
+        ADD_SCREEN(screenWindow::USB_UNPLUG);
+        ADD_SCREEN(holder);
+      } else {
+        ADD_SCREEN(screenWindow::USB_UNPLUG);
+      }
+      if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
     }
-    xTimerStart(sleepTimer, 0);
   }
+  
 }
 
 void chargeStatusCb(void *button_handle, void *usr_data){
@@ -720,8 +755,12 @@ void setup() {
   digitalWrite(EN_PERI, HIGH);
   digitalWrite(EN_5V, LOW);       // start at low voltage
   LOGLN("--------------");
-  LOGLN(DEVICE_NAME_DEFAULT);
-  sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(SLEEP_TIMER_PERIOD_MS), pdFALSE, (void *) 0, sleepTimerCallback);  
+  storage = new Storage();
+  LOGLN(deviceName);
+  sleepTimer = NULL;
+  if (sleep_timer > 0){
+    sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(60000*sleep_timer), pdFALSE, (void *) 0, sleepTimerCallback);  
+  }
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, batteryLevelCallback);
   chargeStatusTimer = xTimerCreate("Charge Timer", pdMS_TO_TICKS(CHARGE_STATUS_TIMER_PERIOD_MS), pdFALSE, (void *) 0, chargeStatusCallback);  
   longPressTimer = xTimerCreate("Btn Timer", pdMS_TO_TICKS(LONG_PRESS_TIMER_MS), pdFALSE, (void *) 0, longPressCallback);  
@@ -760,8 +799,6 @@ void setup() {
   esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
   device_standby = false;
   usb_connected = (digitalRead(USB_DETECT) == HIGH);
-  LOG("USB");
-  LOGLN(usb_connected);
   charging = (digitalRead(BATT_FULL) == LOW);
   batteryLevelCallback(NULL);
   if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
@@ -772,27 +809,30 @@ void setup() {
       ADD_SCREEN(screenWindow::USB_UNPLUG);
     }
     if (!charging || battery_level <= 0){
-      xTimerStart(sleepTimer, 0);
+      if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
     } else {
-      xTimerStop(sleepTimer, 0);
+      if (sleepTimer != NULL) xTimerStop(sleepTimer, 0);
     }
   } else if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
     ADD_SCREEN(screenWindow::WELCOME);  // only welcome if we reset
-    xTimerStart(sleepTimer, 0);
+    if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
   } else {
-    xTimerStart(sleepTimer, 0);
+    if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
   }
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
+  if (digitalRead(PROG_BTN) == LOW) ignore_prog = true;
   prog_btn->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   prog_btn->attachPressDownEventCb(&progBtnCb, NULL);
   prog_btn->attachPressUpEventCb(&endProgCb, NULL);
 
   Button* prog_auto = new Button(static_cast<gpio_num_t>(PROG_AUTO), false);
+  if (digitalRead(PROG_AUTO) == LOW) ignore_progAuto = true;
   prog_auto->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   prog_auto->attachPressDownEventCb(&progAutoCb, NULL);
-  prog_auto->attachPressUpEventCb(&progAutoRemoveCb, NULL);
+  prog_auto->attachPressUpEventCb(&endProgAutoCb, NULL);
 
   Button* usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), false);
+  if (digitalRead(USB_DETECT) == LOW) ignore_usbUnplug = true;
   usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   usb_detect->attachPressDownEventCb(&usbUnplugCb, NULL);
   usb_detect->attachPressUpEventCb(&usbPlugCb, NULL);
@@ -813,7 +853,6 @@ void setup() {
   wifi_mode = false;
   skip = false;
   // read saved firmware files
-  storage = new Storage();
   ELF_parser *elf = new ELF_parser(storage);
   bool noFirmwareFound = false;
   if (storage->listFirmware()){
@@ -863,7 +902,6 @@ void setup() {
         }
         firmwareName = firmwareList[0];
         storage->updateSelectedFirmware(firmwareName);
-        LOGF("Select a different firmware %s", firmwareName.c_str());
         LOG("\nOpening file ");
         LOGLN(firmwareName);  
       }
@@ -897,7 +935,7 @@ void setup() {
   if (wifi_mode) {
     LOGLN("Initializing website");
     Website* website = new Website(storage, elf);
-    website->start(serverEvent);
+    website->start(serverEvent, sleepTimerCallback);
     setLED(CRGB::Yellow);
     // WiFi mode
     ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);

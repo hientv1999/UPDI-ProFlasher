@@ -178,11 +178,14 @@ function fetchInitialData() {
             document.getElementById('engineerToggle').checked = response.engineerMode; // Engineer mode status
             document.getElementById('HVToggle').checked = response.HVMode; // HV mode status
             document.getElementById('LEDBrightnessSlider').value = response.led_brightness;    // LED brightness
-            document.getElementById('LEDBrightnessSliderValue').value = response.led_brightness + "%";    // LED brightness
+            document.getElementById('LEDBrightnessSliderValue').innerHTML = response.led_brightness + "%";    // LED brightness
             document.getElementById('ScreenBrightnessSlider').value = response.screen_brightness;    // Screen brightness
-            document.getElementById('ScreenBrightnessSliderValue').value = response.screen_brightness + "%";    // Screen brightness
+            document.getElementById('ScreenBrightnessSliderValue').innerHTML = response.screen_brightness + "%";    // Screen brightness
+            document.getElementById('SleepTimerSlider').value = response.sleep_timer;    // Sleep Timer
+            document.getElementById('SleepTimerSliderValue').innerHTML = response.sleep_timer + "m";    // Sleep Timer
             currentLEDBrightness = response.led_brightness;
             currentScreenBrightness = response.screen_brightness;
+            currentSleepTimer = response.sleep_timer;
             currentDeviceName = response.name;
             setDeviceName(response.name);
             updateTable(response.firmwareArray, response.selectedFirmware);
@@ -601,8 +604,9 @@ function showFinalUploadStatus(results) {
     }
     if (failureList.length > 0) {
         message += `Failed to update: <b>${failureList.join(", ")}</b>`;
+    } else {
+        message += "Restart the device to install the new firmware";
     }
-
     showAlert("Firmware update completed", message);
 }
 
@@ -760,6 +764,47 @@ function updateScreenBrightness(b){
     }));
 }
 
+function updateSleepTimer(b){
+    const sleepTimer = document.getElementById('SleepTimerSlider');
+    const sleepTimerLabel = document.getElementById('SleepTimerSliderValue');
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/sleepTimer', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+            sleepTimer.value = b;
+            sleepTimerLabel.innerHTML = b + "m";
+            currentSleepTimer = b;
+        } else if (xhr.status === 400) {
+            try {
+                showAlert('Failed to change Sleep Timer', response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
+            sleepTimer.value = currentSleepTimer; // Revert to the original state on error
+            sleepTimerLabel.innerHTML = currentSleepTimer + "%";
+        } else {
+            showAlert('Failed to change Sleep Timer', 'Unknown Error');
+            sleepTimer.value = currentSleepTimer; // Revert to the original state on error
+            sleepTimerLabel.innerHTML = currentSleepTimer + "%";
+        }
+        pageBusy(false); // Reset the page state
+    };
+
+    xhr.onerror = function() {
+        showAlert('Failed to change Sleep Timer', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        sleepTimer.value = currentSleepTimer; // Revert to the original state on error
+        sleepTimerLabel.innerHTML = currentSleepTimer + "%";
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        sleep_timer: parseInt(sleepTimer.value, 10)  // Use the selected file name from the row
+    }));
+}
+
 function updateDeviceName(deviceName) {
     const xhr = new XMLHttpRequest();
     xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
@@ -858,6 +903,7 @@ let totalSpace = 0;
 let currentDeviceName = "UPDI ProFlasher"; 
 let currentLEDBrightness = 0;
 let currentScreenBrightness = 0;
+let currentSleepTimer = 0;
 // Call the function to fetch initial data when the page loads
 window.onload = fetchInitialData;
 

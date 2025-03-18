@@ -17,6 +17,7 @@ extern bool engineer_mode;
 extern bool HV_mode;
 extern uint8_t led_brightness;
 extern uint8_t screen_brightness;
+extern uint8_t sleep_timer;
 extern String deviceName;
 
 class Storage {
@@ -47,12 +48,14 @@ class Storage {
             HV_mode = preferences.getBool(HV_MODE, false);
             led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
+            sleep_timer = preferences.getChar(SLEEP_TIMER, DEFAULT_SLEEP_TIMER);
             deviceName = preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
             LOGLN("Loaded settings");
             LOGF("Engineer Mode: %d\n", engineer_mode);
             LOGF("HV Mode: %d\n", HV_mode);
-            LOGF("LED brightness: %d\n", led_brightness);
-            LOGF("Screen brightness: %d\n", screen_brightness);
+            LOGF("LED brightness : %d %%\n", led_brightness);
+            LOGF("Screen brightness: %d %%\n", screen_brightness);
+            LOGF("Sleep timer: %d minute(s)\n", sleep_timer);
         };
 
         void updateSelectedFirmware(const String fileName);
@@ -61,6 +64,7 @@ class Storage {
         void updateHVMode(const bool HVMode);
         void updateLEDBrightness(const uint8_t b);
         void updateScreenBrightness(const uint8_t b);
+        void updateSleepTimer(const uint8_t b);
         void updateDeviceName(const String device_name);
 
         bool listFirmware();

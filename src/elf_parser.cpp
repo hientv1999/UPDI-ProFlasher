@@ -124,6 +124,10 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
         }
     }
 
+    LOG("Generated .hex file with size: ");
+    LOG(hexUsage);
+    LOGLN(" bytes");
+    
     // Second pass: Generate eep data for .eeprom section
     for (size_t i = 0; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
@@ -155,11 +159,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
             break; // Move to the next section name after finding a match
         }
     }
-    
-    // Print the generated hex and eep data
-    LOG("Generated .hex file with size: ");
-    LOG(hexUsage);
-    LOGLN(" bytes");
+        
 
     LOG("Generated .eep file with size: ");
     LOG(eepUsage);
