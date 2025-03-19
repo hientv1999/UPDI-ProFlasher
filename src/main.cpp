@@ -287,7 +287,7 @@ void screen_task(void *arg){
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         frame = 0;
-        while (frame <= 150 && !skip && !wifi_mode){
+        while (frame <= 100 && !skip && !wifi_mode){
           frame ++;
           screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->refresh();

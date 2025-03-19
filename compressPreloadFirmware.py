@@ -48,12 +48,12 @@ def main():
                 # Remove original files
                 remove_original_files(hex_file, eep_file)
 
-                # Check if chip.txt exists, otherwise prompt for chip name
-                chip_txt_path = os.path.join(folder_path, 'chip.txt')
-                if not os.path.exists(chip_txt_path):
-                    chip_name = input(f"Enter the chip name for folder '{folder_name}': ")
-                    with open(chip_txt_path, 'w') as chip_file:
-                        chip_file.write(chip_name)
+            # Check if chip.txt exists, otherwise prompt for chip name
+            chip_txt_path = os.path.join(folder_path, 'chip.txt')
+            if not os.path.exists(chip_txt_path):
+                chip_name = input(f"Enter the chip name for folder '{folder_name}': ")
+                with open(chip_txt_path, 'w') as chip_file:
+                    chip_file.write(chip_name)
 
 if __name__ == "__main__":
     main()
