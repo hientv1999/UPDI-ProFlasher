@@ -382,8 +382,19 @@ function checkFileRequirement(file){
         return false;
     }
 
+    if (file.name.length > 32){
+        showAlert('Failed to upload file', 'Maximum file name is 32 characters');
+        return false;
+    }
+
+    
+
     const fileList = document.getElementById("fileList");
     const rows = fileList.querySelectorAll('tr'); // Get all table rows
+    if (rows.length > 100){
+        showAlert('Failed to upload file', 'The device can only store 100 firmwares max');
+        return false;
+    }
     const fileName = file.name.slice(0, -4);
     // Loop through each row to find the matching file name
     for (let i = 0; i < rows.length; i++) {
@@ -434,14 +445,13 @@ function uploadFile(formData) {
         if (xhr.status === 200) {
             // Parse the JSON response from the server
             const response = JSON.parse(xhr.responseText);
+            removePendingRow();
             if (response.error === undefined){
-                showAlert('Failed to upload file', response.error);  // Log the error message
-                removePendingRow();
-            } else {
-                removePendingRow();
                 addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName);
                 // Update the storage usage bar based on the response
                 updateUsageBar(response.usedSpace, response.totalSpace);
+            } else {
+                showAlert('Failed to upload file', response.error);  // Log the error message               
             }
         } else {
             // Handle the server response for file already existing or any other error
@@ -563,7 +573,7 @@ function uploadNextFile(queue, uploadResults) {
             // Ensure the server response is valid JSON
             const response = xhr.responseText ? JSON.parse(xhr.responseText) : {};
 
-            if (xhr.status === 200 && response.error === undefined) {
+            if (xhr.status === 200 && response.error == undefined) {
                 uploadResults[file.name] = "Success";
             } else {
                 uploadResults[file.name] = response.error || "Unknown error";
@@ -806,37 +816,41 @@ function updateSleepTimer(b){
 }
 
 function updateDeviceName(deviceName) {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');  // Set content type to JSON
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            currentDeviceName = deviceName;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to set device name', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
+    if (deviceName.length > 32){
+        showAlert('Failed to set device name', 'Maximum device name is 32 characters');
+    } else {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');  // Set content type to JSON
+        xhr.onload = function() {
+            if (xhr.status === 200) {
+                currentDeviceName = deviceName;
+            } else if (xhr.status === 400) {
+                try {
+                    showAlert('Failed to set device name', response.error);  // Log the error message
+                } catch (e) {
+                    // Do nothing on error
+                }
+                setDeviceName(currentDeviceName);
+            } else {
+                showAlert('Failed to set device name', 'Unknown Error');
+                
+                setDeviceName(currentDeviceName);
             }
-            setDeviceName(currentDeviceName);
-        } else {
-            showAlert('Failed to set device name', 'Unknown Error');
-            
-            setDeviceName(currentDeviceName);
-        }
-        pageBusy(false); // Reset the page state
-    };
+            pageBusy(false); // Reset the page state
+        };
 
-    xhr.onerror = function() {
-        showAlert('Failed to set device name', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        setDeviceName(currentDeviceName);
-        pageBusy(false); // Reset the page state
-    };
+        xhr.onerror = function() {
+            showAlert('Failed to set device name', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+            setDeviceName(currentDeviceName);
+            pageBusy(false); // Reset the page state
+        };
 
-    // Send the request with the JSON payload
-    xhr.send(JSON.stringify({
-        name: deviceName  // Send the device name in JSON format
-    }));
+        // Send the request with the JSON payload
+        xhr.send(JSON.stringify({
+            name: deviceName  // Send the device name in JSON format
+        }));
+    }
 }
 
 function setDeviceName(name) {

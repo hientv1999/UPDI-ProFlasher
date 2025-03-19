@@ -7,7 +7,7 @@
 
 
 
-extern String firmwareList[MAX_FIRMWARE_COUNT];
+extern char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME];
 extern uint8_t firmwareCount;
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern String expectedChipName;

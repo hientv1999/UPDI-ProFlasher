@@ -287,7 +287,7 @@ void screen_task(void *arg){
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         frame = 0;
-        while (frame <= 100 && !skip && !wifi_mode){
+        while (frame <= 150 && !skip && !wifi_mode){
           frame ++;
           screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->refresh();
@@ -629,7 +629,7 @@ void endProgCb(void *button_handle, void *usr_data){
           if (switch_fw){
             LOGLN("next firmware");
             selected_firmware = (selected_firmware + 1) % firmwareCount;
-            firmwareName = firmwareList[selected_firmware];
+            firmwareName = String(firmwareList[selected_firmware]);
           } else {
             if (!enter_prog){
               if (current_screen.screen == screenWindow::FINISH_PROGRAM){
@@ -859,22 +859,22 @@ void setup() {
     if (firmwareCount > 0){
       // decode any firmware if they are not
       for (int i=0; i<firmwareCount; i++){
-        if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
-          LOGF("\nFirmware %s is not decoded\n", firmwareList[i].c_str());
-          elf->loadFile(FIRMWARE_FOLDER, firmwareList[i]);
+        if (storage->isFirmwareExistAndNotDecoded(String(firmwareList[i]))){
+          LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
+          elf->loadFile(FIRMWARE_FOLDER, String(firmwareList[i]));
           elf->parseELF();
-          storage->cleanELF(firmwareList[i]);
+          storage->cleanELF(String(firmwareList[i]));
         }
       }
       firmwareName = storage->getSelectedFileName();
       if (firmwareName == ""){
         // no firmware hasn't been selected. Choose 1st of the list for now
         selected_firmware = 0;
-        firmwareName = firmwareList[0];
+        firmwareName = String(firmwareList[0]);
         storage->updateSelectedFirmware(firmwareName);
       } else {
         for (int i=0; i<firmwareCount; i++){
-          if (firmwareName == firmwareList[i]){
+          if (firmwareName == String(firmwareList[i])){
             selected_firmware = i;
           }
         }
@@ -900,7 +900,7 @@ void setup() {
             noFirmwareFound = true;
           }
         }
-        firmwareName = firmwareList[0];
+        firmwareName = String(firmwareList[0]);
         storage->updateSelectedFirmware(firmwareName);
         LOG("\nOpening file ");
         LOGLN(firmwareName);  

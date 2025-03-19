@@ -11,7 +11,7 @@ String expectedChipName;
 size_t hexUsage, eepUsage;
 size_t usedSpace, totalSpace;
 
-String firmwareList[MAX_FIRMWARE_COUNT];
+char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME];
 uint8_t firmwareCount;
 uint8_t selected_firmware = 0;
 

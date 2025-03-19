@@ -79,37 +79,47 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     static bool errorSent = false;
     static size_t file_size = 0;
     // Handle file upload
-    String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));
+    String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));;
     if (index == 0) {
         upload_perc = 0;
         hexUsage = 0;
         memset(updiBuffer, 0, UPDI_BUFFER_SIZE);
-        ADD_SCREEN(screenWindow::UPLOADING_FIRMWARE);
         file_size = request->contentLength();
         LOGF("Uploading file: %s with total size %d\n", fileName.c_str(), file_size);
-        // Check if the file name is unique
+        if (firmwareCount >= MAX_FIRMWARE_COUNT){
+            // If there are already 100 firmwares, send an error response
+            request->send(400, "application/json", "{\"error\":\"Maximum firmware count is 100\"}");
+            errorSent = true;  // Set the flag to indicate an error has been sent
+            return;  // Exit immediately to stop further processing
+        }
+        if (firmwareName.length() > MAX_FIRMWARE_NAME){
+            // If the file name is too long, send an error response
+            request->send(400, "application/json", "{\"error\":\"Maximum file name is 32 characters\"}");
+            errorSent = true;  // Set the flag to indicate an error has been sent
+            return;  // Exit immediately to stop further processing
+        } 
         bool isUnique = storage->isFirmwareNameUnique(firmwareName);
         if (!isUnique) {
             // If the file already exists, send an error response
             request->send(400, "application/json", "{\"error\":\"File already existed\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
-            ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
             return;  // Exit immediately to stop further processing
-        } else {
-            if (file_size >= totalSpace - usedSpace - 10000){
-                // If the file size is too big, send an error response
-                request->send(400, "application/json", "{\"error\":\"File size is too big\"}");
-                errorSent = true;  // Set the flag to indicate an error has been sent
-                return;  // Exit immediately to stop further processing
-            }
-            if (!fileName.endsWith(".elf")){
-                // If the file size is too big, send an error response
-                request->send(400, "application/json", "{\"error\":\"File format is not .elf\"}");
-                errorSent = true;  // Set the flag to indicate an error has been sent
-                return;  // Exit immediately to stop further processing
-            }
         }
+        if (!fileName.endsWith(".elf")){
+            // If the file format is not elf, send an error response
+            request->send(400, "application/json", "{\"error\":\"File format is not .elf\"}");
+            errorSent = true;  // Set the flag to indicate an error has been sent
+            return;  // Exit immediately to stop further processing
+        }
+        if (file_size >= totalSpace - usedSpace - file_size){     // leave extra file_size headroom for binary extraction
+            // If the file size is too big, send an error response
+            request->send(400, "application/json", "{\"error\":\"File size is too big\"}");
+            errorSent = true;  // Set the flag to indicate an error has been sent
+            return;  // Exit immediately to stop further processing
+        }
+        
         errorSent = false;  // Reset the flag for a new upload session
+        ADD_SCREEN(screenWindow::UPLOADING_FIRMWARE);
     }
 
     // If an error has already been sent, do not process the data
@@ -542,8 +552,12 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 // Get the parameters from the JSON
                 String name = doc["name"];
                 if (name != ""){
-                    deviceName = name;
-                    storage->updateDeviceName(deviceName);
+                    if (name.length() > MAX_DEVICE_NAME_LEN){
+                        request->send(400, "application/json", "{\"error\":\"Maximum device name is 32 characters\"}"); // 400 Bad Request
+                    } else {
+                        deviceName = name;
+                        storage->updateDeviceName(deviceName);
+                    }
                 }
                 request->send(200);
             } else {

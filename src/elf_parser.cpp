@@ -17,15 +17,15 @@ bool ELF_parser::getSectionBodyUTF8(String &value, const ElfHeader* header, cons
         SectionHeader strtab;
         if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), bufferSize)) return false;
 
-        char sectionName[MAX_SECTION_NAME]; // Adjust this buffer size if needed
+        char sectionName[MAX_SECTION_NAME]; 
         if (!storage->readFileBuffer(folderName, elfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(sectionName), bufferSize)) return false;
         
         if (targetSectionName == sectionName) {
-            char data[MAX_NAME_RAW];
-            if (section.sh_size < MAX_NAME_RAW){
+            char data[MAX_CHIP_NAME];
+            if (section.sh_size < MAX_CHIP_NAME){
                 if (!storage->readFileBuffer(folderName, elfFileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(data), bufferSize)) return false;
             } else {
-                if (!storage->readFileBuffer(folderName, elfFileName, section.sh_offset, MAX_NAME_RAW, reinterpret_cast<uint8_t*>(data), bufferSize)) return false;
+                if (!storage->readFileBuffer(folderName, elfFileName, section.sh_offset, MAX_CHIP_NAME, reinterpret_cast<uint8_t*>(data), bufferSize)) return false;
             }
             // Collect UTF-8 strings while ignoring single non-zero hex values
             for (size_t j = 1; j < bufferSize - 1; ++j) {

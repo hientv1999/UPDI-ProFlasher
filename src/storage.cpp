@@ -38,7 +38,7 @@ bool Storage::listFirmware() {
         // Check if the entry is a directory
         if (file.isDirectory() && strcmp(FIRMWARE_FOLDER, file.name()) != 0) {
             // Add folder name to the list
-            firmwareList[firmwareCount] = String(file.name());
+            strcpy(firmwareList[firmwareCount], file.name());
             (firmwareCount)++;
         }
 

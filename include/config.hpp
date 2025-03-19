@@ -7,10 +7,11 @@
 
 #define FW_VERSION        "1.0.1"
 
-#define DEVICE_NAME_DEFAULT       "UPDI-ProFlasher"
+#define DEVICE_NAME_DEFAULT     "UPDI-ProFlasher"
 
-#define WIFI_PASS          "SureGrip"
-#define WIFI_CHANNEL      1
+#define WIFI_PASS               "SureGrip"
+#define WIFI_CHANNEL            1
+#define MAX_CLIENT              1           /// only 1 device connect to the WiFi at anytime
 
 #define SELECTED_FIRMWARE       "selFir"
 #define ENGINEER_MODE           "engineer"
@@ -52,12 +53,15 @@
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len
 */ 
-#define MAX_CHIP_NAME       32
-#define MAX_SECTION_NAME    64
-#define MAX_NAME_RAW        128
-#define MAX_FIRMWARE_COUNT  100
 
-#define MAX_CLIENT          1           /// only 1 device connect to the WiFi at anytime
+#define MAX_FIRMWARE_COUNT  100
+#define MAX_FIRMWARE_NAME   32
+#define MAX_CHIP_NAME       128
+#define MAX_SECTION_NAME    64
+
+#define MAX_DEVICE_NAME_LEN 32
+
+
 
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
