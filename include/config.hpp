@@ -27,19 +27,25 @@
 #define CHIP_FILE               "chip.txt"
 
 #define PROG_BTN          0
-#define UPDI_EN           5
+#define UPDI_EN           2
 #define EN_5V             4
+#define CS                5
+#define SHAE_INT          12
 #define PROG_AUTO         13
+#define BATT_FULL         14
 #define LED_DATA          15
-#define SDA_SCREEN        18
-#define SCL_SCREEN        19
+#define BUZZER            16
+#define ACC_INT           17
+#define SCK               18
+#define DO                19
 #define RX_UDPI           21
 #define TX_UPDI           22
-#define ACC_INT           23
+#define SDA_SCREEN        25
 #define USB_DETECT        27
-#define BATT_ADC          36
-#define BATT_FULL         39
 #define EN_PERI           32
+#define SCL_SCREEN        33
+#define BATT_ADC          36
+#define CARD_DETECT       39
 
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
