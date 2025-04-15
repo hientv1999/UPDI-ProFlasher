@@ -51,14 +51,33 @@ class FlashThread(QThread):
 
     def run(self):
         try:
-            self.update_terminal.emit("Erasing Flash...\n")
-            command = [
-                sys.executable, '-m', 'esptool',  # Run esptool using the Python executable
-                '--chip', self.chip_type,
-                '--port', self.port,
-                '--baud', str(self.upload_speed),
-                'erase_flash'
-            ]
+            # Step 1: Flash Bootloader, Partition Table, Firmware, and LittleFS in one batch
+            self.update_terminal.emit("Start programming... This can take up to 1 minute\n")
+            if self.littlefs_addr != 0 and self.littleFS != "":
+                command = [
+                    sys.executable, '-m', 'esptool',  # Run esptool using the Python executable
+                    '--chip', self.chip_type,
+                    '--port', self.port,
+                    '--baud', str(self.upload_speed),
+                    'write_flash',
+                    '--flash_size', str(self.chip_size),  # Set flash size to specified size
+                    '0x1000', self.bootloader,            # Bootloader address
+                    '0x8000', self.partition,            # Partition table address
+                    '0x10000', self.firmware,            # Firmware address
+                    hex(self.littlefs_addr), self.littleFS  # LittleFS address and file
+                ]
+            else:
+                command = [
+                    sys.executable, '-m', 'esptool',  # Run esptool using the Python executable
+                    '--chip', self.chip_type,
+                    '--port', self.port,
+                    '--baud', str(self.upload_speed),
+                    'write_flash',
+                    '--flash_size', str(self.chip_size),  # Set flash size to specified size
+                    '0x1000', self.bootloader,            # Bootloader address
+                    '0x8000', self.partition,            # Partition table address
+                    '0x10000', self.firmware            # Firmware address
+                ]
             self.process = subprocess.Popen(
                 command,                # Command to run
                 stdout=subprocess.PIPE, # Capture standard output
@@ -66,55 +85,15 @@ class FlashThread(QThread):
                 text=True               # Return output as string (text mode)
             )
             stdout, stderr = self.process.communicate()
-            
             error_found = False
             for line in stdout.splitlines():
                 if "error" in line.lower():  # Check for "error" in the line
                     error_found = True
                     self.update_terminal.emit(line + '\n')
             if not error_found:
-                # Step 1: Flash Bootloader, Partition Table, Firmware, and LittleFS in one batch
-                self.update_terminal.emit("Start programming... This can take up to 1 minute\n")
-                if self.littlefs_addr != 0 and self.littleFS != "":
-                    command = [
-                        sys.executable, '-m', 'esptool',  # Run esptool using the Python executable
-                        '--chip', self.chip_type,
-                        '--port', self.port,
-                        '--baud', str(self.upload_speed),
-                        'write_flash',
-                        '--flash_size', str(self.chip_size),  # Set flash size to specified size
-                        '0x1000', self.bootloader,            # Bootloader address
-                        '0x8000', self.partition,            # Partition table address
-                        '0x10000', self.firmware,            # Firmware address
-                        hex(self.littlefs_addr), self.littleFS  # LittleFS address and file
-                    ]
-                else:
-                    command = [
-                        sys.executable, '-m', 'esptool',  # Run esptool using the Python executable
-                        '--chip', self.chip_type,
-                        '--port', self.port,
-                        '--baud', str(self.upload_speed),
-                        'write_flash',
-                        '--flash_size', str(self.chip_size),  # Set flash size to specified size
-                        '0x1000', self.bootloader,            # Bootloader address
-                        '0x8000', self.partition,            # Partition table address
-                        '0x10000', self.firmware            # Firmware address
-                    ]
-                self.process = subprocess.Popen(
-                    command,                # Command to run
-                    stdout=subprocess.PIPE, # Capture standard output
-                    stderr=subprocess.PIPE, # Capture standard error
-                    text=True               # Return output as string (text mode)
-                )
-                stdout, stderr = self.process.communicate()
-                error_found = False
-                for line in stdout.splitlines():
-                    if "error" in line.lower():  # Check for "error" in the line
-                        error_found = True
-                        self.update_terminal.emit(line + '\n')
-                if not error_found:
-                    self.update_terminal.emit("Programming successfully.\n")
-                    self.program_done.emit()
+                self.update_terminal.emit("Programming successfully.\n")
+                self.program_done.emit()
+                
 
         except esptool.util.FatalError as e:
             self.update_terminal.emit(f"Fatal error while flashing: {e}")
@@ -321,7 +300,7 @@ class ESP32Flasher(QWidget):
             self.program_button.setEnabled(False)
 
     def read_partitions_table(self, partitions_bin_path):
-        self.append_terminal_output("Reading Partition Table...")
+        self.append_terminal_output("Reading Programming Data...")
         self.littlefs_address = 0
         try:
             with open(partitions_bin_path, 'rb') as file:

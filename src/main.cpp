@@ -578,7 +578,7 @@ void screen_task(void *arg){
         screen->clearDisplay();
         screen->turnOffScreen();
         setLED(CRGB::Black);
-        accel.setDataRate(LIS2DH12_POWER_DOWN);
+        if (accel_connection) accel.setDataRate(LIS2DH12_POWER_DOWN);
         digitalWrite(EN_5V, LOW);
         digitalWrite(EN_PERI, LOW);
         esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
@@ -719,24 +719,26 @@ void chargeStatusCb(void *button_handle, void *usr_data){
 
 
 void tiltCb(void *button_handle, void *usr_data){
-  LOGLN("tilt detect");
-  int16_t rawY = accel.getRawY();
-  LOGLN(rawY);
-  if (rawY > 6000){
-    if (screen_flipped){
-      screen_flipped = false;
-      // update screen orientation
-      screenWindow holder = current_screen.screen;
-      ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
-      ADD_SCREEN(holder);
-    }
-  } else if (rawY < -6000){
-    if (!screen_flipped){
-      screen_flipped = true;
-      // update screen orientation
-      screenWindow holder = current_screen.screen;
-      ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
-      ADD_SCREEN(holder);
+  if (accel_connection){
+    LOGLN("tilt detect");
+    int16_t rawY = accel.getRawY();
+    LOGLN(rawY);
+    if (rawY > 6000){
+      if (screen_flipped){
+        screen_flipped = false;
+        // update screen orientation
+        screenWindow holder = current_screen.screen;
+        ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
+        ADD_SCREEN(holder);
+      }
+    } else if (rawY < -6000){
+      if (!screen_flipped){
+        screen_flipped = true;
+        // update screen orientation
+        screenWindow holder = current_screen.screen;
+        ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
+        ADD_SCREEN(holder);
+      }
     }
   }
 }
@@ -776,26 +778,30 @@ void setup() {
    
   Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
   // start gyro
-  accel.begin();
-  accel.setDataRate(LIS2DH12_POWER_DOWN);
-  accel.setInt1(false);
-  accel.setIntPolarity(LOW);
-  accel.setInt1IA1(true);
-  accel.setInt1Threshold(40);   // about 45 degree tilt
-  accel.setInt1Duration(9);
-  accel.getInt1();
-  accel.setInt1Latch(false);
-  accel.setDataRate(LIS2DH12_ODR_400Hz);
-  accel.setInt1(true);
-  LOGLN("accelerater init");
-  delay(10);
-  int16_t rawY = accel.getRawY();
-  if (rawY > -3000){
-    screen_flipped = false;
+  accel_connection = accel.begin();
+  if (accel_connection){
+    accel.setDataRate(LIS2DH12_POWER_DOWN);
+    accel.setInt1(false);
+    accel.setIntPolarity(LOW);
+    accel.setInt1IA1(true);
+    accel.setInt1Threshold(40);   // about 45 degree tilt
+    accel.setInt1Duration(9);
+    accel.getInt1();
+    accel.setInt1Latch(false);
+    accel.setDataRate(LIS2DH12_ODR_400Hz);
+    accel.setInt1(true);
+    delay(10);
+    int16_t rawY = accel.getRawY();
+    if (rawY > -3000){
+      screen_flipped = false;
+    } else {
+      screen_flipped = true;
+    }
+    accel.setDataRate(LIS2DH12_ODR_25Hz);
   } else {
-    screen_flipped = true;
+    LOGLN("Accelerator failed to init");
   }
-  accel.setDataRate(LIS2DH12_ODR_25Hz);
+  
   esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
   device_standby = false;
   usb_connected = (digitalRead(USB_DETECT) == HIGH);
@@ -842,9 +848,11 @@ void setup() {
   charge_detect->attachPressDownEventCb(&chargeStatusCb, NULL);
   charge_detect->attachPressUpEventCb(&chargeStatusCb, NULL);
 
-  Button* tilt_detect = new Button(static_cast<gpio_num_t>(ACC_INT), false);
-  tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
-  tilt_detect->attachPressDownEventCb(&tiltCb, NULL);
+  if (accel_connection){
+    Button* tilt_detect = new Button(static_cast<gpio_num_t>(ACC_INT), false);
+    tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+    tilt_detect->attachPressDownEventCb(&tiltCb, NULL);
+  }
 
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
 

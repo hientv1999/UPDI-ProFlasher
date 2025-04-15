@@ -59,7 +59,7 @@ TimerHandle_t longPressTimer;
 TimerHandle_t autoProgTimer;
 
 bool screen_flipped = false;
-
+bool accel_connection = false;
 
 
 #endif
