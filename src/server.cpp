@@ -480,9 +480,11 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 if (num > 100) num = 100;
                 screen_brightness = num;
                 storage->updateScreenBrightness(screen_brightness);
-                screenWindow holder = current_screen.screen;
-                ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
-                ADD_SCREEN(holder);
+                if (current_screen.screen != screenWindow::UPDATE_ORIENTATION && current_screen.screen != screenWindow::UPDATE_BRIGHTNESS){
+                    screenWindow holder = current_screen.screen;
+                    ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
+                    ADD_SCREEN(holder);
+                }
                 request->send(200);
             } else {
                 request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request

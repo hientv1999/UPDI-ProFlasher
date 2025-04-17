@@ -14,6 +14,7 @@
 #include "elf_parser.hpp"
 #include "storage.hpp"
 #include "server.hpp"
+#include "buzzer.hpp"
 
 CRGB leds[1];
 SPARKFUN_LIS2DH12 accel;
@@ -61,7 +62,15 @@ void batteryLevelCallback(TimerHandle_t xTimer){
   int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
   for (int i = 0; i < levelsCount; i++) {
     if (voltage < levels[i]) {
-      battery_level = (i * 100) / levelsCount;  // Map level to percentage
+      if (charging){
+        if ((i * 100) / levelsCount > battery_level){
+          battery_level = (i * 100) / levelsCount;  // Map level to percentage
+        }
+      } else {
+        if ((i * 100) / levelsCount < battery_level){
+          battery_level = (i * 100) / levelsCount;  // Map level to percentage
+        }
+      }
       return;
     }
   }
@@ -274,6 +283,7 @@ void screen_task(void *arg){
         skip = false;
         screen->setOrientation(screen_flipped);
         long_frame = SCREEN_WIDTH/2;
+        xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::STARTUP), eSetValueWithOverwrite);
         while (long_frame > 0){
           screen->displayPointToLine(long_frame);
           long_frame -= 4;
@@ -304,6 +314,7 @@ void screen_task(void *arg){
         if (frame_usb == 0){
           frame_usb = 128;
         } 
+        xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::PLUG), eSetValueWithOverwrite);
         bool next_screen_pending = get_next_screen();
         while (frame_usb > 0 && !(next_screen_pending && (current_screen.screen == screenWindow::USB_UNPLUG))){
           if (!next_screen_pending){
@@ -341,6 +352,7 @@ void screen_task(void *arg){
         if (frame_usb >= 128){
           frame_usb = 0;
         }
+        xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::UNPLUG), eSetValueWithOverwrite);
         bool next_screen_pending = get_next_screen();
         while (frame_usb < 128 && !(next_screen_pending && (current_screen.screen == screenWindow::USB_PLUG))){
           if (!next_screen_pending){
@@ -446,8 +458,10 @@ void screen_task(void *arg){
         xLastWakeTime = xTaskGetTickCount();
         if (last_programming_status){
           setLED(CRGB::Green);
+          xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
         } else {
           setLED(CRGB::Red);
+          xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
         }
         if (engineer_mode){
           // wait until next screen
@@ -594,6 +608,72 @@ void screen_task(void *arg){
   vTaskDelete(NULL);
 }
 
+void buzzer_task(void *arg){
+  LOGLN("start buzzer task");
+  Buzzer *buzzer = new Buzzer();
+  uint32_t ulNotifiedValue;
+  float startupSFX[] = {48.25, 52.25, 55.5};
+  float successSFX[] = {48.5, 55.5};
+  float failSFX[] = {49.5, 49.5};
+  float unplugSFX[] = {48.5, 55.5};
+  float plugSFX[] = {55.5, 48.5};
+  uint8_t note;
+  TickType_t  note_duration;
+  uint8_t tempo = 60;
+  uint8_t melody_len;
+  float *melody;
+  bool renewMelody = true;
+  xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, portMAX_DELAY);
+  for (;;){
+    if (renewMelody){
+      renewMelody = false;
+      note = 0;
+      switch (static_cast<audioSFX>(ulNotifiedValue)){
+        case audioSFX::STARTUP:
+          melody = startupSFX;
+          melody_len = sizeof(startupSFX)/sizeof(float);
+        break;
+
+        case audioSFX::SUCCESS:
+          melody = successSFX;
+          melody_len = sizeof(successSFX)/sizeof(float);
+        break;
+
+        case audioSFX::FAIL:
+          melody = failSFX;
+          melody_len = sizeof(failSFX)/sizeof(float);
+        break;
+
+        case audioSFX::UNPLUG:
+          melody = unplugSFX;
+          melody_len = sizeof(unplugSFX)/sizeof(float);
+        break;
+
+        case audioSFX::PLUG:
+          melody = plugSFX;
+          melody_len = sizeof(plugSFX)/sizeof(float);
+        break;
+      }
+    }
+    note_duration = buzzer->play(melody[note], buzzer_volume);
+    note++;
+    if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, note_duration/tempo*0.95) == pdTRUE){
+      // audio switch before finish
+      renewMelody = true;
+    }
+    buzzer->stop();
+    if (!renewMelody){
+      if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, note_duration/tempo*0.05) == pdTRUE){
+        // audio switch before finish
+        renewMelody = true;
+      }
+      if (note == melody_len){
+        xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, portMAX_DELAY);
+      }
+    }
+  }
+  vTaskDelete(NULL);
+}
 void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen.screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
@@ -723,24 +803,29 @@ void tiltCb(void *button_handle, void *usr_data){
     LOGLN("tilt detect");
     int16_t rawY = accel.getRawY();
     LOGLN(rawY);
+    bool trigger_flip = false;
     if (rawY > 6000){
       if (screen_flipped){
         screen_flipped = false;
-        // update screen orientation
-        screenWindow holder = current_screen.screen;
-        ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
-        ADD_SCREEN(holder);
+        trigger_flip = true;
+        
       }
     } else if (rawY < -6000){
       if (!screen_flipped){
         screen_flipped = true;
-        // update screen orientation
+        trigger_flip = true;
+      }
+    }
+    if (trigger_flip){
+      // update screen orientation
+      if (current_screen.screen != screenWindow::UPDATE_ORIENTATION && current_screen.screen != screenWindow::UPDATE_BRIGHTNESS){
         screenWindow holder = current_screen.screen;
         ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
         ADD_SCREEN(holder);
       }
     }
   }
+  
 }
 
 void setup() {
@@ -749,12 +834,13 @@ void setup() {
   pinMode(UPDI_EN, OUTPUT);
   pinMode(EN_PERI, OUTPUT);
   pinMode(EN_5V, OUTPUT);
+  pinMode(BUZZER, OUTPUT);
   pinMode(BATT_FULL, INPUT);
   pinMode(BATT_ADC, INPUT);
   pinMode(PROG_BTN, INPUT_PULLUP);
   pinMode(PROG_AUTO, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT_PULLUP);
-  digitalWrite(EN_PERI, HIGH);
+  digitalWrite(EN_PERI, HIGH);    // enable peripherals
   digitalWrite(EN_5V, LOW);       // start at low voltage
   LOGLN("--------------");
   storage = new Storage();
@@ -806,7 +892,29 @@ void setup() {
   device_standby = false;
   usb_connected = (digitalRead(USB_DETECT) == HIGH);
   charging = (digitalRead(BATT_FULL) == LOW);
-  batteryLevelCallback(NULL);
+  // get first batt level
+  int adcTotal = 0;
+  for (int i = 0; i < 10; i++) {
+      adcTotal += analogRead(BATT_ADC);
+      vTaskDelay(10);  // Small delay for stable readings
+  }
+  float voltage = adcTotal / 10.0 * 3.3 / 4095 * 15.1 / 10;
+  const float* levels = charging ? battLevelsCharging : battLevels;
+  int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
+  if (voltage >= levels[levelsCount-1]){
+    if (charging){
+      battery_level = 90;
+    } else {
+      battery_level = 100;  // Fully charged
+    }
+  } else {
+    for (int i = 0; i < levelsCount; i++) {
+      if (voltage < levels[i]) {
+        battery_level = (i * 100) / levelsCount;  // Map level to percentage
+        break;
+      }
+    }
+  }
   if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
     device_standby = true;
     if (usb_connected){
@@ -853,9 +961,9 @@ void setup() {
     tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
     tilt_detect->attachPressDownEventCb(&tiltCb, NULL);
   }
-
+  
+  xTaskCreate(buzzer_task, "buzzer_task", 4096, NULL, 2, &buzzer_taskTH);
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
-
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
   ADD_SCREEN(screenWindow::PROCESSING_FILES);
   wifi_mode = false;

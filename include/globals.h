@@ -37,6 +37,7 @@ uint8_t screen_brightness = DEFAULT_BRIGHTNESS;
 uint8_t sleep_timer = DEFAULT_SLEEP_TIMER;
 bool HV_mode = false;
 uint16_t auto_prog_timer_ms = AUTO_PROGRAM_DELAY_MS;
+uint8_t buzzer_volume = DEFAULT_BUZZER_VOLUME;  // 10 levels
 
 bool last_programming_status = true;
 
@@ -48,6 +49,7 @@ bool ignore_usbUnplug = false;
 
 TaskHandle_t programming_taskTH;
 TaskHandle_t screen_taskTH;
+TaskHandle_t buzzer_taskTH;
 
 bool long_press = false;
 screen_t current_screen;
