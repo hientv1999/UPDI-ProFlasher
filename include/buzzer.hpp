@@ -6,6 +6,7 @@
 class Buzzer{
     private:
         void floatToNote(float value, note_t &note, uint8_t &octave, float &note_ratio);
+        void ledcWriteNote_customized(uint8_t chan, note_t note, uint8_t octave, uint8_t volume);
         const static uint8_t tempo = 60;
     public:
         explicit Buzzer(){
