@@ -59,7 +59,7 @@ class FlashThread(QThread):
                     '--chip', self.chip_type,
                     '--port', self.port,
                     '--baud', str(self.upload_speed),
-                    'merge_bin',
+                    'write_flash',
                     '--flash_size', str(self.chip_size),  # Set flash size to specified size
                     '0x1000', self.bootloader,            # Bootloader address
                     '0x8000', self.partition,            # Partition table address
@@ -300,7 +300,7 @@ class ESP32Flasher(QWidget):
             self.program_button.setEnabled(False)
 
     def read_partitions_table(self, partitions_bin_path):
-        self.append_terminal_output("Reading Programming Data...")
+        self.append_terminal_output("Loading Program Data...")
         self.littlefs_address = 0
         try:
             with open(partitions_bin_path, 'rb') as file:

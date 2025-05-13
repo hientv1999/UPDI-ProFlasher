@@ -875,12 +875,13 @@ void chargeStatusCb(void *button_handle, void *usr_data){
 void sdcardPlugcb(void *button_handle, void *usr_data){
   if (!sdcard_plug){
     sdcard_plug = true;
+    LOGLN("sdcard plug");
     // xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
   }
 }
 
 void sdcardUnplugcb(void *button_handle, void *usr_data){
-  
+  LOGLN("sdcard unplug");
 }
 
 void tiltCb(void *button_handle, void *usr_data){
@@ -980,6 +981,7 @@ void setup() {
   device_standby = false;
   usb_connected = (digitalRead(USB_DETECT) == HIGH);
   charging = (digitalRead(BATT_FULL) == LOW);
+  sdcard_plug = (digitalRead(CARD_DETECT) == LOW);
   // get first batt level
   int adcTotal = 0;
   for (int i = 0; i < 10; i++) {

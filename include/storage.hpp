@@ -25,6 +25,7 @@ class Storage {
         Preferences preferences;
     public:
         explicit Storage(){
+            vTaskDelay(10);
             // Mount LittleFS
             if (!LittleFS.begin(true)) {
                 LOGLN("An Error has occurred while mounting LittleFS");
