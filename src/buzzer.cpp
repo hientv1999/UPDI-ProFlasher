@@ -90,19 +90,6 @@ void Buzzer::stop(){
     ledcDetachPin(BUZZER);
 }
 
-
-/* ADD this function to esp32-hal-ledc library*/
-// void ledcWriteNote_customized(uint8_t chan, note_t note, uint8_t octave, uint8_t volume){
-//     const uint16_t noteFrequencyBase[12] = {
-//     //   C        C#       D        Eb       E        F       F#        G       G#        A       Bb        B
-//         4186,    4435,    4699,    4978,    5274,    5588,    5920,    6272,    6645,    7040,    7459,    7902
-//     };
-//     double noteFreq =  (double)noteFrequencyBase[note] / (double)(1 << (8-octave));
-//     _ledcSetupTimerFreq(chan, noteFreq, 10);
-//     ledcWrite(chan, volume*10.23);
-// }
-
-/* OR THIS */
 void Buzzer::ledcWriteNote_customized(uint8_t chan, note_t note, uint8_t octave, uint8_t volume){
     const uint16_t noteFrequencyBase[12] = {
     //   C        C#       D        Eb       E        F       F#        G       G#        A       Bb        B

@@ -6,6 +6,7 @@ ELF_parser* Website::elf_parser;
 void (*Website::eventCallback)(ServerEvent event);
 void (*Website::sleepCallback)(TimerHandle_t xTimer);
 TimerHandle_t Website::processDNSRequestTimer;
+char Website::localIPURL[MAX_IP_LEN+10];
 
 void Website::handleWiFiEvent(WiFiEvent_t event) {
     switch (event) {
@@ -43,13 +44,12 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
 
     JsonArray firmware_list = doc["firmwareArray"].to<JsonArray>();
     for (int i = 0; i < firmwareCount; i++) {
-        // esp_task_wdt_reset();
+        esp_task_wdt_reset();
         JsonObject firmwareItem = firmware_list.add<JsonObject>();
 
-        String chipName;
+        char chipName[MAX_CHIP_NAME];
         size_t hexSize, eepSize;
-        storage->listFirmware();
-        storage->getFirmwareInfo(firmwareList[i], hexSize, eepSize, chipName);
+        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName);
         firmwareItem["fileName"] = firmwareList[i];   // File name
         firmwareItem["hexSize"] = hexSize;            // .hex size
         firmwareItem["eepSize"] = eepSize;            // .eep size
@@ -57,7 +57,11 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     }
 
     storage->getUsage(usedSpace, totalSpace);
-    doc["selectedFirmware"] = storage->getSelectedFileName();
+    if (strcmp(selected_fw_name, "") == 0) {
+        doc["selectedFirmware"] = "None";             // Default if not set
+    } else {
+        doc["selectedFirmware"] = selected_fw_name;    // Selected firmware name
+    }
     doc["usedSpace"] = usedSpace;
     doc["totalSpace"] = totalSpace;
     doc["engineerMode"] = engineer_mode;
@@ -79,7 +83,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     static bool errorSent = false;
     static size_t file_size = 0;
     // Handle file upload
-    String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));;
+    String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));
     if (index == 0) {
         upload_perc = 0;
         hexUsage = 0;
@@ -98,7 +102,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         } 
-        bool isUnique = storage->isFirmwareNameUnique(firmwareName);
+        bool isUnique = storage->isFirmwareNameUnique(firmwareName.c_str());
         if (!isUnique) {
             // If the file already exists, send an error response
             request->send(400, "application/json", "{\"error\":\"File already existed\"}");
@@ -129,7 +133,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // write data to storage
     if (len) {
         if (hexUsage + len > UPDI_BUFFER_SIZE){
-            storage->writeChunkFirmwareFile(firmwareName, ELF_FILE, updiBuffer, hexUsage);
+            storage->writeChunkFirmwareFile(firmwareName.c_str(), ELF_FILE, updiBuffer, hexUsage);
             hexUsage = 0;
             LOGF("%d / %d bytes\n", index+len, file_size);
         }
@@ -140,7 +144,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (hexUsage > 0){
-            storage->writeChunkFirmwareFile(firmwareName, ELF_FILE, updiBuffer, hexUsage);
+            storage->writeChunkFirmwareFile(firmwareName.c_str(), ELF_FILE, updiBuffer, hexUsage);
             hexUsage = 0;
         }
         upload_perc = 100;
@@ -148,17 +152,17 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         JsonDocument doc;
         // Interpret the ELF
         ADD_SCREEN(screenWindow::PROCESSING_FILES);
-        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName);
+        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName.c_str());
         if (!elf_parser->parseELF()){
             hexUsage = 0;
             eepUsage = 0;
             doc["error"] = "Uploaded file data is broken";
-            storage->deleteFirmware(firmwareName);
+            storage->deleteFirmware(firmwareName.c_str());
         } else {
-            storage->cleanELF(firmwareName);
+            storage->cleanELF(firmwareName.c_str());
         }
         
-        storage->listFirmware();
+        storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = firmwareName;
         doc["hexSize"] = hexUsage;           // .hex size
@@ -230,8 +234,6 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
     }
 }
 
-String localIPURL;
-
 void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHandle_t xTimer)){
     eventCallback = wifi_cb;
     sleepCallback = sleep_cb;
@@ -252,8 +254,8 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
     // Attach WiFi event handler for client connection
     WiFi.onEvent(handleWiFiEvent);
 
-    localIP = WiFi.softAPIP().toString();  // Get the IP address of ESP32 in AP mode
-    localIPURL = "http://" + localIP;
+    snprintf(localIP, MAX_IP_LEN, "%u.%u.%u.%u", local_IP[0], local_IP[1], local_IP[2], local_IP[3]); 
+    snprintf(localIPURL, MAX_IP_LEN, "http://%s", localIP);
 
     // Disable AMPDU RX on the ESP32 WiFi to fix a bug on Android
 	esp_wifi_stop();
@@ -327,8 +329,11 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             // Check if the required parameters exist
             if (doc["del"].is<String>() && doc["sel"].is<String>()) {
                 // Get the parameters from the JSON
-                String deletedFileName = doc["del"];
-                String selectedFileName = doc["sel"];
+                char deletedFileName[MAX_FIRMWARE_NAME];
+                char selectedFileName[MAX_FIRMWARE_NAME];
+                // Extract the file names from the JSON document
+                strcpy(deletedFileName, doc["del"]);
+                strcpy(selectedFileName, doc["sel"]);
                 storage->deleteFirmware(deletedFileName);
                 storage->updateSelectedFirmware(selectedFileName);
                 // Prepare the JSON response
@@ -362,8 +367,13 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             // Check if the required parameters exist
             if (doc["sel"].is<String>()) {
                 // Get the parameters from the JSON
-                String selectedFileName = doc["sel"];
-                storage->updateSelectedFirmware(selectedFileName);
+                strcpy(selected_fw_name, doc["sel"]);
+                for (int i=0; i<firmwareCount; i++){
+                    if (strcmp(selected_fw_name, firmwareList[i]) == 0){
+                        selected_fw_id = i;
+                    }
+                }
+                storage->updateSelectedFirmware(selected_fw_name);
                 String response;
                 serializeJson(doc, response);
                 request->send(200, "application/json", response);
@@ -552,12 +562,18 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             // Check if the required parameters exist
             if (doc["name"].is<String>()) {
                 // Get the parameters from the JSON
-                String name = doc["name"];
-                if (name != ""){
-                    if (name.length() > MAX_DEVICE_NAME_LEN){
+                const char* name = doc["name"];
+                // Check if the name is not empty
+                if (name != nullptr && strlen(name) > 0) {
+                    if (strlen(name) > MAX_DEVICE_NAME_LEN) {
+                        // If the name length exceeds MAX_DEVICE_NAME_LEN, send an error response
                         request->send(400, "application/json", "{\"error\":\"Maximum device name is 32 characters\"}"); // 400 Bad Request
                     } else {
-                        deviceName = name;
+                        // Copy the name to the deviceName char array, ensuring null termination
+                        strncpy(deviceName, name, MAX_DEVICE_NAME_LEN - 1);
+                        deviceName[MAX_DEVICE_NAME_LEN - 1] = '\0';  // Null-terminate the string
+
+                        // Update the device name in storage
                         storage->updateDeviceName(deviceName);
                     }
                 }

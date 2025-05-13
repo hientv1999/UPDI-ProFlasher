@@ -9,7 +9,7 @@
 
 #define DEVICE_NAME_DEFAULT     "UPDI-ProFlasher"
 
-#define WIFI_PASS               "SureGrip"
+#define WIFI_PASS               "Fun@Bailey123"
 #define WIFI_CHANNEL            1
 #define MAX_CLIENT              1           /// only 1 device connect to the WiFi at anytime
 
@@ -62,11 +62,12 @@
 
 #define MAX_FIRMWARE_COUNT  100
 #define MAX_FIRMWARE_NAME   32
+#define MAX_ELF_FILE_NAME   (MAX_FIRMWARE_NAME+5)
 #define MAX_CHIP_NAME       128
 #define MAX_SECTION_NAME    64
 
 #define MAX_DEVICE_NAME_LEN 32
-
+#define MAX_IP_LEN          16
 
 
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};

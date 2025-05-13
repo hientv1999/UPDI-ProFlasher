@@ -135,13 +135,13 @@ void programming_task(void *arg){
   LOGLN("start programming task");
   setLED(CRGB::White);
   Serial2.setPins(RX_UDPI, TX_UPDI);
-  Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, firmwareName);
+  Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, selected_fw_name);
   avrprog->setUPDI(&Serial2, 921600, UPDI_EN);
   last_programming_status = false;
   while(!last_programming_status){
     LOGLN("------------------------------");
     LOG("Firmware ");
-    LOGLN(firmwareName);
+    LOGLN(selected_fw_name);
     // check UPDI connection
     ADD_PROGRAM_SCREEN(0);
     LOG(" - Checking UPDI connection...");
@@ -182,7 +182,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(2);
     // Signature checking with image
     LOG(" - Checking signature...");
-    if (expectedChipName == String(device->longname)) {
+    if (strcmp(expectedChipName, device->longname) == 0) {
       LOG("Failed!");
       LOGF("This chip is %s. The firmware is for %s", device->longname, expectedChipName);
       ADD_FINISH_SCREEN(2);
@@ -291,7 +291,7 @@ void screen_task(void *arg){
         }
         while (long_frame <= SCREEN_HEIGHT/2+4){
           screen->clearDisplay();
-          screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+          screen->printScrollVerticalTextInRestrictedArea(deviceName, 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->displayLineToRect(long_frame);
           long_frame += 4;
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -299,7 +299,7 @@ void screen_task(void *arg){
         frame = 0;
         while (frame <= 150 && !skip && !wifi_mode){
           frame ++;
-          screen->printScrollVerticalTextInRestrictedArea(deviceName.c_str(), 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+          screen->printScrollVerticalTextInRestrictedArea(deviceName, 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -395,14 +395,14 @@ void screen_task(void *arg){
       case screenWindow::SWITCH_FIRMWARE:
         while (!get_next_screen()){
           screen->showStatusBar();
-          screen->printScrollHorizontalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 24+(CHAR_HEIGHT)/2, cursor1);
-          screen->printScrollHorizontalTextInRestrictedArea((String(selected_firmware+1) + "/" + String(firmwareCount)).c_str() , 0, SCREEN_WIDTH, 40+(CHAR_HEIGHT)/2, cursor1);  
+          screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 24+(CHAR_HEIGHT)/2, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea((String(selected_fw_id+1) + "/" + String(firmwareCount)).c_str() , 0, SCREEN_WIDTH, 40+(CHAR_HEIGHT)/2, cursor1);  
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         if (current_screen.screen == screenWindow::READY_TO_PROGRAM){
-          storage->updateSelectedFirmware(firmwareName);
-          storage->getFirmwareInfo(firmwareName, hexUsage, eepUsage, expectedChipName);
+          storage->updateSelectedFirmware(selected_fw_name);
+          storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
         }
       break;
 
@@ -411,11 +411,11 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->showStatusBar();
           if (engineer_mode){
-            screen->printScrollHorizontalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
-            screen->printScrollHorizontalTextInRestrictedArea(expectedChipName.c_str() , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
+            screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
+            screen->printScrollHorizontalTextInRestrictedArea(expectedChipName , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
             screen->printScrollHorizontalTextInRestrictedArea((".hex: " + formatWithColons(hexUsage) + " bytes | .epp: " + formatWithColons(eepUsage) + " bytes").c_str() , 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor3);
           } else {
-            screen->printScrollVerticalTextInRestrictedArea(firmwareName.c_str() , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           }
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -488,7 +488,7 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->displayWiFi(frame);
-          screen->printScrollHorizontalTextInRestrictedArea(deviceName.c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/4, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea(deviceName, 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/4, cursor1);
           screen->printScrollHorizontalTextInRestrictedArea(WIFI_PASS, 48, SCREEN_WIDTH, 16+3*(SCREEN_HEIGHT-16)/4, cursor2);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -515,7 +515,7 @@ void screen_task(void *arg){
         while(!check_next_screen()){
           screen->showStatusBar();
           screen->displayLoading(frame);
-          screen->printScrollHorizontalTextInRestrictedArea(localIP.c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea(localIP, 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -674,6 +674,79 @@ void buzzer_task(void *arg){
   }
   vTaskDelete(NULL);
 }
+
+void storage_task(void *arg){
+  ADD_SCREEN(screenWindow::PROCESSING_FILES);
+  // read saved firmware files
+  ELF_parser *elf = new ELF_parser(storage);
+  storage->listFirmware(firmwareList, &firmwareCount);
+  LOGF("There are %d firmware(s)", firmwareCount);
+  // decode any firmware if they are not, remove any corrupted firmware
+  for (int i=0; i<firmwareCount; i++){
+    if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
+      LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
+      elf->loadFile(FIRMWARE_FOLDER, firmwareList[i]);
+      elf->parseELF();
+      storage->cleanELF(firmwareList[i]);
+    } else {
+      if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
+        LOGF("Firmware %s data corrupted\n", firmwareList[i]);
+        storage->deleteFirmware(firmwareList[i]);
+        LOGF("Deleted firmware %s\n", firmwareList[i]);
+      }
+    }
+  }
+  storage->listFirmware(firmwareList, &firmwareCount);
+  // load selected firmware data
+  if (firmwareCount > 0){
+    if (storage->getSelectedFileName(selected_fw_name)){
+      // no firmware hasn't been selected. Choose 1st of the list for now
+      selected_fw_id = 0;
+      strcpy(selected_fw_name, firmwareList[0]);
+      storage->updateSelectedFirmware(selected_fw_name);
+    } else {
+      for (int i=0; i<firmwareCount; i++){
+        if (strcmp(selected_fw_name, firmwareList[i]) == 0){
+          selected_fw_id = i;
+        }
+      }
+    }
+    if (storage->isFirmwareExistAndDecoded(selected_fw_name)){
+      LOG("\nOpening file ");
+      LOGLN(selected_fw_name);  
+      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
+      LOGF("This firmware is for %s\n", expectedChipName);
+      LOGF("Hex size: %d\n", hexUsage);
+      LOGF("Eep size: %d\n\n", eepUsage);
+      device_ready = true;
+    }
+  }
+  if (!device_ready){
+    wifi_mode = true;
+  }
+  while (current_screen.screen == screenWindow::WELCOME && !skip){
+    vTaskDelay(pdMS_TO_TICKS(50));
+  }
+  // device ready
+  if (wifi_mode){
+    LOGLN("Initializing website");
+    Website* website = new Website(storage, elf);
+    website->start(serverEvent, sleepTimerCallback);
+    setLED(CRGB::Yellow);
+    // WiFi mode
+    ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
+  } else {
+    // programmer mode
+    LOGLN("ready to program");
+    if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
+    ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+  }
+  // for(;;){
+  //   vTaskDelay(pdMS_TO_TICKS(50));
+  // }
+  vTaskDelete(NULL);
+}
+
 void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen.screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
@@ -708,8 +781,8 @@ void endProgCb(void *button_handle, void *usr_data){
         if(current_screen.screen != screenWindow::WELCOME){
           if (switch_fw){
             LOGLN("next firmware");
-            selected_firmware = (selected_firmware + 1) % firmwareCount;
-            firmwareName = String(firmwareList[selected_firmware]);
+            selected_fw_id = (selected_fw_id + 1) % firmwareCount;
+            strcpy(selected_fw_name, firmwareList[selected_fw_id]);
           } else {
             if (!enter_prog){
               if (current_screen.screen == screenWindow::FINISH_PROGRAM){
@@ -797,6 +870,16 @@ void chargeStatusCb(void *button_handle, void *usr_data){
   xTimerStart(chargeStatusTimer, 0);
 }
 
+void sdcardPlugcb(void *button_handle, void *usr_data){
+  if (!sdcard_plug){
+    sdcard_plug = true;
+    // xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+  }
+}
+
+void sdcardUnplugcb(void *button_handle, void *usr_data){
+  
+}
 
 void tiltCb(void *button_handle, void *usr_data){
   if (accel_connection){
@@ -840,8 +923,10 @@ void setup() {
   pinMode(PROG_BTN, INPUT_PULLUP);
   pinMode(PROG_AUTO, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT_PULLUP);
+  pinMode(CARD_DETECT, INPUT_PULLUP);
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
   digitalWrite(EN_5V, LOW);       // start at low voltage
+  OFF_UPDI();
   LOGLN("--------------");
   storage = new Storage();
   LOGLN(deviceName);
@@ -852,7 +937,7 @@ void setup() {
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, batteryLevelCallback);
   chargeStatusTimer = xTimerCreate("Charge Timer", pdMS_TO_TICKS(CHARGE_STATUS_TIMER_PERIOD_MS), pdFALSE, (void *) 0, chargeStatusCallback);  
   longPressTimer = xTimerCreate("Btn Timer", pdMS_TO_TICKS(LONG_PRESS_TIMER_MS), pdFALSE, (void *) 0, longPressCallback);  
-  autoProgTimer = xTimerCreate("Auto Prog Tier", pdMS_TO_TICKS(auto_prog_timer_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
+  autoProgTimer = xTimerCreate("Auto Prog Timer", pdMS_TO_TICKS(auto_prog_timer_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
   xTimerStart(battLevelTimer, 0);
 
   screenQueue = xQueueCreate(10, sizeof(screen_t));
@@ -956,6 +1041,11 @@ void setup() {
   charge_detect->attachPressDownEventCb(&chargeStatusCb, NULL);
   charge_detect->attachPressUpEventCb(&chargeStatusCb, NULL);
 
+  Button* sdcard_detect = new Button(static_cast<gpio_num_t>(CARD_DETECT), false);
+  sdcard_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  sdcard_detect->attachPressDownEventCb(&sdcardPlugcb, NULL);
+  sdcard_detect->attachPressUpEventCb(&sdcardUnplugcb, NULL);
+
   if (accel_connection){
     Button* tilt_detect = new Button(static_cast<gpio_num_t>(ACC_INT), false);
     tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
@@ -965,101 +1055,9 @@ void setup() {
   xTaskCreate(buzzer_task, "buzzer_task", 4096, NULL, 2, &buzzer_taskTH);
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
-  ADD_SCREEN(screenWindow::PROCESSING_FILES);
+  xTaskCreate(storage_task, "storage_task", 16384, NULL, 2, &storage_taskTH);
   wifi_mode = false;
   skip = false;
-  // read saved firmware files
-  ELF_parser *elf = new ELF_parser(storage);
-  bool noFirmwareFound = false;
-  if (storage->listFirmware()){
-    if (firmwareCount > 0){
-      // decode any firmware if they are not
-      for (int i=0; i<firmwareCount; i++){
-        if (storage->isFirmwareExistAndNotDecoded(String(firmwareList[i]))){
-          LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
-          elf->loadFile(FIRMWARE_FOLDER, String(firmwareList[i]));
-          elf->parseELF();
-          storage->cleanELF(String(firmwareList[i]));
-        }
-      }
-      firmwareName = storage->getSelectedFileName();
-      if (firmwareName == ""){
-        // no firmware hasn't been selected. Choose 1st of the list for now
-        selected_firmware = 0;
-        firmwareName = String(firmwareList[0]);
-        storage->updateSelectedFirmware(firmwareName);
-      } else {
-        for (int i=0; i<firmwareCount; i++){
-          if (firmwareName == String(firmwareList[i])){
-            selected_firmware = i;
-          }
-        }
-      }
-      // ensure firmware is valid
-      for(;;){
-        if (storage->isFirmwareExistAndDecoded(firmwareName)){
-          LOGLN("Firmware is decoded");
-          break;
-        }
-        LOGF("Selected firmware %s doesn't exist or corrupted\n", firmwareName.c_str());
-        // move on next firmware
-        storage->deleteFirmware(firmwareName);
-        LOGF("Deleted firmware %s\n", firmwareName);
-        // reload firmware list
-        if (!storage->listFirmware()){
-          LOGLN("Unexpected error when opening firmware folder");
-          noFirmwareFound = true;
-          break;
-        } else {
-          if (firmwareCount == 0){
-            LOGLN("No firmware found");
-            noFirmwareFound = true;
-          }
-        }
-        firmwareName = String(firmwareList[0]);
-        storage->updateSelectedFirmware(firmwareName);
-        LOG("\nOpening file ");
-        LOGLN(firmwareName);  
-      }
-    } else {
-      noFirmwareFound = true;
-      LOGLN("No firmware found");
-    }
-  } else {
-    noFirmwareFound = true;
-    LOGLN("Unexpected error when opening firmware folder");
-  }
-  if (!noFirmwareFound){
-    LOG("\nOpening file ");
-    LOGLN(firmwareName);  
-    storage->getFirmwareInfo(firmwareName, hexUsage, eepUsage, expectedChipName);
-    LOGF("This firmware is for %s\n", expectedChipName.c_str());
-    LOGF("Hex size: %d\n", hexUsage);
-    LOGF("Eep size: %d\n\n", eepUsage);
-    device_ready = true;
-  }
-  // device ready
-  if (!device_ready){
-    wifi_mode = true;
-  }
-  
-  ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
-  while (current_screen.screen == screenWindow::WELCOME && !skip){
-    vTaskDelay(pdMS_TO_TICKS(50));
-  }
-  OFF_UPDI();
-  if (wifi_mode) {
-    LOGLN("Initializing website");
-    Website* website = new Website(storage, elf);
-    website->start(serverEvent, sleepTimerCallback);
-    setLED(CRGB::Yellow);
-    // WiFi mode
-    ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
-  } else {
-    // programmer mode
-    LOGLN("ready to program");
-    if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
-  }
   vTaskDelete(NULL);
 }
 

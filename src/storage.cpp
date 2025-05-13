@@ -1,25 +1,28 @@
 #include "storage.hpp"
 
-bool Storage::folderExists(const String folderName){
-    return LittleFS.exists("/" + folderName);
+bool Storage::folderExists(const char* folderName) {
+    char path[MAX_FIRMWARE_NAME+2];
+    snprintf(path, sizeof(path), "/%s", folderName);
+    return LittleFS.exists(path);
 }
 
-void Storage::createFolder(const String folderName){
-    // Create the folder
-    if (LittleFS.mkdir("/" + folderName)) {
+void Storage::createFolder(const char* folderName) {
+    char path[MAX_FIRMWARE_NAME+2];
+    snprintf(path, sizeof(path), "/%s", folderName);
+
+    if (LittleFS.mkdir(path)) {
         LOGF("Folder '%s' created successfully\n", folderName);
     } else {
         LOGF("Failed to create folder '%s'\n", folderName);
     }
 }
 
-bool Storage::fileExistsAndNonEmpty(const String filePath) {
+bool Storage::fileExistsAndNonEmpty(const char* filePath) {
     return LittleFS.exists(filePath);
 }
 
-bool Storage::listFirmware() {
-    firmwareCount = 0;
-
+void Storage::listFirmware(char fw_list[][MAX_FIRMWARE_NAME+1], uint8_t* fw_count) {
+    *fw_count = 0;
     // Open the directory
     if (!LittleFS.exists("/" + String(FIRMWARE_FOLDER))) {
         // create folder
@@ -34,36 +37,37 @@ bool Storage::listFirmware() {
 
     // Iterate over the entries in the folder
     File file = root.openNextFile();
-    while (file && firmwareCount < MAX_FIRMWARE_COUNT) {
+    while (file && *fw_count < MAX_FIRMWARE_COUNT) {
         // Check if the entry is a directory
         if (file.isDirectory() && strcmp(FIRMWARE_FOLDER, file.name()) != 0) {
             // Add folder name to the list
-            strcpy(firmwareList[firmwareCount], file.name());
-            (firmwareCount)++;
+            strcpy(fw_list[*fw_count], file.name());
+            (*fw_count)++;
         }
 
         // Move to the next file/folder
         file = root.openNextFile();
     }
-    return true;
 }
 
-bool Storage::isFirmwareNameUnique(const String fileName){
-    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+bool Storage::isFirmwareNameUnique(const char* fileName) {
+    char fullPath[MAX_FIRMWARE_NAME+5];
+    snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fileName);
     if (LittleFS.exists(fullPath)) {
-        LOGF("File %s already exists in firmware folder\n", fullPath.c_str());
-        return false; // File already exists, so it's not unique
+        LOGF("File %s already exists in firmware folder\n", fullPath);
+        return false;
     }
     return true;
 }
 
-void Storage::updateSelectedFirmware(const String fileName){
-    LOGF("update selected fileware to %s\n", fileName.c_str());
+void Storage::updateSelectedFirmware(const char* fileName) {
+    LOGF("update selected firmware to %s\n", fileName);
     preferences.putString(SELECTED_FIRMWARE, fileName);
 }
 
-String Storage::getSelectedFileName(){
-    return preferences.getString(SELECTED_FIRMWARE, "");
+bool Storage::getSelectedFileName(char* buffer) {
+    size_t len = preferences.getString(SELECTED_FIRMWARE, buffer, MAX_FIRMWARE_NAME);
+    return len > 0; // True if something was retrieved
 }
 
 
@@ -92,124 +96,122 @@ void Storage::updateSleepTimer(const uint8_t b){
     preferences.putChar(SLEEP_TIMER, b);
 }
 
-void Storage::updateDeviceName(const String device_name){
-    LOGF("update device name to %s\n", device_name.c_str());
+void Storage::updateDeviceName(const char* device_name) {
+    LOGF("update device name to %s\n", device_name);
     preferences.putString(DEVICE_NAME, device_name);
 }
 
-bool Storage::deleteFirmware(const String fileName){
-    String fullPath = "/" + String(FIRMWARE_FOLDER) + "/" + fileName;
+bool Storage::deleteFirmware(const char* fileName) {
+    char fullPath[MAX_FIRMWARE_NAME+5];
+    snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fileName);
 
     File dir = LittleFS.open(fullPath);
     if (!dir || !dir.isDirectory()) {
         LOGLN("Failed to open folder or not a directory");
-        return false;  // If the folder is invalid, return false
+        return false;
     }
 
-    // Iterate through all the files in the folder
     File file = dir.openNextFile();
     while (file) {
-        String current_fileName = file.name();
-        LOGF("Deleting file: %s\n", current_fileName);
+        const char* currentFileName = file.name();
+        LOGF("Deleting file: %s\n", currentFileName);
         file.close();
-        LittleFS.remove(fullPath + "/" + current_fileName);  // Manually delete each file
 
-        // Move to the next file in the folder
+        char filePath[MAX_FIRMWARE_NAME+30];
+        snprintf(filePath, sizeof(filePath), "%s/%s", fullPath, currentFileName);
+        LittleFS.remove(filePath);
+
         file = dir.openNextFile();
     }
+
     if (!LittleFS.rmdir(fullPath)) {
-        LOGF("Failed to delete folder: %s\n", fullPath.c_str());
-        return false;  // If folder deletion fails, return false
+        LOGF("Failed to delete folder: %s\n", fullPath);
+        return false;
     }
-    // Return success once all files are deleted
+
     return true;
 }
 
-bool Storage::isFirmwareExistAndDecoded(const String fileName) {
-    String folderPath = "/firmware/" + fileName + "/";
+bool Storage::isFirmwareExistAndDecoded(const char* fileName) {
+    char folderPath[MAX_FIRMWARE_NAME+20];
+    snprintf(folderPath, sizeof(folderPath), "/firmware/%s/", fileName);
 
-    // Define the file paths for HEX_FILE, EEP_FILE, and CHIP_FILE
-    String hexFile = folderPath + HEX_FILE;
-    String eepFile = folderPath + EEP_FILE;
-    String chipFile = folderPath + CHIP_FILE;
-    
-    // Check if HEX_FILE exists and is non-empty
+    char hexFile[MAX_FIRMWARE_NAME+30];
+    char eepFile[MAX_FIRMWARE_NAME+30];
+    char chipFile[MAX_FIRMWARE_NAME+30];
+
+    snprintf(hexFile, sizeof(hexFile), "%s%s", folderPath, HEX_FILE);
+    snprintf(eepFile, sizeof(eepFile), "%s%s", folderPath, EEP_FILE);
+    snprintf(chipFile, sizeof(chipFile), "%s%s", folderPath, CHIP_FILE);
+
     if (!fileExistsAndNonEmpty(hexFile)) {
         return false;
     }
 
-    // Check if EEP_FILE exists and is non-empty
     if (!fileExistsAndNonEmpty(eepFile)) {
         return false;
     }
 
-    // Check if CHIP_FILE exists and is non-empty
     if (!fileExistsAndNonEmpty(chipFile)) {
         return false;
     }
 
-    // All files exist and are non-empty
     return true;
 }
 
-bool Storage::isFirmwareExistAndNotDecoded(const String fileName){
-    String folderPath = "/firmware/" + fileName + "/";
-
-    String elfFile = folderPath + ELF_FILE;
-    
+bool Storage::isFirmwareExistAndNotDecoded(const char* fileName) {
+    char folderPath[MAX_FIRMWARE_NAME+20];
+    snprintf(folderPath, sizeof(folderPath), "/firmware/%s/", fileName);
+    char elfFile[MAX_FIRMWARE_NAME+30];
+    snprintf(elfFile, sizeof(elfFile), "%s%s", folderPath, ELF_FILE);
     return fileExistsAndNonEmpty(elfFile);
-    
 }
+void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eepSize, char* chipName) {
+    *hexSize = 0;
+    *eepSize = 0;
+    chipName[0] = '\0';
 
-void Storage::getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName) {
-    hexSize = 0;
-    eepSize = 0;
-    chipName = "";
+    char path[MAX_FIRMWARE_NAME+30];
 
-    // File paths for HEX_FILE, EEP_FILE, and CHIP_FILE inside the provided folder
-    String hexPath = "/firmware/" + fileName + "/" + HEX_FILE;
-    String eepPath = "/firmware/" + fileName + "/" + EEP_FILE;
-    String chipPath = "/firmware/" + fileName + "/" + CHIP_FILE;
-
-    // Open HEX_FILE and get its size
-    File hexFile = LittleFS.open(hexPath, "r");
+    // HEX_FILE
+    snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, HEX_FILE);
+    File hexFile = LittleFS.open(path, "r");
     if (hexFile) {
-        hexSize = hexFile.size();  // Get the size of HEX_FILE
-        hexFile.close();           // Close the file after reading
+        *hexSize = hexFile.size();  // code crash while executing this line. Why?
+        hexFile.close();
     }
 
-    // Open EEP_FILE and get its size
-    File eepFile = LittleFS.open(eepPath, "r");
+    // EEP_FILE
+    snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, EEP_FILE);
+    File eepFile = LittleFS.open(path, "r");
     if (eepFile) {
-        eepSize = eepFile.size();  // Get the size of EEP_FILE
-        eepFile.close();           // Close the file after reading
+        *eepSize = eepFile.size();
+        eepFile.close();
     }
 
-    // Open CHIP_FILE and read its content
-    File chipFile = LittleFS.open(chipPath, "r");
+    // CHIP_FILE
+    snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, CHIP_FILE);
+    File chipFile = LittleFS.open(path, "r");
     if (chipFile) {
-        chipName = chipFile.readString();  // Read the entire content into chipName
-        chipFile.close();                  // Close the file after reading
+        size_t len = chipFile.readBytes(chipName, MAX_CHIP_NAME-1);
+        chipName[len] = '\0'; // Ensure null-termination
+        chipFile.close();
     }
 }
 
+bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead) {
+    // Build the file directory path
+    char file_directory[MAX_FIRMWARE_NAME+30];  // Ensure the path buffer is large enough
+    snprintf(file_directory, sizeof(file_directory), "/%s/%s", folderName, fileName);
 
-bool Storage::readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead){
-    // build the file directory
-    String file_directory = "/";
-    if (folderName != NULL) {
-        file_directory += folderName;
-        file_directory += "/";
-    }
-    file_directory += fileName;
     // Open the file
     File file = LittleFS.open(file_directory, "r");
     if (!file) {
-        LOGF("Failed to open file %s for reading\n", folderName.c_str());
+        LOGF("Failed to open file %s for reading\n", file_directory);
         return false;
     }
 
-    if (readAmount > UPDI_BUFFER_SIZE){
+    if (readAmount > UPDI_BUFFER_SIZE) {
         LOGLN("Read amount is too big!");
         file.close();
         return false;
@@ -217,14 +219,14 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
 
     size_t fileSize = file.size();
 
-    if (offset >= fileSize){
+    if (offset >= fileSize) {
         LOGLN("Offset is beyond the file size!");
         file.close();
         return false;
     }
 
     // Adjust readAmount if it exceeds the remaining file size
-    actualRead = min(readAmount, fileSize - offset);
+    *actualRead = min(readAmount, fileSize - offset);
 
     if (!file.seek(offset, SeekSet)) {
         LOGLN("Failed to seek to the specified offset");
@@ -232,39 +234,56 @@ bool Storage::readFileBuffer(const String folderName, const String fileName, con
         return false;
     }
 
-    // Read the specified amount of data into the array
-    file.read(buffer, actualRead);
-    
+    // Read the specified amount of data into the buffer
+    file.read(buffer, *actualRead);
+
     // Close the file
     file.close();
     return true;
 }
 
-void Storage::writeChunkFirmwareFile(const String firmwareName, const String fileName, uint8_t* fileData, size_t len) {
-    
-    String folder = "/" + String(FIRMWARE_FOLDER) + "/" + firmwareName;
+void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len) {
+    // Construct the folder path
+    char folder[MAX_FIRMWARE_NAME+30];  // Ensure it's large enough to store the path
+    snprintf(folder, sizeof(folder), "/%s/%s", FIRMWARE_FOLDER, firmwareName);
+
     // Create the directory if it doesn't exist
-    if (!folderExists(folder)){
+    if (!folderExists(folder)) {
         LittleFS.mkdir(folder);
     }
+
     // Open the file for appending
-    File file = LittleFS.open(folder + "/" + fileName, "a"); // Use "a" for append mode
+    char filePath[MAX_FIRMWARE_NAME+30];
+    snprintf(filePath, sizeof(filePath), "%s/%s", folder, fileName);
+    File file = LittleFS.open(filePath, "a");  // Use "a" for append mode
+
     // Check if the file is opened successfully
     if (!file) {
-        LOGF("Failed to open file for appending: %s/%s\n", folder.c_str(), fileName.c_str());
-        return; // Handle error if necessary
+        LOGF("Failed to open file for appending: %s\n", filePath);
+        return;  // Handle error if necessary
     }
+
     // Write data to the file
     size_t bytesWritten = file.write(fileData, len);
+    
+    // Log the number of bytes written
+    if (bytesWritten == len) {
+        LOGF("Successfully wrote %zu bytes to file: %s\n", bytesWritten, filePath);
+    } else {
+        LOGF("Failed to write all data to file: %s\n", filePath);
+    }
+
     // Close the file
     file.close();
 }
 
-
-void Storage::cleanELF(const String firmwareName){
+void Storage::cleanELF(const char* firmwareName) {
     // Paths to the files
-    String chipPath = "/" + String(FIRMWARE_FOLDER) + "/" + firmwareName + "/" + CHIP_FILE;
-    String elfPath = "/" + String(FIRMWARE_FOLDER) + "/" + firmwareName + "/" + ELF_FILE;
+    char chipPath[MAX_FIRMWARE_NAME+30];
+    char elfPath[MAX_FIRMWARE_NAME+30];
+
+    snprintf(chipPath, sizeof(chipPath), "/%s/%s/%s", FIRMWARE_FOLDER, firmwareName, CHIP_FILE);
+    snprintf(elfPath, sizeof(elfPath), "/%s/%s/%s", FIRMWARE_FOLDER, firmwareName, ELF_FILE);
 
     // Write expectedChipName to CHIP_FILE
     File chipFile = LittleFS.open(chipPath, "w");
@@ -275,7 +294,7 @@ void Storage::cleanELF(const String firmwareName){
         LOGLN("Failed to open chip file for writing");
     }
 
-    // Delete ell file if it exists
+    // Delete ELF file if it exists
     if (LittleFS.exists(elfPath)) {
         if (LittleFS.remove(elfPath)) {
             LOGF("Deleted %s successfully\n", ELF_FILE);

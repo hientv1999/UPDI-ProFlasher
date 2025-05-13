@@ -7,7 +7,7 @@
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern size_t hexUsage;
 extern size_t eepUsage;
-extern String expectedChipName;
+extern char expectedChipName[MAX_CHIP_NAME+1];
 
 struct ElfHeader {
     unsigned char e_ident[16];
@@ -41,8 +41,10 @@ struct SectionHeader {
 
 class ELF_parser{
     private:
-        static String folderName, firmwareName, elfFileName;
-        bool getSectionBodyUTF8(String &value, const ElfHeader* header, const String targetSectionName);
+        static char folderName[10];
+        static char firmwareName[MAX_FIRMWARE_NAME+1];
+        static char elfFileName[MAX_ELF_FILE_NAME];
+        bool getSectionBodyUTF8(char* value, const ElfHeader* header, const char* targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
         bool generateHexAndEepFiles(const ElfHeader* header);
         static Storage* storage;
@@ -50,7 +52,7 @@ class ELF_parser{
         explicit ELF_parser(Storage* storagePtr){
             ELF_parser::storage = storagePtr;
         };
-        void loadFile(const String folder, const String file);
+        void loadFile(const char* folder, const char* file);
         bool parseELF();
 };
 

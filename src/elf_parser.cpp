@@ -1,39 +1,46 @@
 #include "elf_parser.hpp"
 
 Storage* ELF_parser::storage;
-String ELF_parser::folderName;
-String ELF_parser::firmwareName;
-String ELF_parser::elfFileName;
+char ELF_parser::folderName[10];
+char ELF_parser::firmwareName[MAX_FIRMWARE_NAME+1];
+char ELF_parser::elfFileName[MAX_ELF_FILE_NAME];
 
-bool ELF_parser::getSectionBodyUTF8(String &value, const ElfHeader* header, const String targetSectionName){
-    value = "";
+bool ELF_parser::getSectionBodyUTF8(char* value, const ElfHeader* header, const char* targetSectionName){
+    if (!value || !targetSectionName) return false;
+    value[0] = '\0'; // Start with empty string
     size_t bufferSize = 0;
     // Read Section Header Table
     for (size_t i = 0; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
         SectionHeader section;
-        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), bufferSize)) return false;
+        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), &bufferSize)) return false;
         // Retrieve the section name from the string table
         SectionHeader strtab;
-        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), bufferSize)) return false;
+        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), &bufferSize)) return false;
 
-        char sectionName[MAX_SECTION_NAME]; 
-        if (!storage->readFileBuffer(folderName, elfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(sectionName), bufferSize)) return false;
+        char sectionName[MAX_SECTION_NAME+1]; 
+        if (!storage->readFileBuffer(folderName, elfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(sectionName), &bufferSize)) return false;
         
-        if (targetSectionName == sectionName) {
-            char data[MAX_CHIP_NAME];
-            if (section.sh_size < MAX_CHIP_NAME){
-                if (!storage->readFileBuffer(folderName, elfFileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(data), bufferSize)) return false;
-            } else {
-                if (!storage->readFileBuffer(folderName, elfFileName, section.sh_offset, MAX_CHIP_NAME, reinterpret_cast<uint8_t*>(data), bufferSize)) return false;
-            }
-            // Collect UTF-8 strings while ignoring single non-zero hex values
+        if (strcmp(targetSectionName, sectionName) == 0) {
+            char data[MAX_CHIP_NAME+1];
+            size_t dataSize = (section.sh_size < MAX_CHIP_NAME) ? section.sh_size : MAX_CHIP_NAME;
+
+            if (!storage->readFileBuffer(folderName, elfFileName, section.sh_offset, dataSize,
+                                         reinterpret_cast<uint8_t*>(data), &bufferSize))
+                return false;
+
+            size_t len = 0;
             for (size_t j = 1; j < bufferSize - 1; ++j) {
                 unsigned char byte = data[j];
                 if (byte != 0 && (data[j - 1] != 0 || data[j + 1] != 0)) {
-                    value += static_cast<char>(byte);
+                    if (len < MAX_SECTION_NAME - 1) {
+                        value[len++] = static_cast<char>(byte);
+                    } else {
+                        break; // prevent overflow
+                    }
                 }
             }
+            value[len] = '\0'; // null terminate
         }
     }
     return true;
@@ -95,14 +102,14 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
         for (size_t i = 0; i < header->e_shnum; ++i) {
             esp_task_wdt_reset();
             SectionHeader section;
-            if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), bufferSize)) return false;
+            if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), &bufferSize)) return false;
 
             // Retrieve the section name from the string table
             SectionHeader strtab;
-            if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), bufferSize)) return false;
+            if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), &bufferSize)) return false;
             
             char currentSectionName[MAX_SECTION_NAME];
-            if (!storage->readFileBuffer(folderName, elfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), bufferSize)) return false;
+            if (!storage->readFileBuffer(folderName, elfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), &bufferSize)) return false;
         
             if (strcmp(currentSectionName, sectionName) == 0) {
                 // Read the section data from the file
@@ -111,7 +118,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
                 while (read_amount > 0){
                     esp_task_wdt_reset();
                     uint32_t read_chunk = min(static_cast<uint32_t>(UPDI_BUFFER_SIZE), read_amount);
-                    if (!storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), bufferSize)) return false;
+                    if (!storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize)) return false;
                     read_amount -= read_chunk;
                     read_idx += read_chunk;
                     hexUsage += read_chunk;
@@ -132,15 +139,15 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
     for (size_t i = 0; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
         SectionHeader section;
-        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), bufferSize)) return false;
+        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), &bufferSize)) return false;
 
         // Read the string table section header dynamically
         SectionHeader strtab;
-        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), bufferSize)) return false;
+        if (!storage->readFileBuffer(folderName, elfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), &bufferSize)) return false;
 
         // Read the section name from the string table dynamically
         char currentSectionName[MAX_SECTION_NAME]; // Adjust this buffer size if needed
-        if (!storage->readFileBuffer(folderName, elfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), bufferSize)) return false;
+        if (!storage->readFileBuffer(folderName, elfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), &bufferSize)) return false;
         
         if (strcmp(currentSectionName, ".eeprom") == 0) {
             // Read the section data from the file
@@ -149,7 +156,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
             while (read_amount > 0){
                 esp_task_wdt_reset();
                 uint32_t read_chunk = min(static_cast<uint32_t>(UPDI_BUFFER_SIZE), read_amount);
-                if (!storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), bufferSize)) return false;
+                if (!storage->readFileBuffer(folderName, elfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize)) return false;
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
                 eepUsage += read_chunk;
@@ -168,17 +175,21 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
     return true;
 }
 
-void ELF_parser::loadFile(const String folder, const String file){
+void ELF_parser::loadFile(const char* folder, const char* file) {
     LOGLN("loading file ...");
-    folderName = folder;
-    firmwareName = file;
-    elfFileName = file + "/" + ELF_FILE;
+    // Copy folder
+    strcpy(folderName, folder);
+    // Copy firmware name
+    strncpy(firmwareName, file, MAX_FIRMWARE_NAME - 1);
+    firmwareName[MAX_FIRMWARE_NAME - 1] = '\0';
+    // Build elfFileName = file + "/" + ELF_FILE
+    snprintf(elfFileName, MAX_ELF_FILE_NAME, "%s/%s", file, ELF_FILE);
 }
 
 bool ELF_parser::parseELF(){
     ElfHeader header;
     size_t bufferSize = 0;
-    if (!storage->readFileBuffer(folderName, elfFileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), bufferSize)) return false;
+    if (!storage->readFileBuffer(folderName, elfFileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), &bufferSize)) return false;
     // Check if chip matches expected
     if (!getSectionBodyUTF8(expectedChipName, &header, ".note.gnu.avr.deviceinfo")) return false;
     // Generate hex and eep files

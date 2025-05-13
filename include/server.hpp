@@ -12,16 +12,19 @@
 #include <Update.h>
 #include <FastLED.h>
 
+extern char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
+extern char selected_fw_name[MAX_FIRMWARE_NAME+1];
+extern uint8_t firmwareCount;
+extern uint8_t selected_fw_id;
 extern bool engineer_mode;
 extern bool HV_mode;
 extern uint8_t led_brightness;
 extern uint8_t screen_brightness;
 extern uint8_t sleep_timer;
-extern String fimrwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 extern size_t hexUsage;
 extern size_t eepUsage;
-extern String expectedChipName;
+extern char expectedChipName[MAX_CHIP_NAME+1];
 extern size_t usedSpace;
 extern size_t totalSpace;
 extern uint8_t upload_perc;
@@ -29,8 +32,8 @@ extern uint8_t update_perc;
 extern QueueHandle_t screenQueue;
 extern uint8_t updiBuffer[UPDI_BUFFER_SIZE];
 extern TimerHandle_t sleepTimer;
-extern String deviceName;
-extern String localIP;
+extern char deviceName[MAX_DEVICE_NAME_LEN+1];
+extern char localIP[MAX_IP_LEN+1];
 extern screen_t current_screen;
 
 enum class ServerEvent {
@@ -49,6 +52,7 @@ class Website{
         IPAddress local_IP;
         IPAddress gateway;
         IPAddress subnet;
+        static char localIPURL[MAX_IP_LEN+10];
         
 
         // Callback function pointer for handling WiFi events
