@@ -866,7 +866,6 @@ void usbUnplugCb(void *button_handle, void *usr_data){
 }
 
 void chargeStatusCb(void *button_handle, void *usr_data){
-  LOGLN("charge status toggle");
   xTimerStart(chargeStatusTimer, 0);
 }
 
@@ -922,8 +921,12 @@ void setup() {
   pinMode(BATT_ADC, INPUT);
   pinMode(PROG_BTN, INPUT_PULLUP);
   pinMode(PROG_AUTO, INPUT_PULLUP);
+<<<<<<< Updated upstream
   pinMode(ACC_INT, INPUT_PULLUP);
   pinMode(CARD_DETECT, INPUT_PULLUP);
+=======
+  pinMode(ACC_INT, INPUT);
+>>>>>>> Stashed changes
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
   digitalWrite(EN_5V, LOW);       // start at low voltage
   OFF_UPDI();
@@ -952,12 +955,12 @@ void setup() {
   accel_connection = accel.begin();
   if (accel_connection){
     accel.setDataRate(LIS2DH12_POWER_DOWN);
-    accel.setInt1(false);
-    accel.setIntPolarity(LOW);
-    accel.setInt1IA1(true);
+    accel.setInt1(false);         // enable interrupt on high X/Y
+    accel.setIntPolarity(HIGH);   // active high interrupt on IA1/IA2
+    accel.setInt1IA1(true);       // enable interrupt on IA1
     accel.setInt1Threshold(40);   // about 45 degree tilt
     accel.setInt1Duration(9);
-    accel.getInt1();
+    accel.getInt1();              // clear interrupt flag 
     accel.setInt1Latch(false);
     accel.setDataRate(LIS2DH12_ODR_400Hz);
     accel.setInt1(true);
@@ -969,6 +972,7 @@ void setup() {
       screen_flipped = true;
     }
     accel.setDataRate(LIS2DH12_ODR_25Hz);
+    LOGLN("Accelerator initialized");
   } else {
     LOGLN("Accelerator failed to init");
   }
@@ -1049,7 +1053,7 @@ void setup() {
   if (accel_connection){
     Button* tilt_detect = new Button(static_cast<gpio_num_t>(ACC_INT), false);
     tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
-    tilt_detect->attachPressDownEventCb(&tiltCb, NULL);
+    tilt_detect->attachPressUpEventCb(&tiltCb, NULL);
   }
   
   xTaskCreate(buzzer_task, "buzzer_task", 4096, NULL, 2, &buzzer_taskTH);

@@ -40,6 +40,7 @@
 #define DO                19
 #define RX_UDPI           21
 #define TX_UPDI           22
+#define DI                23      
 #define SDA_SCREEN        25
 #define USB_DETECT        27
 #define EN_PERI           32
@@ -49,7 +50,7 @@
 
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
-#define CHARGE_STATUS_TIMER_PERIOD_MS   1000
+#define CHARGE_STATUS_TIMER_PERIOD_MS   3000
 #define AUTO_PROGRAM_DELAY_MS           500
 #define CHECK_BATT_PERIOD_MS            60000
 #define LONG_PRESS_TIMER_MS             1000

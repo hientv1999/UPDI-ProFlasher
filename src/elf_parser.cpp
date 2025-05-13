@@ -87,8 +87,8 @@ void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const 
 }
 
 bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
-    uint32_t startAddressHex = 0x0000; // Starting address for .hex
-    uint32_t startAddressEep = 0x0000; // Starting address for .eep
+    uint32_t startAddressHex = 0x00000000; // Starting address for .hex
+    uint32_t startAddressEep = 0x00000000; // Starting address for .eep
 
     // Reset global data sizes
     hexUsage = 0;
