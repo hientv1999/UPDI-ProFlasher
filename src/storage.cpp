@@ -160,10 +160,8 @@ bool Storage::isFirmwareExistAndDecoded(const char* fileName) {
 }
 
 bool Storage::isFirmwareExistAndNotDecoded(const char* fileName) {
-    char folderPath[MAX_FIRMWARE_NAME+20];
-    snprintf(folderPath, sizeof(folderPath), "/firmware/%s/", fileName);
-    char elfFile[MAX_FIRMWARE_NAME+30];
-    snprintf(elfFile, sizeof(elfFile), "%s%s", folderPath, ELF_FILE);
+    char elfFile[MAX_FIRMWARE_NAME + 20];
+    snprintf(elfFile, sizeof(elfFile), "/firmware/%s/%s", fileName, ELF_FILE);
     return fileExistsAndNonEmpty(elfFile);
 }
 void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eepSize, char* chipName) {

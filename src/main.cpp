@@ -400,10 +400,7 @@ void screen_task(void *arg){
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        if (current_screen.screen == screenWindow::READY_TO_PROGRAM){
-          storage->updateSelectedFirmware(selected_fw_name);
-          storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
-        }
+        xTaskNotify(storage_taskTH, 0, eSetValueWithOverwrite);
       break;
 
       case screenWindow::READY_TO_PROGRAM:
@@ -611,7 +608,7 @@ void screen_task(void *arg){
 void buzzer_task(void *arg){
   LOGLN("start buzzer task");
   Buzzer *buzzer = new Buzzer();
-  uint32_t ulNotifiedValue;
+  uint32_t buzzer_notify_value;
   float startupSFX[] = {48.25, 52.25, 55.5};
   float successSFX[] = {48.5, 55.5};
   float failSFX[] = {49.5, 49.5};
@@ -623,12 +620,12 @@ void buzzer_task(void *arg){
   uint8_t melody_len;
   float *melody;
   bool renewMelody = true;
-  xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, portMAX_DELAY);
+  xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, portMAX_DELAY);
   for (;;){
     if (renewMelody){
       renewMelody = false;
       note = 0;
-      switch (static_cast<audioSFX>(ulNotifiedValue)){
+      switch (static_cast<audioSFX>(buzzer_notify_value)){
         case audioSFX::STARTUP:
           melody = startupSFX;
           melody_len = sizeof(startupSFX)/sizeof(float);
@@ -657,18 +654,18 @@ void buzzer_task(void *arg){
     }
     note_duration = buzzer->play(melody[note], buzzer_volume);
     note++;
-    if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, note_duration/tempo*0.95) == pdTRUE){
+    if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, note_duration/tempo*0.95) == pdTRUE){
       // audio switch before finish
       renewMelody = true;
     }
     buzzer->stop();
     if (!renewMelody){
-      if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, note_duration/tempo*0.05) == pdTRUE){
+      if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, note_duration/tempo*0.05) == pdTRUE){
         // audio switch before finish
         renewMelody = true;
       }
       if (note == melody_len){
-        xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &ulNotifiedValue, portMAX_DELAY);
+        xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, portMAX_DELAY);
       }
     }
   }
@@ -740,6 +737,12 @@ void storage_task(void *arg){
     LOGLN("ready to program");
     if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+    uint32_t storage_notify_value;
+    for (;;){
+      xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
+      storage->updateSelectedFirmware(selected_fw_name);
+      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
+    }
   }
   // for(;;){
   //   vTaskDelay(pdMS_TO_TICKS(50));
@@ -1055,7 +1058,7 @@ void setup() {
   xTaskCreate(buzzer_task, "buzzer_task", 4096, NULL, 2, &buzzer_taskTH);
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
-  xTaskCreate(storage_task, "storage_task", 16384, NULL, 2, &storage_taskTH);
+  xTaskCreate(storage_task, "storage_task", 65536, NULL, 2, &storage_taskTH);
   wifi_mode = false;
   skip = false;
   vTaskDelete(NULL);

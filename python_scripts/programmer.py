@@ -59,7 +59,7 @@ class FlashThread(QThread):
                     '--chip', self.chip_type,
                     '--port', self.port,
                     '--baud', str(self.upload_speed),
-                    'write_flash',
+                    'merge_bin',
                     '--flash_size', str(self.chip_size),  # Set flash size to specified size
                     '0x1000', self.bootloader,            # Bootloader address
                     '0x8000', self.partition,            # Partition table address
