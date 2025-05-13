@@ -921,12 +921,8 @@ void setup() {
   pinMode(BATT_ADC, INPUT);
   pinMode(PROG_BTN, INPUT_PULLUP);
   pinMode(PROG_AUTO, INPUT_PULLUP);
-<<<<<<< Updated upstream
-  pinMode(ACC_INT, INPUT_PULLUP);
   pinMode(CARD_DETECT, INPUT_PULLUP);
-=======
   pinMode(ACC_INT, INPUT);
->>>>>>> Stashed changes
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
   digitalWrite(EN_5V, LOW);       // start at low voltage
   OFF_UPDI();
