@@ -49,7 +49,7 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
 
         char chipName[MAX_CHIP_NAME];
         size_t hexSize, eepSize;
-        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName);
+        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName, firmwareOnSD[i]);
         firmwareItem["fileName"] = firmwareList[i];   // File name
         firmwareItem["hexSize"] = hexSize;            // .hex size
         firmwareItem["eepSize"] = eepSize;            // .eep size

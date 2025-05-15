@@ -715,28 +715,35 @@ void processFirmware(ELF_parser *elf){
   storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
 }
 
+void getSelectedFirmware(){
+  bool fw_valid = false;
+  if (storage->getSelectedFileName(selected_fw_name)){
+    for (int i=0; i<firmwareCount; i++){
+      if (strcmp(selected_fw_name, firmwareList[i]) == 0){
+        selected_fw_id = i;
+        fw_valid = true;
+        break;
+      }
+    }
+  }
+  if (!fw_valid){
+    // no firmware hasn't been selected. Choose 1st of the list for now
+    selected_fw_id = 0;
+    strcpy(selected_fw_name, firmwareList[0]);
+    storage->updateSelectedFirmware(selected_fw_name);
+  }
+}
 void storage_task(void *arg){
   ADD_SCREEN(screenWindow::BUSY);
   ELF_parser *elf = new ELF_parser(storage);
   processFirmware(elf);
   // load selected firmware data
   if (firmwareCount > 0){
-    if (storage->getSelectedFileName(selected_fw_name)){
-      for (int i=0; i<firmwareCount; i++){
-        if (strcmp(selected_fw_name, firmwareList[i]) == 0){
-          selected_fw_id = i;
-        }
-      }
-    } else {
-      // no firmware hasn't been selected. Choose 1st of the list for now
-      selected_fw_id = 0;
-      strcpy(selected_fw_name, firmwareList[0]);
-      storage->updateSelectedFirmware(selected_fw_name);
-    }
+    getSelectedFirmware();
     if (storage->isFirmwareExistAndDecoded(selected_fw_name, firmwareOnSD[selected_fw_id])){
       LOG("\nOpening file ");
       LOGLN(selected_fw_name);  
-      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
+      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, firmwareOnSD[selected_fw_id]);
       LOGF("This firmware is for %s\n", expectedChipName);
       LOGF("Hex size: %d\n", hexUsage);
       LOGF("Eep size: %d\n\n", eepUsage);
@@ -769,7 +776,7 @@ void storage_task(void *arg){
       switch (storage_notify_value){
         case 0:
           storage->updateSelectedFirmware(selected_fw_name);
-          storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
+          storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_sd);
         break;
 
         case 1:
@@ -789,6 +796,7 @@ void storage_task(void *arg){
           storage->deinitSDcard();
           sdcard_ok = false;
           storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+          getSelectedFirmware();
           ADD_SCREEN(current_screen_holder);
         }
         break;

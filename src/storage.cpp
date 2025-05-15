@@ -44,6 +44,10 @@ bool Storage::fileExistsAndNonEmpty(const char* filePath, const bool fw_on_sd) {
             return fileSize > 0; // Check if the file is non-empty
         }
     } else {
+        // Check if the file exists in LittleFS
+        if (!SD.exists(filePath)) {
+            return false;
+        }
         // Check if the file exists in SD card
         File file = SD.open(filePath, FILE_READ);
         if (file) {
@@ -250,10 +254,18 @@ bool Storage::deleteFirmware(const char* fileName, const bool fw_on_sd) {
         file = dir.openNextFile();
     }
 
-    if (!LittleFS.rmdir(fullPath)) {
-        LOGF("Failed to delete folder: %s\n", fullPath);
-        return false;
+    if (!fw_on_sd){
+        if (!LittleFS.rmdir(fullPath)) {
+            LOGF("Failed to delete folder: %s\n", fullPath);
+            return false;
+        }
+    } else {
+        if (!SD.rmdir(fullPath)) {
+            LOGF("Failed to delete folder: %s\n", fullPath);
+            return false;
+        }
     }
+    
 
     return true;
 }
@@ -290,7 +302,7 @@ bool Storage::isFirmwareExistAndNotDecoded(const char* fileName, const bool fw_o
     snprintf(elfFile, sizeof(elfFile), "/firmware/%s.elf", fileName);
     return fileExistsAndNonEmpty(elfFile, fw_on_sd);
 }
-void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eepSize, char* chipName) {
+void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eepSize, char* chipName, const bool fw_on_sd) {
     *hexSize = 0;
     *eepSize = 0;
     chipName[0] = '\0';
@@ -299,7 +311,12 @@ void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eep
 
     // HEX_FILE
     snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, HEX_FILE);
-    File hexFile = LittleFS.open(path, "r");
+    File hexFile;
+    if (!fw_on_sd){
+        hexFile = LittleFS.open(path, "r");
+    } else {
+        hexFile = SD.open(path, FILE_READ);
+    }
     if (hexFile) {
         *hexSize = hexFile.size();  // code crash while executing this line. Why?
         hexFile.close();
@@ -307,7 +324,12 @@ void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eep
 
     // EEP_FILE
     snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, EEP_FILE);
-    File eepFile = LittleFS.open(path, "r");
+    File eepFile;
+    if (!fw_on_sd){
+        eepFile = LittleFS.open(path, "r");
+    } else {
+        eepFile = SD.open(path, FILE_READ);
+    }
     if (eepFile) {
         *eepSize = eepFile.size();
         eepFile.close();
@@ -315,7 +337,12 @@ void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eep
 
     // CHIP_FILE
     snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, CHIP_FILE);
-    File chipFile = LittleFS.open(path, "r");
+    File chipFile;
+    if (!fw_on_sd){
+        chipFile = LittleFS.open(path, "r");
+    } else {
+        chipFile = SD.open(path, FILE_READ);
+    }
     if (chipFile) {
         size_t len = chipFile.readBytes(chipName, MAX_CHIP_NAME-1);
         chipName[len] = '\0'; // Ensure null-termination
