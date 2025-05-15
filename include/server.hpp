@@ -14,6 +14,8 @@
 
 extern char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
 extern char selected_fw_name[MAX_FIRMWARE_NAME+1];
+extern bool firmwareOnSD[MAX_FIRMWARE_COUNT];
+extern bool cur_fw_on_sd;
 extern uint8_t firmwareCount;
 extern uint8_t selected_fw_id;
 extern bool engineer_mode;
@@ -30,6 +32,7 @@ extern size_t totalSpace;
 extern uint8_t upload_perc;
 extern uint8_t update_perc;
 extern QueueHandle_t screenQueue;
+extern screenWindow newest_screen;
 extern uint8_t updiBuffer[UPDI_BUFFER_SIZE];
 extern TimerHandle_t sleepTimer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];

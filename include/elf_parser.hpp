@@ -41,9 +41,10 @@ struct SectionHeader {
 
 class ELF_parser{
     private:
-        static char folderName[10];
-        static char firmwareName[MAX_FIRMWARE_NAME+1];
-        static char elfFileName[MAX_ELF_FILE_NAME];
+        static char currentFolderName[10];
+        static char currentFirmwareName[MAX_FIRMWARE_NAME+1];
+        static char currentElfFileName[MAX_ELF_FILE_NAME];
+        static bool current_fw_on_sd;
         bool getSectionBodyUTF8(char* value, const ElfHeader* header, const char* targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
         bool generateHexAndEepFiles(const ElfHeader* header);
@@ -52,7 +53,7 @@ class ELF_parser{
         explicit ELF_parser(Storage* storagePtr){
             ELF_parser::storage = storagePtr;
         };
-        void loadFile(const char* folder, const char* file);
+        void loadFile(const char* folder, const char* file, const bool fw_on_sd);
         bool parseELF();
 };
 

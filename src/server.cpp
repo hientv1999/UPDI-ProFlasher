@@ -56,7 +56,7 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
         firmwareItem["chipName"] = chipName;           // Chip name
     }
 
-    storage->getUsage(usedSpace, totalSpace);
+    storage->getUsage();
     if (strcmp(selected_fw_name, "") == 0) {
         doc["selectedFirmware"] = "None";             // Default if not set
     } else {
@@ -133,7 +133,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // write data to storage
     if (len) {
         if (hexUsage + len > UPDI_BUFFER_SIZE){
-            storage->writeChunkFirmwareFile(firmwareName.c_str(), ELF_FILE, updiBuffer, hexUsage);
+            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, false);
             hexUsage = 0;
             LOGF("%d / %d bytes\n", index+len, file_size);
         }
@@ -144,32 +144,32 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (hexUsage > 0){
-            storage->writeChunkFirmwareFile(firmwareName.c_str(), ELF_FILE, updiBuffer, hexUsage);
+            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, false);
             hexUsage = 0;
         }
         upload_perc = 100;
         LOGF("File %s uploaded successfully\n", firmwareName.c_str());
         JsonDocument doc;
         // Interpret the ELF
-        ADD_SCREEN(screenWindow::PROCESSING_FILES);
-        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName.c_str());
+        ADD_SCREEN(screenWindow::BUSY);
+        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName.c_str(), false);
         if (!elf_parser->parseELF()){
             hexUsage = 0;
             eepUsage = 0;
             doc["error"] = "Uploaded file data is broken";
-            storage->deleteFirmware(firmwareName.c_str());
+            storage->deleteFirmware(firmwareName.c_str(), false);
         } else {
-            storage->cleanELF(firmwareName.c_str());
+            storage->cleanELF(firmwareName.c_str(), false);
         }
         
-        storage->listFirmware(firmwareList, &firmwareCount);
+        storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = firmwareName;
         doc["hexSize"] = hexUsage;           // .hex size
         doc["eepSize"] = eepUsage;           // .eep size
         doc["chipName"] = expectedChipName;          // Chip name
         
-        storage->getUsage(usedSpace, totalSpace);
+        storage->getUsage();
         doc["usedSpace"] = usedSpace;
         doc["totalSpace"] = totalSpace;
         // Serialize and send the response
@@ -334,10 +334,10 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 // Extract the file names from the JSON document
                 strcpy(deletedFileName, doc["del"]);
                 strcpy(selectedFileName, doc["sel"]);
-                storage->deleteFirmware(deletedFileName);
+                storage->deleteFirmware(deletedFileName, false);
                 storage->updateSelectedFirmware(selectedFileName);
                 // Prepare the JSON response
-                storage->getUsage(usedSpace, totalSpace);
+                storage->getUsage();
                 doc.clear();  // Clear the previous JSON
                 doc["usedSpace"] = usedSpace;
                 doc["totalSpace"] = totalSpace;

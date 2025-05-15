@@ -1,5 +1,5 @@
 #include "screen.hpp"
-extern bool wifi_mode, engineer_mode, usb_connected, charging;
+extern bool wifi_mode, engineer_mode, usb_connected, charging, sdcard_plug;
 extern int8_t battery_level;
 
 uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
@@ -297,42 +297,43 @@ void Screen::displayProcessingFile(uint8_t &frame){
 
 void Screen::showStatusBar(){
     display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
-    uint8_t status_count = 0;
-    
-    // WiFi mode icon
-    if (wifi_mode){
-        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SH110X_WHITE);
-        status_count ++;
-    }
-    
-
-    // debug icon
-    if (engineer_mode){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SH110X_WHITE);
-        status_count ++;
-    }
-
-    // plug status
-    if (usb_connected){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status, 16, 16, SH110X_WHITE);
-        status_count ++;
-    }
-    // battery and charging status
+    // battery icon (left most)
     display->drawRoundRect(0 ,2, 20, 12, 1, SH110X_WHITE);
     display->fillRect(20, 4, 2, 8, SH110X_WHITE);
     display->fillRect(1, 3, 18*battery_level/100, 10, SH110X_WHITE);
-    
     if (battery_level>0){
-        // charge icon
-        if (charging){
-            display->drawBitmap(SCREEN_WIDTH-16-20*status_count+4, 0, charging_status, 16, 16, SH110X_WHITE);
-        }
         u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
         u8g2.print(String(battery_level)+"%");
     } else {
         // crossbar
         display->drawLine(1, 3, 19, 13, SH110X_WHITE);
         display->drawLine(19, 3, 1, 13, SH110X_WHITE);
+    }
+    uint8_t status_count = 0;
+    // WiFi mode icon
+    if (wifi_mode){
+        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SH110X_WHITE);
+        status_count ++;
+    } else {
+        // debug icon
+        if (engineer_mode){
+            display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SH110X_WHITE);
+            status_count ++;
+        }
+    }
+    // plug status
+    if (usb_connected){
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status_icon, 16, 16, SH110X_WHITE);
+        status_count ++;
+    }
+    //  charging status 
+    if (charging){
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count+4, 0, charging_status_icon, 16, 16, SH110X_WHITE);
+        status_count ++;
+    }   
+    // sd card
+    if (sdcard_plug){
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, sd_card_icon, 16, 16, SH110X_WHITE);
     }
     display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
 }

@@ -46,51 +46,20 @@ void setLED(CRGB color){
 }
 
 void sleepTimerCallback(TimerHandle_t xTimer){
-  ADD_SCREEN(screenWindow::SLEEP);
-  LOGLN("Sleep now");
-}
-
-void batteryLevelCallback(TimerHandle_t xTimer){
-  LOGLN("check batt");
-  int adcTotal = 0;
-  for (int i = 0; i < 10; i++) {
-      adcTotal += analogRead(BATT_ADC);
-      vTaskDelay(10);  // Small delay for stable readings
-  }
-  float voltage = adcTotal / 10.0 * 3.3 / 4095 * 15.1 / 10;
-  const float* levels = charging ? battLevelsCharging : battLevels;
-  int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
-  for (int i = 0; i < levelsCount; i++) {
-    if (voltage < levels[i]) {
-      if (charging){
-        if ((i * 100) / levelsCount > battery_level){
-          battery_level = (i * 100) / levelsCount;  // Map level to percentage
-        }
-      } else {
-        if ((i * 100) / levelsCount < battery_level){
-          battery_level = (i * 100) / levelsCount;  // Map level to percentage
-        }
-      }
-      return;
-    }
-  }
   if (charging){
-    battery_level = 90;
+    device_standby = true;
+    ADD_SCREEN(screenWindow::CHARGING);
   } else {
-    battery_level = 100;  // Fully charged
+    LOGLN("Sleep now");
+    ADD_SCREEN(screenWindow::SLEEP);
   }
+  
 }
 
 void chargeStatusCallback(TimerHandle_t xTimer){
-  LOGLN("check charge status");
-  charging = (digitalRead(BATT_FULL) == LOW);
-  batteryLevelCallback(NULL);
-  if (device_standby){
-    if (!charging || battery_level <= 0){
-      if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
-    } else {
-      if (sleepTimer != NULL) xTimerStop(sleepTimer, 0);
-    }
+  if (battery_taskTH != NULL){
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xTaskNotifyFromISR(battery_taskTH, 1, eSetValueWithOverwrite, &xHigherPriorityTaskWoken);
   }
 }
 
@@ -161,7 +130,6 @@ void programming_task(void *arg){
       LOG(" - Reading signature...");
       signature = avrprog->readSignature();
       if (avrprog->g_updi.initialized && !avrprog->g_updi.unlocked) {
-        LOGLN("OK but the chip is locked!");
         avrprog->UPDIunlock();
         LOGLN("Unlocked chip");
       } else if ((signature != 0) && signature != 0xFFFF) {
@@ -220,7 +188,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(hexUsage)) {
+    if (!avrprog->writeImage(hexUsage, cur_fw_on_sd)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(5);
       break;
@@ -229,7 +197,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexUsage)){
+    if (!avrprog->verifyImage(hexUsage, cur_fw_on_sd)){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -239,7 +207,7 @@ void programming_task(void *arg){
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
     
-    if (!avrprog->writeEEPROM(eepUsage)) {
+    if (!avrprog->writeEEPROM(eepUsage, cur_fw_on_sd)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(7);
       break;
@@ -248,7 +216,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepUsage)) {
+    if (!avrprog->verifyEEPROM(eepUsage, cur_fw_on_sd)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
@@ -266,6 +234,35 @@ void programming_task(void *arg){
   vTaskDelete(NULL);
 }
 
+void update_batt(){
+  int adcReading = 0;
+  for (int i = 0; i < 10; i++) {
+      adcReading += analogRead(BATT_ADC);
+  }
+  batt_voltage = 0.1 * (adcReading / 10.0 * 3.3 / 4095 * 15.1 / 10) + (1-0.1)*batt_voltage;
+  LOGF("Voltage: %.2f V\n", batt_voltage);
+  const float* levels = charging ? battLevelsCharging : battLevels;
+  int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
+  for (int i = 0; i < levelsCount; i++) {
+    if (batt_voltage < levels[i]) {
+      if (charging){
+        if ((i * 100) / levelsCount > battery_level){
+          battery_level = (i * 100) / levelsCount;  // Map level to percentage
+        }
+      } else {
+        if ((i * 100) / levelsCount < battery_level){
+          battery_level = (i * 100) / levelsCount;  // Map level to percentage
+        }
+      }
+      return;
+    }
+  }
+  if (charging){
+    battery_level = 90;
+  } else {
+    battery_level = 100;  // Fully charged
+  }
+}
 void screen_task(void *arg){
   LOGLN("start screen task");
   Screen *screen = new Screen();
@@ -297,7 +294,7 @@ void screen_task(void *arg){
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         frame = 0;
-        while (frame <= 150 && !skip && !wifi_mode){
+        while (frame <= 50 && !skip && !wifi_mode){
           frame ++;
           screen->printScrollVerticalTextInRestrictedArea(deviceName, 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->refresh();
@@ -323,10 +320,6 @@ void screen_task(void *arg){
           screen->displayPlugInUSB(frame_usb);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
-        }
-        if (frame_usb == 0 && device_standby){
-          ADD_SCREEN(screenWindow::CHARGING);
-          get_next_screen();
         }
       }
       break;
@@ -383,7 +376,7 @@ void screen_task(void *arg){
         }
       break;
 
-      case screenWindow::PROCESSING_FILES:
+      case screenWindow::BUSY:
         frame = 0;
         while(!get_next_screen()){
           screen->displayProcessingFile(frame);
@@ -400,11 +393,14 @@ void screen_task(void *arg){
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        xTaskNotify(storage_taskTH, 0, eSetValueWithOverwrite);
+        xTaskNotify(storage_taskTH, 0, eSetValueWithoutOverwrite);
       break;
 
       case screenWindow::READY_TO_PROGRAM:
         setLED(CRGB::Black);
+        cursor1 = 0;
+        cursor2 = 0;
+        cursor3 = 0;
         while(!get_next_screen()){
           screen->showStatusBar();
           if (engineer_mode){
@@ -605,15 +601,38 @@ void screen_task(void *arg){
   vTaskDelete(NULL);
 }
 
+void battery_task(void *arg){
+  LOGLN("start battery task"); 
+  uint32_t batt_notify_value = 0;
+  for (;;){
+    if (batt_notify_value == 0){
+      if (usb_connected){
+        charging = (digitalRead(BATT_FULL) == LOW);
+      }
+      update_batt();
+    } else {
+      LOGLN("check charge status");
+      charging = (digitalRead(BATT_FULL) == LOW);
+      update_batt();
+      if (device_standby){
+        if (!charging){
+          sleepTimerCallback(NULL);
+        }
+      }
+    }
+    xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &batt_notify_value, portMAX_DELAY);
+  }
+}
+
 void buzzer_task(void *arg){
   LOGLN("start buzzer task");
   Buzzer *buzzer = new Buzzer();
   uint32_t buzzer_notify_value;
-  float startupSFX[] = {48.25, 52.25, 55.5};
-  float successSFX[] = {48.5, 55.5};
-  float failSFX[] = {49.5, 49.5};
-  float unplugSFX[] = {48.5, 55.5};
-  float plugSFX[] = {55.5, 48.5};
+  float startupSFX[] = {39.125, 43.125, 46.125, 50.125, 53.25, 51.5};
+  float successSFX[] = {46.125, 50.125, 53.125, 55.125, 58.25, 55.25};
+  float failSFX[] = {51.125, 48.125, 45.125, 41.125, 39.25, 36.25};
+  float plugSFX[] = {41.125, 44.125, 48.25};
+  float unplugSFX[] = {51.125, 46.125, 41.25};
   uint8_t note;
   TickType_t  note_duration;
   uint8_t tempo = 60;
@@ -663,52 +682,58 @@ void buzzer_task(void *arg){
       if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, note_duration/tempo*0.05) == pdTRUE){
         // audio switch before finish
         renewMelody = true;
-      }
-      if (note == melody_len){
-        xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, portMAX_DELAY);
+      } else {
+        if (note == melody_len){
+          xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, portMAX_DELAY);
+          renewMelody = true;
+        }
       }
     }
   }
   vTaskDelete(NULL);
 }
 
-void storage_task(void *arg){
-  ADD_SCREEN(screenWindow::PROCESSING_FILES);
+void processFirmware(ELF_parser *elf){
   // read saved firmware files
-  ELF_parser *elf = new ELF_parser(storage);
-  storage->listFirmware(firmwareList, &firmwareCount);
+  storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
   LOGF("There are %d firmware(s)", firmwareCount);
   // decode any firmware if they are not, remove any corrupted firmware
   for (int i=0; i<firmwareCount; i++){
-    if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
+    if (storage->isFirmwareExistAndNotDecoded(firmwareList[i], firmwareOnSD[i])){
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
-      elf->loadFile(FIRMWARE_FOLDER, firmwareList[i]);
+      elf->loadFile(FIRMWARE_FOLDER, firmwareList[i], firmwareOnSD[i]);
       elf->parseELF();
-      storage->cleanELF(firmwareList[i]);
+      storage->cleanELF(firmwareList[i], firmwareOnSD[i]);
     } else {
-      if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
+      if (!storage->isFirmwareExistAndDecoded(firmwareList[i], firmwareOnSD[i])){
         LOGF("Firmware %s data corrupted\n", firmwareList[i]);
-        storage->deleteFirmware(firmwareList[i]);
+        storage->deleteFirmware(firmwareList[i], firmwareOnSD[i]);
         LOGF("Deleted firmware %s\n", firmwareList[i]);
       }
     }
   }
-  storage->listFirmware(firmwareList, &firmwareCount);
+  storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+}
+
+void storage_task(void *arg){
+  ADD_SCREEN(screenWindow::BUSY);
+  ELF_parser *elf = new ELF_parser(storage);
+  processFirmware(elf);
   // load selected firmware data
   if (firmwareCount > 0){
     if (storage->getSelectedFileName(selected_fw_name)){
-      // no firmware hasn't been selected. Choose 1st of the list for now
-      selected_fw_id = 0;
-      strcpy(selected_fw_name, firmwareList[0]);
-      storage->updateSelectedFirmware(selected_fw_name);
-    } else {
       for (int i=0; i<firmwareCount; i++){
         if (strcmp(selected_fw_name, firmwareList[i]) == 0){
           selected_fw_id = i;
         }
       }
+    } else {
+      // no firmware hasn't been selected. Choose 1st of the list for now
+      selected_fw_id = 0;
+      strcpy(selected_fw_name, firmwareList[0]);
+      storage->updateSelectedFirmware(selected_fw_name);
     }
-    if (storage->isFirmwareExistAndDecoded(selected_fw_name)){
+    if (storage->isFirmwareExistAndDecoded(selected_fw_name, firmwareOnSD[selected_fw_id])){
       LOG("\nOpening file ");
       LOGLN(selected_fw_name);  
       storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
@@ -718,6 +743,7 @@ void storage_task(void *arg){
       device_ready = true;
     }
   }
+
   if (!device_ready){
     wifi_mode = true;
   }
@@ -740,13 +766,35 @@ void storage_task(void *arg){
     uint32_t storage_notify_value;
     for (;;){
       xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
-      storage->updateSelectedFirmware(selected_fw_name);
-      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
+      switch (storage_notify_value){
+        case 0:
+          storage->updateSelectedFirmware(selected_fw_name);
+          storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName);
+        break;
+
+        case 1:
+        {
+          screenWindow current_screen_holder = newest_screen;
+          ADD_SCREEN(screenWindow::BUSY);
+          sdcard_ok =  storage->initSDcard();
+          processFirmware(elf);
+          ADD_SCREEN(current_screen_holder);
+        }
+        break;
+
+        case 2:
+        {
+          screenWindow current_screen_holder = newest_screen;
+          ADD_SCREEN(screenWindow::BUSY);
+          storage->deinitSDcard();
+          sdcard_ok = false;
+          storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+          ADD_SCREEN(current_screen_holder);
+        }
+        break;
+      }
     }
   }
-  // for(;;){
-  //   vTaskDelay(pdMS_TO_TICKS(50));
-  // }
   vTaskDelete(NULL);
 }
 
@@ -757,6 +805,13 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
       enter_prog = true;
       xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
     } 
+  }
+}
+
+void battTimerCallback(TimerHandle_t xTimer){
+  if (battery_taskTH != NULL){
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xTaskNotifyFromISR(battery_taskTH, 0, eSetValueWithOverwrite, &xHigherPriorityTaskWoken);
   }
 }
 
@@ -838,13 +893,13 @@ void usbPlugCb(void *button_handle, void *usr_data){
     LOGLN("usb plug");
     usb_connected = true;
     if (!device_standby){
-      screenWindow holder = current_screen.screen;
+      screenWindow holder = newest_screen;
       ADD_SCREEN(screenWindow::USB_PLUG);
       ADD_SCREEN(holder);
     } else {
       ADD_SCREEN(screenWindow::USB_PLUG);
     }
-    if (sleepTimer != NULL) xTimerStop(sleepTimer, 0);
+    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
   }
 }
 
@@ -856,13 +911,16 @@ void usbUnplugCb(void *button_handle, void *usr_data){
       LOGLN("usb unplug");
       usb_connected = false;
       if (!device_standby){
-        screenWindow holder = current_screen.screen;
+        screenWindow holder = newest_screen;
         ADD_SCREEN(screenWindow::USB_UNPLUG);
         ADD_SCREEN(holder);
+        if (battery_level <= 0){
+          sleepTimerCallback(NULL);
+        }
       } else {
         ADD_SCREEN(screenWindow::USB_UNPLUG);
       }
-      if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
+      if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
     }
   }
   
@@ -876,12 +934,21 @@ void sdcardPlugcb(void *button_handle, void *usr_data){
   if (!sdcard_plug){
     sdcard_plug = true;
     LOGLN("sdcard plug");
+    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xTaskNotifyFromISR(storage_taskTH, 1, eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
     // xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
   }
 }
 
 void sdcardUnplugcb(void *button_handle, void *usr_data){
-  LOGLN("sdcard unplug");
+  if (sdcard_plug){
+    sdcard_plug = false;
+    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
+    LOGLN("sdcard unplug");
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xTaskNotifyFromISR(storage_taskTH, 2,  eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
+  }
 }
 
 void tiltCb(void *button_handle, void *usr_data){
@@ -905,7 +972,7 @@ void tiltCb(void *button_handle, void *usr_data){
     if (trigger_flip){
       // update screen orientation
       if (current_screen.screen != screenWindow::UPDATE_ORIENTATION && current_screen.screen != screenWindow::UPDATE_BRIGHTNESS){
-        screenWindow holder = current_screen.screen;
+        screenWindow holder = newest_screen;
         ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
         ADD_SCREEN(holder);
       }
@@ -931,18 +998,18 @@ void setup() {
   digitalWrite(EN_5V, LOW);       // start at low voltage
   OFF_UPDI();
   LOGLN("--------------");
+  sdcard_plug = (digitalRead(CARD_DETECT) == LOW);
   storage = new Storage();
   LOGLN(deviceName);
   sleepTimer = NULL;
   if (sleep_timer > 0){
     sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(60000*sleep_timer), pdFALSE, (void *) 0, sleepTimerCallback);  
   }
-  battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, batteryLevelCallback);
   chargeStatusTimer = xTimerCreate("Charge Timer", pdMS_TO_TICKS(CHARGE_STATUS_TIMER_PERIOD_MS), pdFALSE, (void *) 0, chargeStatusCallback);  
   longPressTimer = xTimerCreate("Btn Timer", pdMS_TO_TICKS(LONG_PRESS_TIMER_MS), pdFALSE, (void *) 0, longPressCallback);  
   autoProgTimer = xTimerCreate("Auto Prog Timer", pdMS_TO_TICKS(auto_prog_timer_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
+  battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);
-
   screenQueue = xQueueCreate(10, sizeof(screen_t));
 
   FastLED.addLeds<WS2812B, LED_DATA, GRB>(leds, 1).setCorrection(UncorrectedColor);
@@ -981,47 +1048,30 @@ void setup() {
   device_standby = false;
   usb_connected = (digitalRead(USB_DETECT) == HIGH);
   charging = (digitalRead(BATT_FULL) == LOW);
-  sdcard_plug = (digitalRead(CARD_DETECT) == LOW);
-  // get first batt level
-  int adcTotal = 0;
-  for (int i = 0; i < 10; i++) {
-      adcTotal += analogRead(BATT_ADC);
-      vTaskDelay(10);  // Small delay for stable readings
+  if (!charging){
+    battery_level = 100;
   }
-  float voltage = adcTotal / 10.0 * 3.3 / 4095 * 15.1 / 10;
-  const float* levels = charging ? battLevelsCharging : battLevels;
-  int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
-  if (voltage >= levels[levelsCount-1]){
-    if (charging){
-      battery_level = 90;
-    } else {
-      battery_level = 100;  // Fully charged
-    }
+  int adcReading = 0;
+  for (int i = 0; i < 10; i++) {
+      adcReading += analogRead(BATT_ADC);
+  }
+  batt_voltage = adcReading / 10.0 * 3.3 / 4095 * 15.1 / 10;
+  update_batt();// get first batt level
+  if (!charging && battery_level <= 0){
+    sleepTimerCallback(NULL);
   } else {
-    for (int i = 0; i < levelsCount; i++) {
-      if (voltage < levels[i]) {
-        battery_level = (i * 100) / levelsCount;  // Map level to percentage
-        break;
-      }
-    }
+    if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
   }
   if (wakeup_reason == ESP_SLEEP_WAKEUP_EXT1){
     device_standby = true;
     if (usb_connected){
       ADD_SCREEN(screenWindow::USB_PLUG);
+      ADD_SCREEN(screenWindow::CHARGING);
     } else {
       ADD_SCREEN(screenWindow::USB_UNPLUG);
     }
-    if (!charging || battery_level <= 0){
-      if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
-    } else {
-      if (sleepTimer != NULL) xTimerStop(sleepTimer, 0);
-    }
   } else if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
     ADD_SCREEN(screenWindow::WELCOME);  // only welcome if we reset
-    if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
-  } else {
-    if (sleepTimer != NULL) xTimerStart(sleepTimer, 0);
   }
   Button* prog_btn = new Button(static_cast<gpio_num_t>(PROG_BTN), false);
   if (digitalRead(PROG_BTN) == LOW) ignore_prog = true;
@@ -1059,6 +1109,7 @@ void setup() {
   
   xTaskCreate(buzzer_task, "buzzer_task", 4096, NULL, 2, &buzzer_taskTH);
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
+  xTaskCreate(battery_task, "battery_task", 4096, NULL, 2, &battery_taskTH);
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
   xTaskCreate(storage_task, "storage_task", 65536, NULL, 2, &storage_taskTH);
   wifi_mode = false;
@@ -1068,11 +1119,11 @@ void setup() {
 
 void loop(){};
 
-// Device will sleeps after 5 mins of no use
+// Device will sleeps after inactivity for an amount of time (adjustable)
 //    _Press program button to wake up device
 //    -Short press to program manually or clip on board to start programming automatically
 //    _Reset + press program button during loading screen to enter WiFi mode
-//    _Exit WiFi mode manually by long press program button or auto exit after 5 minutes
+//    _Exit WiFi mode manually by long press program button or auto exit after inactivity for an amount of time
 
 // LED patterns:
 //          _Yellow: WiFi mode

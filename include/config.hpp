@@ -21,7 +21,6 @@
 #define SLEEP_TIMER             "SleepTmr"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
-#define ELF_FILE                "elf.txt"
 #define HEX_FILE                "hex.txt"
 #define EEP_FILE                "eep.txt"
 #define CHIP_FILE               "chip.txt"
@@ -53,6 +52,7 @@
 #define CHARGE_STATUS_TIMER_PERIOD_MS   3000
 #define AUTO_PROGRAM_DELAY_MS           500
 #define CHECK_BATT_PERIOD_MS            60000
+#define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
 
 #define UPDI_BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
@@ -94,7 +94,7 @@ enum class screenWindow
     USB_UNPLUG,
     UPDATE_ORIENTATION,
     UPDATE_BRIGHTNESS,
-    PROCESSING_FILES,
+    BUSY,
     SWITCH_FIRMWARE,
     READY_TO_PROGRAM,
     DETECTING_AUTO,
@@ -129,16 +129,19 @@ typedef struct {
     LOG("next screen: "); \
     LOGLN(static_cast<int>(window)); \
     screen_t event = {(window), "", 0};\
+    newest_screen = (window);\
     xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
 
 #define ADD_PROGRAM_SCREEN(stage) do { \
     screen_t event = {screenWindow::PROGRAM, "", (stage)};\
+    newest_screen = screenWindow::PROGRAM;\
     xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
 
 #define ADD_FINISH_SCREEN(status) do { \
     screen_t event = {screenWindow::FINISH_PROGRAM, "", (status)};\
+    newest_screen = screenWindow::FINISH_PROGRAM;\
     xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
 

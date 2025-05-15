@@ -854,7 +854,7 @@ bool Adafruit_AVRProg::UPDIunlock(void) {
   }
 
   if (updi_ldcs(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_LOCKSTATUS)) {
-    Serial.println("We are in fact locked");
+    // Serial.println("We are in fact locked");
   }
 
   // enter key
@@ -866,7 +866,7 @@ bool Adafruit_AVRProg::UPDIunlock(void) {
     DEBUG_VERBOSE("Unlock error: key not accepted\n");
     return false;
   }
-  Serial.println("Unlock key inserted");
+  // Serial.println("Unlock key inserted");
 
   updi_apply_reset();
 

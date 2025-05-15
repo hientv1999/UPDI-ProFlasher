@@ -2,7 +2,7 @@
 #define GLOBALS_H
 
 #include "config.hpp"
-
+SPIClass spi = SPIClass(VSPI);
 
 char selected_fw_name[MAX_FIRMWARE_NAME+1] = "";
 byte updiBuffer[UPDI_BUFFER_SIZE];
@@ -10,8 +10,11 @@ char expectedChipName[MAX_CHIP_NAME+1] = "";
 
 size_t hexUsage, eepUsage;
 size_t usedSpace, totalSpace;
+size_t usedSpaceSD, totalSpaceSD;
+bool cur_fw_on_sd = false;
 
 char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
+bool firmwareOnSD[MAX_FIRMWARE_COUNT];
 uint8_t firmwareCount;
 uint8_t selected_fw_id = 0;
 
@@ -28,11 +31,13 @@ bool usb_connected = false;
 char localIP[MAX_IP_LEN+1];
 bool charging = false;
 int8_t battery_level = 0;
+float batt_voltage = 0.0;
 bool device_ready = false;
 bool device_standby = false;
 bool enter_prog = false;
 bool skip = false;
 bool sdcard_plug = false;
+bool sdcard_ok = false;
 uint8_t led_brightness = DEFAULT_BRIGHTNESS;
 uint8_t screen_brightness = DEFAULT_BRIGHTNESS;
 uint8_t sleep_timer = DEFAULT_SLEEP_TIMER;
@@ -51,10 +56,12 @@ bool ignore_usbUnplug = false;
 TaskHandle_t programming_taskTH;
 TaskHandle_t screen_taskTH;
 TaskHandle_t buzzer_taskTH;
+TaskHandle_t battery_taskTH;
 TaskHandle_t storage_taskTH;
 
 bool long_press = false;
 screen_t current_screen;
+screenWindow newest_screen;
 
 TimerHandle_t sleepTimer;
 TimerHandle_t chargeStatusTimer;
