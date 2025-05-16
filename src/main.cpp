@@ -270,6 +270,7 @@ void screen_task(void *arg){
   TickType_t xLastWakeTime = xTaskGetTickCount();
   uint8_t frame = 0;
   uint8_t frame_usb = 0;
+  uint8_t frame_sd = 0;
   uint16_t long_frame = 0;
   uint16_t cursor1, cursor2,cursor3, cursor4;
   get_next_screen();
@@ -280,7 +281,7 @@ void screen_task(void *arg){
         skip = false;
         screen->setOrientation(screen_flipped);
         long_frame = SCREEN_WIDTH/2;
-        xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::STARTUP), eSetValueWithOverwrite);
+        xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::STARTUP), eSetValueWithOverwrite);
         while (long_frame > 0){
           screen->displayPointToLine(long_frame);
           long_frame -= 4;
@@ -311,7 +312,7 @@ void screen_task(void *arg){
         if (frame_usb == 0){
           frame_usb = 128;
         } 
-        xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::PLUG), eSetValueWithOverwrite);
+        xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::USB_PLUG), eSetValueWithOverwrite);
         bool next_screen_pending = get_next_screen();
         while (frame_usb > 0 && !(next_screen_pending && (current_screen.screen == screenWindow::USB_UNPLUG))){
           if (!next_screen_pending){
@@ -345,7 +346,7 @@ void screen_task(void *arg){
         if (frame_usb >= 128){
           frame_usb = 0;
         }
-        xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::UNPLUG), eSetValueWithOverwrite);
+        xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::USB_UNPLUG), eSetValueWithOverwrite);
         bool next_screen_pending = get_next_screen();
         while (frame_usb < 128 && !(next_screen_pending && (current_screen.screen == screenWindow::USB_PLUG))){
           if (!next_screen_pending){
@@ -358,6 +359,48 @@ void screen_task(void *arg){
         if (frame_usb >= 128 && device_standby){
           ADD_SCREEN(screenWindow::SLEEP);
           get_next_screen();
+        }
+      }
+      break;
+
+      case screenWindow::SD_PLUG:
+      { 
+        xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SD_PLUG), eSetValueWithOverwrite);
+        if (frame_sd >= 64){
+          frame_sd = 0;
+        }
+        bool next_screen_pending = get_next_screen();
+        while (frame_sd < 64 && !(next_screen_pending && (current_screen.screen == screenWindow::SD_UNPLUG))){
+          if (!next_screen_pending){
+            next_screen_pending = get_next_screen();
+          }
+          screen->displayPlugInSD(frame_sd);
+          if (totalSpaceSD > 0){
+            screen->printScrollHorizontalTextInRestrictedArea(sdcard_type, 64, SCREEN_WIDTH, 16, cursor1);
+            screen->printScrollHorizontalTextInRestrictedArea((String(totalSpaceSD/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
+            screen->printScrollHorizontalTextInRestrictedArea((String(usedSpaceSD*100/totalSpaceSD, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
+          }          
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      }
+      break;
+
+      case screenWindow::SD_UNPLUG:
+      {
+        xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SD_UNPLUG), eSetValueWithOverwrite);
+        if (frame_sd == 0){
+          frame_sd = 64;
+        }
+        bool next_screen_pending = get_next_screen();
+        while (frame_sd > 0 && !(next_screen_pending && (current_screen.screen == screenWindow::SD_PLUG))){
+          if (!next_screen_pending){
+            next_screen_pending = get_next_screen();
+          }
+          screen->displayUnPlugSD(frame_sd);
+          screen->printScrollHorizontalTextInRestrictedArea("No SD", 64, SCREEN_WIDTH, 32, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
       }
       break;
@@ -451,10 +494,10 @@ void screen_task(void *arg){
         xLastWakeTime = xTaskGetTickCount();
         if (last_programming_status){
           setLED(CRGB::Green);
-          xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
+          xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
         } else {
           setLED(CRGB::Red);
-          xTaskNotify(buzzer_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
+          xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
         }
         if (engineer_mode){
           // wait until next screen
@@ -624,27 +667,29 @@ void battery_task(void *arg){
   }
 }
 
-void buzzer_task(void *arg){
-  LOGLN("start buzzer task");
-  Buzzer *buzzer = new Buzzer();
-  uint32_t buzzer_notify_value;
+void audio_task(void *arg){
+  LOGLN("start audio task");
+  Buzzer *audio = new Buzzer();
+  uint32_t audio_notify_value;
   float startupSFX[] = {39.125, 43.125, 46.125, 50.125, 53.25, 51.5};
   float successSFX[] = {46.125, 50.125, 53.125, 55.125, 58.25, 55.25};
   float failSFX[] = {51.125, 48.125, 45.125, 41.125, 39.25, 36.25};
-  float plugSFX[] = {41.125, 44.125, 48.25};
-  float unplugSFX[] = {51.125, 46.125, 41.25};
+  float usb_plugSFX[] = {41.125, 44.125, 48.25};
+  float usb_unplugSFX[] = {51.125, 46.125, 41.25};
+  float sd_plugSFX[] = {39.125, 43.125, 46.125, 49.25, 46.125};
+  float sd_unplugSFX[] = {49.25, 46.125, 43.125, 39.125};
   uint8_t note;
   TickType_t  note_duration;
   uint8_t tempo = 60;
   uint8_t melody_len;
   float *melody;
   bool renewMelody = true;
-  xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, portMAX_DELAY);
+  xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &audio_notify_value, portMAX_DELAY);
   for (;;){
     if (renewMelody){
       renewMelody = false;
       note = 0;
-      switch (static_cast<audioSFX>(buzzer_notify_value)){
+      switch (static_cast<audioSFX>(audio_notify_value)){
         case audioSFX::STARTUP:
           melody = startupSFX;
           melody_len = sizeof(startupSFX)/sizeof(float);
@@ -660,31 +705,41 @@ void buzzer_task(void *arg){
           melody_len = sizeof(failSFX)/sizeof(float);
         break;
 
-        case audioSFX::UNPLUG:
-          melody = unplugSFX;
-          melody_len = sizeof(unplugSFX)/sizeof(float);
+        case audioSFX::USB_UNPLUG:
+          melody = usb_unplugSFX;
+          melody_len = sizeof(usb_unplugSFX)/sizeof(float);
         break;
 
-        case audioSFX::PLUG:
-          melody = plugSFX;
-          melody_len = sizeof(plugSFX)/sizeof(float);
+        case audioSFX::USB_PLUG:
+          melody = usb_plugSFX;
+          melody_len = sizeof(usb_plugSFX)/sizeof(float);
+        break;
+
+        case audioSFX::SD_UNPLUG:
+          melody = sd_unplugSFX;
+          melody_len = sizeof(sd_unplugSFX)/sizeof(float);
+        break;
+
+        case audioSFX::SD_PLUG:
+          melody = sd_plugSFX;
+          melody_len = sizeof(sd_plugSFX)/sizeof(float);  
         break;
       }
     }
-    note_duration = buzzer->play(melody[note], buzzer_volume);
+    note_duration = audio->play(melody[note], audio_volume);
     note++;
-    if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, note_duration/tempo*0.95) == pdTRUE){
+    if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &audio_notify_value, note_duration/tempo*0.95) == pdTRUE){
       // audio switch before finish
       renewMelody = true;
     }
-    buzzer->stop();
+    audio->stop();
     if (!renewMelody){
-      if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, note_duration/tempo*0.05) == pdTRUE){
+      if (xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &audio_notify_value, note_duration/tempo*0.05) == pdTRUE){
         // audio switch before finish
         renewMelody = true;
       } else {
         if (note == melody_len){
-          xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &buzzer_notify_value, portMAX_DELAY);
+          xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &audio_notify_value, portMAX_DELAY);
           renewMelody = true;
         }
       }
@@ -734,6 +789,9 @@ void getSelectedFirmware(){
   }
 }
 void storage_task(void *arg){
+  if (sdcard_plug){
+    ADD_SCREEN(screenWindow::SD_PLUG);
+  }
   ADD_SCREEN(screenWindow::BUSY);
   ELF_parser *elf = new ELF_parser(storage);
   processFirmware(elf);
@@ -942,20 +1000,33 @@ void sdcardPlugcb(void *button_handle, void *usr_data){
   if (!sdcard_plug){
     sdcard_plug = true;
     LOGLN("sdcard plug");
-    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     xTaskNotifyFromISR(storage_taskTH, 1, eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
-    // xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+    if (!device_standby){
+      screenWindow holder = newest_screen;
+      ADD_SCREEN(screenWindow::SD_PLUG);
+      ADD_SCREEN(holder);
+    } else {
+      ADD_SCREEN(screenWindow::SD_PLUG);
+    }
+    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
   }
 }
 
 void sdcardUnplugcb(void *button_handle, void *usr_data){
   if (sdcard_plug){
     sdcard_plug = false;
-    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
     LOGLN("sdcard unplug");
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     xTaskNotifyFromISR(storage_taskTH, 2,  eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
+    if (!device_standby){
+      screenWindow holder = newest_screen;
+      ADD_SCREEN(screenWindow::SD_UNPLUG);
+      ADD_SCREEN(holder);
+    } else {
+      ADD_SCREEN(screenWindow::SD_UNPLUG);
+    }
+    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
   }
 }
 
@@ -1115,7 +1186,7 @@ void setup() {
     tilt_detect->attachPressUpEventCb(&tiltCb, NULL);
   }
   
-  xTaskCreate(buzzer_task, "buzzer_task", 4096, NULL, 2, &buzzer_taskTH);
+  xTaskCreate(audio_task, "audio_task", 4096, NULL, 2, &audio_taskTH);
   xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
   xTaskCreate(battery_task, "battery_task", 4096, NULL, 2, &battery_taskTH);
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over

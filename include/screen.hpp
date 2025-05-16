@@ -74,6 +74,8 @@ class Screen {
         void displayUpdate(uint8_t &frame);
         void displayPlugInUSB(uint8_t &frame);
         void displayUnPlugUSB(uint8_t &frame);
+        void displayPlugInSD(uint8_t &frame);
+        void displayUnPlugSD(uint8_t &frame);
         void displayChargingStandby(bool show_next_bar);
 };
 

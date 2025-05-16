@@ -76,7 +76,7 @@ const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 
 
 #define DEFAULT_BRIGHTNESS  50
 #define DEFAULT_SLEEP_TIMER 5
-#define DEFAULT_BUZZER_VOLUME 5
+#define DEFAULT_BUZZER_VOLUME 1
 
 #define ON_UPDI()  digitalWrite(UPDI_EN, HIGH)
 #define OFF_UPDI() digitalWrite(UPDI_EN, LOW)
@@ -92,6 +92,8 @@ enum class screenWindow
     USB_PLUG,
     CHARGING,
     USB_UNPLUG,
+    SD_PLUG,
+    SD_UNPLUG,
     UPDATE_ORIENTATION,
     UPDATE_BRIGHTNESS,
     BUSY,
@@ -115,8 +117,10 @@ enum class audioSFX
   STARTUP,
   SUCCESS,
   FAIL,
-  UNPLUG,
-  PLUG
+  USB_UNPLUG,
+  USB_PLUG,
+  SD_UNPLUG,
+  SD_PLUG,
 };
 
 typedef struct {

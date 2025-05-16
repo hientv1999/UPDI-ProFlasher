@@ -10,11 +10,13 @@
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern char expectedChipName[MAX_CHIP_NAME+1];
 extern size_t hexUsage, eepUsage;
-extern size_t usedSpace, totalSpace, usedSpaceSD, totalSpaceSD;
+extern size_t usedSpace, totalSpace;
+extern uint64_t usedSpaceSD, totalSpaceSD;
 extern bool engineer_mode, HV_mode, sdcard_plug, sdcard_ok;
 extern uint8_t led_brightness, screen_brightness, sleep_timer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern SPIClass spi;
+extern char sdcard_type[10];
 
 class Storage {
     private:

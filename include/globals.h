@@ -10,7 +10,8 @@ char expectedChipName[MAX_CHIP_NAME+1] = "";
 
 size_t hexUsage, eepUsage;
 size_t usedSpace, totalSpace;
-size_t usedSpaceSD, totalSpaceSD;
+uint64_t usedSpaceSD, totalSpaceSD;
+char sdcard_type[10] = "";
 bool cur_fw_on_sd = false;
 
 char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
@@ -43,7 +44,7 @@ uint8_t screen_brightness = DEFAULT_BRIGHTNESS;
 uint8_t sleep_timer = DEFAULT_SLEEP_TIMER;
 bool HV_mode = false;
 uint16_t auto_prog_timer_ms = AUTO_PROGRAM_DELAY_MS;
-uint8_t buzzer_volume = DEFAULT_BUZZER_VOLUME;  // 10 levels
+uint8_t audio_volume = DEFAULT_BUZZER_VOLUME;  // 10 levels
 
 bool last_programming_status = true;
 
@@ -55,7 +56,7 @@ bool ignore_usbUnplug = false;
 
 TaskHandle_t programming_taskTH;
 TaskHandle_t screen_taskTH;
-TaskHandle_t buzzer_taskTH;
+TaskHandle_t audio_taskTH;
 TaskHandle_t battery_taskTH;
 TaskHandle_t storage_taskTH;
 

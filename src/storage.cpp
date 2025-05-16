@@ -71,10 +71,24 @@ bool Storage::initSDcard(){
     }
     LOG("SD Card: ");
     switch (cardType) {
-        case CARD_MMC: LOGLN("MMC"); break;
-        case CARD_SD: LOGLN("SDSC"); break;
-        case CARD_SDHC: LOGLN("SDHC"); break;
-        default: LOGLN("UNKNOWN"); break;
+        case CARD_MMC: 
+            strcpy(sdcard_type, "MMC");
+            LOGLN(sdcard_type);
+            break;
+
+        case CARD_SD:
+            strcpy(sdcard_type, "SDSC");
+            LOGLN(sdcard_type);
+            break;
+
+        case CARD_SDHC:
+            strcpy(sdcard_type, "SDHC");
+            LOGLN(sdcard_type);
+            break;
+        case CARD_UNKNOWN:
+            strcpy(sdcard_type, "UNKNOWN");
+            LOGLN(sdcard_type);
+            break;
     }
     totalSpaceSD = SD.cardSize();
     usedSpaceSD = SD.usedBytes();
@@ -89,6 +103,9 @@ bool Storage::initSDcard(){
 
 void Storage::deinitSDcard() {
     // Close SD file system
+    strcpy(sdcard_type, "");
+    totalSpaceSD = 0;
+    usedSpaceSD = 0;
     SD.end();
     LOGLN("SD card deinitialized");
 }
