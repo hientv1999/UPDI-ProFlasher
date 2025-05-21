@@ -100,6 +100,12 @@ function updateTable(fileDataArray, selectedFile) {
 
     // Highlight the selected row
     if (selectedRowParent) {
+        // Trigger click on the correct tab link
+        if (selectedRowParent.id === 'fileListInternal') {
+            document.querySelector('nav a[onclick*="internal-storage"]').click();
+        } else if (selectedRowParent.id === 'fileListSD') {
+            document.querySelector('nav a[onclick*="sd-card"]').click();
+        }
         const rows = selectedRowParent.querySelectorAll('tr');
         rows.forEach(row => {
             const nameCell = row.querySelector('td');
@@ -235,12 +241,12 @@ function fetchInitialData() {
             currentSleepTimer = response.sleep_timer;
             currentDeviceName = response.name;
             setDeviceName(response.name);
-            updateTable(response.firmwareArray, response.selectedFirmware);
             updateUsageBarInternal(response.usedInternal, response.totalInternal); // Update with used and total bytes
             SD = response.SD;
             if (SD){
                 updateUsageBarSD(response.usedSD, response.totalSD);
             }
+            updateTable(response.firmwareArray, response.selectedFirmware);
             updateFirmwareVersion("Current Firmware Version: " + response.fwVersion);
             // You can now update your UI or perform further actions based on the data
         } else if (xhr.status === 400) {
