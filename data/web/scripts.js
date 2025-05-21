@@ -101,10 +101,10 @@ function updateTable(fileDataArray, selectedFile) {
     // Highlight the selected row
     if (selectedRowParent) {
         // Trigger click on the correct tab link
-        if (selectedRowParent.id === 'fileListInternal') {
-            document.querySelector('nav a[onclick*="internal-storage"]').click();
-        } else if (selectedRowParent.id === 'fileListSD') {
+        if (selectedRowParent.id === 'fileListSD') {
             document.querySelector('nav a[onclick*="sd-card"]').click();
+        } else {
+            document.querySelector('nav a[onclick*="internal-storage"]').click();
         }
         const rows = selectedRowParent.querySelectorAll('tr');
         rows.forEach(row => {
