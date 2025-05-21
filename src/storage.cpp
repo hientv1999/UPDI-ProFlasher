@@ -458,7 +458,7 @@ void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileN
 void Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
     // Construct the folder path
     char folder[MAX_FIRMWARE_NAME+20];  // Ensure it's large enough to store the path
-    snprintf(folder, sizeof(folder), "/%s/%s.elf", FIRMWARE_FOLDER, firmwareName);
+    snprintf(folder, sizeof(folder), "/%s/%s/%s.elf", FIRMWARE_FOLDER, firmwareName, firmwareName);
 
     // Open the file for writing 
     File file;

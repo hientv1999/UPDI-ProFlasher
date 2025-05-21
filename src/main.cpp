@@ -1186,11 +1186,11 @@ void setup() {
     tilt_detect->attachPressUpEventCb(&tiltCb, NULL);
   }
   
-  xTaskCreate(audio_task, "audio_task", 4096, NULL, 2, &audio_taskTH);
-  xTaskCreate(screen_task, "screen_task", 4096, NULL, 2, &screen_taskTH);
-  xTaskCreate(battery_task, "battery_task", 4096, NULL, 2, &battery_taskTH);
+  xTaskCreate(audio_task, "audio_task", 3072, NULL, 2, &audio_taskTH);
+  xTaskCreate(screen_task, "screen_task", 3072, NULL, 2, &screen_taskTH);
+  xTaskCreate(battery_task, "battery_task", 3072, NULL, 2, &battery_taskTH);
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
-  xTaskCreate(storage_task, "storage_task", 65536, NULL, 2, &storage_taskTH);
+  xTaskCreate(storage_task, "storage_task", 4096, NULL, 2, &storage_taskTH);
   wifi_mode = false;
   skip = false;
   vTaskDelete(NULL);

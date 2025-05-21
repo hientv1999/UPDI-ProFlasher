@@ -179,10 +179,9 @@ void ELF_parser::loadFile(const char* folder, const char* file, const bool fw_on
     // Copy folder
     strcpy(currentFolderName, folder);
     // Copy firmware name
-    strncpy(currentFirmwareName, file, MAX_FIRMWARE_NAME - 1);
-    currentFirmwareName[MAX_FIRMWARE_NAME - 1] = '\0';
-    snprintf(currentElfFileName, MAX_ELF_FILE_NAME, "%s.elf", file);
-    currentElfFileName[MAX_ELF_FILE_NAME - 1] = '\0';
+    strlcpy(currentFirmwareName, file, sizeof(currentFirmwareName));
+
+    snprintf(currentElfFileName, sizeof(currentElfFileName), "%s.elf", currentFirmwareName);
     current_fw_on_sd = fw_on_sd;
 }
 

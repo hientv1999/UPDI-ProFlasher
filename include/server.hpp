@@ -3,7 +3,6 @@
 
 #include "config.hpp"
 #include <ESPAsyncWebServer.h>
-#include <DNSServer.h>
 #include <esp_wifi.h>			//Used for mpdu_rx_disable android workaround
 #include <LittleFS.h>
 #include "storage.hpp"
@@ -41,7 +40,6 @@ enum class ServerEvent {
 
 class Website{
     private:
-        static DNSServer dnsServer;
         AsyncWebServer* website;
         static Storage* storage;
         static ELF_parser* elf_parser;
@@ -56,9 +54,6 @@ class Website{
         static void (*eventCallback)(ServerEvent event);
         static void (*sleepCallback)(TimerHandle_t xTimer);
         static void handleWiFiEvent(WiFiEvent_t event);
-
-        static TimerHandle_t processDNSRequestTimer;
-        static void onDNSTimerCallback(TimerHandle_t xTimer);
         
         static void parseFirmwareData(void *parameter);
         static void parseOneFirmwareData(void *parameter);
@@ -76,13 +71,6 @@ class Website{
             local_IP = IPAddress(4, 3, 2, 1);
             gateway = IPAddress(4, 3, 2, 1);
             subnet = IPAddress(255, 255, 255, 0);
-
-            // Create the timer
-            processDNSRequestTimer = xTimerCreate("MyTimer",        // Timer name
-                        pdMS_TO_TICKS(500), // Timer period in ticks (1 second)
-                        pdTRUE,              // Auto-reload
-                        (void *) 0,          // Timer ID
-                        onDNSTimerCallback);    // Callback function
     };
 
         ~Website() {

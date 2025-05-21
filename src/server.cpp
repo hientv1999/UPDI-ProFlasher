@@ -1,11 +1,9 @@
 #include "server.hpp"
 
-DNSServer Website::dnsServer;
 Storage* Website::storage;
 ELF_parser* Website::elf_parser;
 void (*Website::eventCallback)(ServerEvent event);
 void (*Website::sleepCallback)(TimerHandle_t xTimer);
-TimerHandle_t Website::processDNSRequestTimer;
 char Website::localIPURL[MAX_IP_LEN+10];
 
 void Website::handleWiFiEvent(WiFiEvent_t event) {
@@ -14,7 +12,6 @@ void Website::handleWiFiEvent(WiFiEvent_t event) {
             if (eventCallback){
                 eventCallback(ServerEvent::CONNECTED);
             }
-            xTimerStart(processDNSRequestTimer, 0);
             break;
         case ARDUINO_EVENT_WIFI_AP_STADISCONNECTED:
             if (eventCallback){
@@ -54,6 +51,7 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
         firmwareItem["hexSize"] = hexSize;            // .hex size
         firmwareItem["eepSize"] = eepSize;            // .eep size
         firmwareItem["chipName"] = chipName;           // Chip name
+        firmwareItem["SD"] = firmwareOnSD[i];
     }
 
     storage->getUsage();
@@ -263,7 +261,8 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
 
     // Set the WiFi mode to access point and station
 	WiFi.mode(WIFI_MODE_AP);
-
+    WiFi.setSleep(false);
+    
     WiFi.setTxPower(WIFI_POWER_19_5dBm); // Maximum power (for better range)
 
     esp_wifi_set_ps(WIFI_PS_NONE);      // turn off power save mode
@@ -290,11 +289,6 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
 	vTaskDelay(100 / portTICK_PERIOD_MS);  // Add a small delay
     LOGLN("WiFi started");
 
-    // Start the DNS server, resolving all domains to the local IP
-    // dnsServer.setTTL(3600);         // 1 hour TTL cache time
-    dnsServer.start(53, "*", local_IP);
-    LOGLN("DNS started");
-
     // Serve the webpage
     // Required
 	website->on("/connecttest.txt", [](AsyncWebServerRequest *request) { request->redirect("http://logout.net"); });	// windows 11 captive portal workaround
@@ -317,7 +311,6 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         if (eventCallback){
             eventCallback(ServerEvent::ACCESSED);
         }
-        xTimerStop(processDNSRequestTimer, 0);
         request->send(LittleFS, "/web/index.html", "text/html");
 	});
     website->on("/styles.css", HTTP_GET, [](AsyncWebServerRequest *request) {
@@ -620,9 +613,4 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
     
     LOG("Website started at ");
     LOGLN(localIPURL);
-}
-
-void Website::onDNSTimerCallback(TimerHandle_t xTimer){
-
-    dnsServer.processNextRequest();
 }
