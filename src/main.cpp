@@ -757,8 +757,13 @@ void processFirmware(ELF_parser *elf){
     if (storage->isFirmwareExistAndNotDecoded(firmwareList[i], firmwareOnSD[i])){
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
       elf->loadFile(FIRMWARE_FOLDER, firmwareList[i], firmwareOnSD[i]);
-      elf->parseELF();
-      storage->cleanELF(firmwareList[i], firmwareOnSD[i]);
+      if (!elf->parseELF()){
+          LOGLN("Uploaded file data is broken");
+            storage->deleteFirmware(firmwareList[i],  firmwareOnSD[i]);
+        } else {
+            storage->cleanELF(firmwareList[i], firmwareOnSD[i]);
+        }
+      
     } else {
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i], firmwareOnSD[i])){
         LOGF("Firmware %s data corrupted\n", firmwareList[i]);
@@ -834,6 +839,7 @@ void storage_task(void *arg){
       switch (storage_notify_value){
         case 0:
           storage->updateSelectedFirmware(selected_fw_name);
+          cur_fw_on_sd = firmwareOnSD[selected_fw_id];
           storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_sd);
         break;
 
