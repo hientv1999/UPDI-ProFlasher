@@ -9,8 +9,8 @@ byte updiBuffer[UPDI_BUFFER_SIZE];
 char expectedChipName[MAX_CHIP_NAME+1] = "";
 
 size_t hexUsage, eepUsage;
-size_t usedSpace, totalSpace;
-uint64_t usedSpaceSD, totalSpaceSD;
+size_t usedInternal, totalInternal;
+uint64_t usedSD, totalSD;
 char sdcard_type[10] = "";
 bool cur_fw_on_sd = false;
 

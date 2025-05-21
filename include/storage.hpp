@@ -10,8 +10,8 @@
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern char expectedChipName[MAX_CHIP_NAME+1];
 extern size_t hexUsage, eepUsage;
-extern size_t usedSpace, totalSpace;
-extern uint64_t usedSpaceSD, totalSpaceSD;
+extern size_t usedInternal, totalInternal;
+extern uint64_t usedSD, totalSD;
 extern bool engineer_mode, HV_mode, sdcard_plug, sdcard_ok;
 extern uint8_t led_brightness, screen_brightness, sleep_timer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
@@ -39,9 +39,9 @@ class Storage {
             }
 
             // show storage usage
-            totalSpace = LittleFS.totalBytes();
-            usedSpace = LittleFS.usedBytes();
-            LOGF("%.2f %% usage (%.2f / %.2f KB)\n", (usedSpace)*100.0/(totalSpace), usedSpace/1024.0, totalSpace/1024.0);
+            totalInternal = LittleFS.totalBytes();
+            usedInternal = LittleFS.usedBytes();
+            LOGF("%.2f %% usage (%.2f / %.2f KB)\n", (usedInternal)*100.0/(totalInternal), usedInternal/1024.0, totalInternal/1024.0);
         
             preferences.begin(DEVICE_NAME, false);
 

@@ -11,13 +11,23 @@ function pageBusy(busy){
         const usageSection = document.querySelector('.usage-section'); // Adjust as needed
         usageSection.appendChild(loadingCell);
         // Hide the usage bar
-        const usageBar = document.getElementById('usageBar');
-        if (usageBar) {
-            usageBar.style.display = 'none'; // Hide the usage bar
+        const usageBarInternal = document.getElementById('usageBarInternal');
+        if (usageBarInternal) {
+            usageBarInternal.style.display = 'none'; // Hide the usage bar
         }
-        const usageText = document.getElementById('usageText');
-        if (usageText) {
-            usageText.style.display = 'none'; // Hide the usage bar
+        const usageTextInternal = document.getElementById('usageTextInternal');
+        if (usageTextInternal) {
+            usageTextInternal.style.display = 'none'; // Hide the usage bar
+        }
+        if (SD){
+            const usageBarSD = document.getElementById('usageBarSD');
+            if (usageBarSD) {
+                usageBarSD.style.display = 'none'; // Hide the usage bar
+            }
+            const usageTextSD = document.getElementById('usageTextSD');
+            if (usageTextSD) {
+                usageTextSD.style.display = 'none'; // Hide the usage bar
+            }
         }
     } else {
         document.body.style.pointerEvents = 'auto';
@@ -30,35 +40,47 @@ function pageBusy(busy){
         const loadingCells = document.querySelectorAll('.initialLoading');
         loadingCells.forEach(cell => cell.remove()); // Remove all loading cells
         
-
         // Restore the usage bar and text
-        const usageBar = document.getElementById('usageBar');
-        if (usageBar) {
-            usageBar.style.display = 'block'; // Show the usage bar again
+        const usageBarInternal = document.getElementById('usageBarInternal');
+        if (usageBarInternal) {
+            usageBarInternal.style.display = 'block'; // Show the usage bar again
         }
         
-        const usageText = document.getElementById('usageText');
-        if (usageText) {
-            usageText.style.display = 'block'; // Show the usage text again
+        const usageTextInternal = document.getElementById('usageTextInternal');
+        if (usageTextInternal) {
+            usageTextInternal.style.display = 'block'; // Show the usage text again
         }
 
-
+        if (SD){
+            const usageBarSD = document.getElementById('usageBarSD');
+            if (usageBarSD) {
+                usageBarSD.style.display = 'block'; // Show the usage bar again
+            }
+            
+            const usageTextSD = document.getElementById('usageTextSD');
+            if (usageTextSD) {
+                usageTextSD.style.display = 'block'; // Show the usage text again
+            }
+        }
     }
 }
 
 function uploadingBusy(busy){
-    const uploadSections = document.querySelectorAll('#uploadSection');
+    const uploadSection = document.querySelectorAll('#uploadSection');
     
-    uploadSections.forEach(uploadSection => {
+    uploadSection.forEach(uploadSection => {
         uploadSection.style.display = busy ? 'none' : 'block'; // Toggle display based on busy state
     });
 }
 
 function updateTable(fileDataArray, selectedFile) {
-    const fileList = document.getElementById('fileList'); // Get tbody element of the file table
-
+    const fileListInternal = document.getElementById('fileListInternal'); // Get tbody element of the file table
+    const fileListSD = document.getElementById('fileListSD');
     // Clear the current table content
-    fileList.innerHTML = "";
+    fileListInternal.innerHTML = "";
+    fileListSD.innerHTML = "";
+
+    let selectedRowParent = null;
 
     // Loop through the provided file data array to populate the table
     fileDataArray.forEach(fileData => {
@@ -66,36 +88,48 @@ function updateTable(fileDataArray, selectedFile) {
             fileData.fileName,  // File name
             fileData.hexSize,   // .hex size
             fileData.eepSize,   // .eep size
-            fileData.chipName   // Chip name
+            fileData.chipName,  // Chip name
+            fileData.SD         // is in SD card
         );
+
+        // Store the correct tbody for highlighting later
+        if (fileData.fileName === selectedFile) {
+            selectedRowParent = fileData.SD ? fileListSD : fileListInternal;
+        }
     });
 
     // Highlight the selected row
-    const rows = fileList.querySelectorAll('tr'); // Get all table rows
-    rows.forEach(row => {
-        const nameCell = row.querySelector('td'); // Get the first cell which contains the firmware name
-        if (nameCell && nameCell.textContent === selectedFile) {
-            selectFile(row); // Use the selectFile function to highlight the matching row
-        }
-    });
-}
-
-function removePendingRow(){
-    // Get the table body element
-    const fileList = document.getElementById("fileList");
-
-    // Get all rows in the file list
-    const rows = fileList.querySelectorAll('tr'); // Get all table rows
-
-    // Check if there are any rows to remove
-    if (rows.length > 0) {
-        // Remove the last row
-        fileList.removeChild(rows[rows.length - 1]);
+    if (selectedRowParent) {
+        const rows = selectedRowParent.querySelectorAll('tr');
+        rows.forEach(row => {
+            const nameCell = row.querySelector('td');
+            if (nameCell && nameCell.textContent === selectedFile) {
+                selectFile(row);
+            }
+        });
     }
 }
 
-function addFileToTable(fileName, hexValue, eepValue, chipName) {
-    const fileList = document.getElementById('fileList'); // Get tbody
+function removePendingRow(sdCard) {
+    // Choose the target table based on sdCard flag
+    const targetTable = sdCard 
+        ? document.getElementById("fileListSD") 
+        : document.getElementById("fileListInternal");
+
+    // Get all rows in the target table
+    const rows = targetTable.querySelectorAll('tr');
+
+    // Remove the last row if any rows exist
+    if (rows.length > 0) {
+        targetTable.removeChild(rows[rows.length - 1]);
+    }
+}
+
+function addFileToTable(fileName, hexValue, eepValue, chipName, sdCard) {
+    // Choose table body based on sdCard flag
+    const fileList = sdCard
+        ? document.getElementById('fileListSD')
+        : document.getElementById('fileListInternal');
 
     // Create a new row and cells
     const newRow = document.createElement('tr');
@@ -111,55 +145,68 @@ function addFileToTable(fileName, hexValue, eepValue, chipName) {
         newRow.appendChild(loadingCell);
     } else {
         const hexCell = document.createElement('td');
-        hexCell.textContent = formatBytes(hexValue) + " Bytes"; // Updated to accept hex value
+        hexCell.textContent = formatBytes(hexValue) + " Bytes"; 
         newRow.appendChild(hexCell);
     }
-    
+
     if (eepValue === null){
         const loadingCell = document.createElement('td');
         loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
         newRow.appendChild(loadingCell);
     } else {
         const eepCell = document.createElement('td');
-        eepCell.textContent = formatBytes(eepValue) + " Bytes"; // Updated to accept eep value
+        eepCell.textContent = formatBytes(eepValue) + " Bytes";
         newRow.appendChild(eepCell);
     }
-    
+
     if (chipName === null){
         const loadingCell = document.createElement('td');
         loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
         newRow.appendChild(loadingCell);
     } else {
         const chipCell = document.createElement('td');
-        chipCell.textContent = chipName; // Updated to accept chip name
+        chipCell.textContent = chipName;
         newRow.appendChild(chipCell);
     }
-    
 
     const deleteCell = document.createElement('td');
     deleteCell.className = "delete-icon";
     deleteCell.innerHTML = "🗑️";
-    deleteCell.onclick = function(event) { deleteFile(event, fileName); };
+    deleteCell.onclick = function(event) { deleteFile(event, fileName, sdCard); };
     newRow.appendChild(deleteCell);
 
-    // Append the new row to the file list
+    // Append the new row to the appropriate file list table body
     fileList.appendChild(newRow);
 }
 
 function openTab(tabName, element) {
-    const tabContents = document.querySelectorAll('.tab-content');
-    tabContents.forEach(content => content.classList.remove('active-content'));
-
+    // Deactivate all tabs
     const tabs = document.querySelectorAll('nav a');
     tabs.forEach(tab => tab.classList.remove('active'));
 
-    document.getElementById(tabName).classList.add('active-content');
+    // Always activate the clicked tab
     element.classList.add('active');
+
+    // Hide all tab content
+    const tabContents = document.querySelectorAll('.tab-content');
+    tabContents.forEach(content => content.classList.remove('active-content'));
+
+    // Special case: SD card tab with no SD inserted
+    if (tabName === 'sd-card' && SD === false) {        
+        showAlert('Failed to fetch data from SD card', 'No SD card detected'); 
+        return; // Do not activate tab content
+    }
+
+    // Normal case: show the tab content
+    document.getElementById(tabName).classList.add('active-content');
 }
 
+
 function selectFile(row){
-    const rows = document.querySelectorAll('#fileList tr');
-    rows.forEach(r => r.classList.remove('selected'));
+    const rowsInternal = document.querySelectorAll('#fileListInternal tr');
+    rowsInternal.forEach(r => r.classList.remove('selected'));
+    const rowsSD = document.querySelectorAll('#fileListSD tr');
+    rowsSD.forEach(r => r.classList.remove('selected'));
     row.classList.add('selected');
 }
 
@@ -189,7 +236,11 @@ function fetchInitialData() {
             currentDeviceName = response.name;
             setDeviceName(response.name);
             updateTable(response.firmwareArray, response.selectedFirmware);
-            updateUsageBar(response.usedSpace, response.totalSpace); // Update with used and total bytes
+            updateUsageBarInternal(response.usedInternal, response.totalInternal); // Update with used and total bytes
+            SD = response.SD;
+            if (SD){
+                updateUsageBarSD(response.usedSD, response.totalSD);
+            }
             updateFirmwareVersion("Current Firmware Version: " + response.fwVersion);
             // You can now update your UI or perform further actions based on the data
         } else if (xhr.status === 400) {
@@ -249,69 +300,82 @@ function sendSelectFile(row) {
     }));
 }
 
-function deleteFile(event, fileName) {
+function deleteFile(event, fileName, sdCard) {
     event.stopPropagation();
     
-    const row = event.target.closest('tr'); // Get the row to be deleted
+    const row = event.target.closest('tr');
     if (row) {
-        const fileList = document.getElementById('fileList'); // Get tbody element of the file table
-        const rows = fileList.querySelectorAll('tr'); // Get all table rows
-        const rowIndex = Array.from(rows).indexOf(row); // Find the index of the row to be deleted
-        const selectedRow = document.querySelector('#fileList .selected'); // Get the currently selected row
-        const isSelectedRow = selectedRow === row; // Check if the deleted row is the selected one
-        let selectedFileName = ""; // Initialize as null
+        const fileListInternal = document.getElementById('fileListInternal');
+        const fileListSD = document.getElementById('fileListSD');
+        const targetTable = sdCard ? fileListSD : fileListInternal;
+        const otherTable = sdCard ? fileListInternal : fileListSD;
 
-        row.remove(); // Remove the row from the table
+        const rows = targetTable.querySelectorAll('tr');
+        const rowIndex = Array.from(rows).indexOf(row);
+        const selectedRow = targetTable.querySelector('.selected');
+        const isSelectedRow = selectedRow === row;
+        let selectedFileName = "";
 
-        // Automatically select the nearest file after deletion
+        row.remove();
+
+        // Auto-select nearest file
+        const remainingRows = targetTable.querySelectorAll('tr');
         if (isSelectedRow) {
-            const row_count = rows.length - 1;
-            if (row_count > 1) { // Ensure there's at least one row left
-                const nearestRow = (rowIndex > 0) ? rows[rowIndex - 1] : rows[rowIndex]; // Select the row above if available
-                selectFile(nearestRow); // Highlight the nearest file
-                selectedFileName = nearestRow.querySelector('td').innerText; // Get the selected file name
-            } else if (rows.length > 1) {
-                selectFile(rows[1]); // If only one row remains, select it
-                selectedFileName = rows[1].querySelector('td').innerText; // Get the selected file name
+            if (remainingRows.length > 0) {
+                const nearestRow = rowIndex > 0 ? remainingRows[rowIndex - 1] : remainingRows[0];
+                selectFile(nearestRow, sdCard);
+                selectedFileName = nearestRow.querySelector('td').innerText;
+            } else {
+                const otherRows = otherTable.querySelectorAll('tr');
+                if (otherRows.length > 0) {
+                    const fallbackRow = otherRows[0];
+                    const fallbackSD = otherTable === fileListSD;
+                    selectFile(fallbackRow, fallbackSD);
+                    selectedFileName = fallbackRow.querySelector('td').innerText;
+                } else {
+                    // No rows left in either table
+                    selectedFileName = "";
+                }
             }
-        } else {
-            // Keep the currently selected file if the deleted row is not the selected one
-            selectedFileName = selectedRow.querySelector('td').innerText; // Set the name of the still selected file, or empty if none
+        } else if (selectedRow) {
+            selectedFileName = selectedRow.querySelector('td').innerText;
         }
-        
+
         pageBusy(true);
 
-        // Send AJAX request to ESP32 to delete the file from LittleFS
         const xhr = new XMLHttpRequest();
         xhr.open('POST', '/deleteFile', true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-        xhr.onload = function() {
+
+        xhr.onload = function () {
             if (xhr.status === 200) {
-                // Parse the response JSON
                 const response = JSON.parse(xhr.responseText);
-                // Update the storage usage in the progress bar
-                updateUsageBar(response.usedSpace, response.totalSpace);
+                updateUsageBarInternal(response.usedInternal, response.totalInternal);
+                if (sdCard) {
+                    updateUsageBarSD(response.usedSD, response.totalSD);
+                }
             } else if (xhr.status === 400) {
                 try {
-                    showAlert('Failed to delete the file', response.error);  // Log the error message
+                    const response = JSON.parse(xhr.responseText);
+                    showAlert('Failed to delete the file', response.error);
                 } catch (e) {
-                    // Do nothing on error
+                    // Do nothing
                 }
             } else {
                 showAlert('Failed to delete the file', 'Unknown Error');
             }
-            pageBusy(false); // Reset the page state
+            pageBusy(false);
         };
 
-        xhr.onerror = function() {
+        xhr.onerror = function () {
             showAlert('Failed to delete the file', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-            pageBusy(false); // Reset the page state
+            pageBusy(false);
         };
 
-        // Ensure the selected file name is always packed into the request
-        xhr.send(JSON.stringify({ 
-            del: fileName, 
-            sel: selectedFileName  // Use an empty string if selectedFileName is null
+        xhr.send(JSON.stringify({
+            del: fileName,
+            sel: selectedFileName,
+            SD: sdCard
         }));
     }
 }
@@ -320,22 +384,40 @@ function formatBytes(num) {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-function updateUsageBar(usedBytes, totalBytes) {
-    usedSpace = usedBytes;
-    totalSpace = totalBytes;
+function updateUsageBarInternal(usedBytes, totalBytes) {
+    usedInternal = usedBytes;
+    totalInternal = totalBytes;
     const percentageUsed = (usedBytes / totalBytes) * 100;
-    const usageFill = document.getElementById('usageFill');
+    const usageFillInternal = document.getElementById('usageFillInternal');
 
-    // Set the width of usageFill based on percentage used
-    usageFill.style.width = percentageUsed + '%';
+    // Set the width of usageFillInternal based on percentage used
+    usageFillInternal.style.width = percentageUsed + '%';
 
     // Interpolate color based on percentage used
     const color = interpolateColor(percentageUsed);
-    usageFill.style.backgroundColor = color;
+    usageFillInternal.style.backgroundColor = color;
 
     // Update the usage text with formatted numbers
-    const usageText = document.getElementById('usageText');
-    usageText.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
+    const usageTextInternal = document.getElementById('usageTextInternal');
+    usageTextInternal.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
+}
+
+function updateUsageBarSD(usedBytes, totalBytes) {
+    usedSD = usedBytes;
+    totalSD = totalBytes;
+    const percentageUsed = (usedBytes / totalBytes) * 100;
+    const usageFillSD = document.getElementById('usageFillSD');
+
+    // Set the width of usageFillSD based on percentage used
+    usageFillSD.style.width = percentageUsed + '%';
+
+    // Interpolate color based on percentage used
+    const color = interpolateColor(percentageUsed);
+    usageFillSD.style.backgroundColor = color;
+
+    // Update the usage text with formatted numbers
+    const usageTextSD = document.getElementById('usageTextSD');
+    usageTextSD.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
 }
 
 function interpolateColor(percentage) {
@@ -369,16 +451,10 @@ function interpolateColor(percentage) {
     return `rgb(${color.r}, ${color.g}, ${color.b})`;
 }
 
-function checkFileRequirement(file){
+function checkFileRequirement(file, sdCard){
     // Check file format
     if (!file.name.endsWith('.elf')) {
         showAlert('Failed to upload file', 'Please upload an .elf file');
-        return false;
-    }
-
-    // Check file size limit
-    if (file.size > totalSpace - usedSpace - 10000){
-        showAlert('Failed to upload file', 'File size exceeds the device remaining storage capacity');
         return false;
     }
 
@@ -387,29 +463,58 @@ function checkFileRequirement(file){
         return false;
     }
 
-    
+    // Check file size limit
+    if (sdCard){
+        if (SD){
+            if (file.size > totalSD - usedSD - 10000){
+                showAlert('Failed to upload file', 'File size exceeds the SD card remaining storage capacity');
+                return false;
+            }
+        } else {
+            showAlert('Failed to upload file', 'No SD card detected');
+            return false;
+        }
+    } else {
+        if (file.size > totalInternal - usedInternal - 10000){
+            showAlert('Failed to upload file', 'File size exceeds the device remaining storage capacity');
+            return false;
+        }
+    }
 
-    const fileList = document.getElementById("fileList");
-    const rows = fileList.querySelectorAll('tr'); // Get all table rows
-    if (rows.length > 100){
+    const fileListInternal = document.getElementById("fileListInternal");
+    const fileListSD = document.getElementById("fileListSD");
+    // Get all rows from both tables
+    const internalRows = fileListInternal.querySelectorAll('tr');
+    const sdRows = fileListSD.querySelectorAll('tr');
+    // Total number of files combined
+    const totalFiles = internalRows.length + sdRows.length;
+    if (totalFiles >= 100) {
         showAlert('Failed to upload file', 'The device can only store 100 firmwares max');
         return false;
     }
     const fileName = file.name.slice(0, -4);
-    // Loop through each row to find the matching file name
-    for (let i = 0; i < rows.length; i++) {
-        const cells = rows[i].querySelectorAll("td");
 
-        // Assuming the first cell contains the file name
+    // Check duplicate in internal files
+    for (let i = 0; i < internalRows.length; i++) {
+        const cells = internalRows[i].querySelectorAll("td");
         if (cells.length > 0 && cells[0].innerText === fileName) {
-            showAlert('Failed to upload file', 'File already exists. Please choose a different file');
+            showAlert('Failed to upload file', 'File already exists in Internal storage. Please choose a different file');
+            return false;
+        }
+    }
+
+    // Check duplicate in SD card files
+    for (let i = 0; i < sdRows.length; i++) {
+        const cells = sdRows[i].querySelectorAll("td");
+        if (cells.length > 0 && cells[0].innerText === fileName) {
+            showAlert('Failed to upload file', 'File already exists in SD card. Please choose a different file');
             return false;
         }
     }
     return true;
 }
 
-function handleFileInput(event) {
+function handleFileInput(event, sdCard) {
     const files = event.target.files; // Get the files from the input
 
     // Check if more than one file is selected
@@ -419,37 +524,41 @@ function handleFileInput(event) {
     }
 
     // Call the function to process the single file
-    processFile(files[0]); // Process the first (and only) file
+    processFile(files[0], sdCard); // Process the first (and only) file
 }
 
-function processFile(file) {
+function processFile(file, sdCard) {
     // Check if the file meets the requirements
-    if (!checkFileRequirement(file)) {
+    if (!checkFileRequirement(file, sdCard)) {
         return; // Exit if the file doesn't meet the requirements
     }
     // Create a FormData object and add the file
     const formData = new FormData();
     formData.append('file', file);
+
     // Add the file details to the table
-    addFileToTable(file.name, null, null, null);
+    addFileToTable(file.name, null, null, null, sdCard);
     // Proceed to upload the file
-    uploadFile(formData);
+    uploadFile(formData, sdCard);
 }
 
-function uploadFile(formData) {
+function uploadFile(formData, sdCard) {
     // Create a new XMLHttpRequest
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/uploadFile', true);
-
+    xhr.setRequestHeader("X-Storage-Type", sdCard ? "sd" : "in");
     xhr.onload = function() {
         if (xhr.status === 200) {
             // Parse the JSON response from the server
             const response = JSON.parse(xhr.responseText);
-            removePendingRow();
+            removePendingRow(sdCard);
             if (response.error === undefined){
-                addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName);
+                addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName, sdCard);
                 // Update the storage usage bar based on the response
-                updateUsageBar(response.usedSpace, response.totalSpace);
+                updateUsageBarInternal(response.usedInternal, response.totalInternal);
+                if (SD){
+                    updateUsageBarSD(response.usedSD, response.totalSD);
+                }
             } else {
                 showAlert('Failed to upload file', response.error);  // Log the error message               
             }
@@ -461,7 +570,7 @@ function uploadFile(formData) {
                 // Do nothing on error
             }
             xhr.abort(); // Abort the upload if the upload is rejected
-            removePendingRow();
+            removePendingRow(sdCard);
         }
         // Reset the page state when the upload is finished
         pageBusy(false);
@@ -483,7 +592,7 @@ function uploadFile(formData) {
     xhr.send(formData);
 }
 
-function dragFileHandle(event) {
+function dragFileHandle(event, sdCard) {
     event.preventDefault(); // Prevent default behavior of the drop event
 
     const files = event.dataTransfer.files; // Get the files from the drop event
@@ -495,7 +604,7 @@ function dragFileHandle(event) {
     }
 
     // Call the function to process the single file
-    processFile(files[0]); // Process the first (and only) file
+    processFile(files[0], sdCard); // Process the first (and only) file
 }
 
 function updateFirmwareVersion(version) {
@@ -515,7 +624,7 @@ function handleFirmwareInput(event) {
         return;
     }
 
-    // Convert FileList to an array
+    // Convert FileListInternal to an array
     const fileQueue = Array.from(files);
     const uploadResults = {}; // To store success/failure for each file
 
@@ -533,7 +642,7 @@ function updateDeviceFirmware(event) {
         return;
     }
 
-    // Convert FileList to an array
+    // Convert FileListInternal to an array
     const fileQueue = Array.from(files);
     const uploadResults = {}; // To store success/failure for each file
 
@@ -879,19 +988,33 @@ function closeAlert() {
     document.body.classList.remove('alert-active');
 }
 
-document.getElementById('fileInput').addEventListener('change', handleFileInput);
-document.getElementById('dropArea').addEventListener('click', function() {
-    document.getElementById('fileInput').click(); // Trigger the file input click
+document.getElementById('fileInputInternal').addEventListener('change', (event) => {
+  handleFileInput(event, false);
+});
+document.getElementById('dropAreaInternal').addEventListener('click', function() {
+    document.getElementById('fileInputInternal').click(); // Trigger the file input click
+});
+document.getElementById('fileInputSD').addEventListener('change', (event) => {
+  handleFileInput(event, false);
+});
+document.getElementById('dropAreaSD').addEventListener('click', function() {
+    document.getElementById('fileInputSD').click(); // Trigger the file input click
 });
 document.getElementById('firmwareInput').addEventListener('change', handleFirmwareInput);
 document.getElementById('firmwareDropArea').addEventListener('click', function() {
     document.getElementById('firmwareInput').click(); // Trigger the file input click
 });
 // Prevent default drag behaviors for better UX
-document.getElementById('dropArea').addEventListener('dragover', (event) => {
+document.getElementById('dropAreaInternal').addEventListener('dragover', (event) => {
     event.preventDefault();
 });
-document.getElementById('dropArea').addEventListener('dragleave', (event) => {
+document.getElementById('dropAreaInternal').addEventListener('dragleave', (event) => {
+    event.preventDefault();
+});
+document.getElementById('dropAreaSD').addEventListener('dragover', (event) => {
+    event.preventDefault();
+});
+document.getElementById('dropAreaSD').addEventListener('dragleave', (event) => {
     event.preventDefault();
 });
 
@@ -912,8 +1035,11 @@ document.getElementById("deviceName").addEventListener("blur", function() {
     updateDeviceName(this.value);
 });
 
-let usedSpace = 0;
-let totalSpace = 0;
+let usedInternal = 0;
+let totalInternal = 0;
+let SD = false;
+let usedSD = 0;
+let totalSD = 0;
 let currentDeviceName = "UPDI ProFlasher"; 
 let currentLEDBrightness = 0;
 let currentScreenBrightness = 0;

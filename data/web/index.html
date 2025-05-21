@@ -17,11 +17,12 @@
 </header>
 
   <nav>
-      <a href="#" id="fileManagerTab" class="active" onclick="openTab('file-manager', this)">File Manager</a>
-      <a href="#" id="DeviceSettingsTab" onclick="openTab('device-settings', this)">Device Settings</a>
+      <a href="#" class="active" onclick="openTab('internal-storage', this)">Internal Storage</a>
+      <a href="#" onclick="openTab('sd-card', this)">SD Card</a>
+      <a href="#" onclick="openTab('device-settings', this)">Device Settings</a>
   </nav>
 
-  <div id="file-manager" class="tab-content active-content">
+  <div id="internal-storage" class="tab-content active-content">
       <div class="file-list">
           <table>
               <thead>
@@ -33,7 +34,7 @@
                     <th><!--for delete button--></th>
                   </tr>
               </thead>
-              <tbody id="fileList">
+              <tbody id="fileListInternal">
                   <tr class="initialoading">
                       <td><div class="spinner"></div></td>
                       <td><div class="spinner"></div></td>
@@ -46,18 +47,58 @@
       </div>
 
       <div class="upload-section" id="uploadSection" style="display: none">
-        <div id="dropArea" class="drop-area" ondrop="dragFileHandle(event)">
-          <p>Drag or click here to select programming file</p>
-          <input type="file" id="fileInput" accept=".elf" style="display: none;" />
+        <div id="dropAreaInternal" class="drop-area" ondrop="dragFileHandle(event, false)">
+          <p>Drag or click here to upload programming file to Internal Storage</p>
+          <input type="file" id="fileInputInternal" accept=".elf" style="display: none;" />
         </div>
       </div>
 
       <div class="usage-section">
-          <h3>Storage Usage</h3>
-          <div id="usageBar" class="usage-bar" style="display:none">
-            <div id="usageFill" class="usage-fill"></div>
+          <h3>Usage</h3>
+          <div id="usageBarInternal" class="usage-bar" style="display:none">
+            <div id="usageFillInternal" class="usage-fill"></div>
           </div>
-          <p id="usageText" style="display:none"></p>
+          <p id="usageTextInternal" style="display:none"></p>
+      </div>
+  </div>
+
+  <div id="sd-card" class="tab-content ">
+      <div class="file-list">
+          <table>
+              <thead>
+                  <tr class="header-row">
+                    <th>File</th>
+                    <th>Flash</th>
+                    <th>EEPROM</th>
+                    <th>Chip</th>
+                    <th><!--for delete button--></th>
+                  </tr>
+              </thead>
+              <tbody id="fileListSD">
+                  <tr class="initialoading">
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                  </tr>
+              </tbody>
+          </table>
+      </div>
+
+      <div class="upload-section" id="uploadSection" style="display: none">
+        <div id="dropAreaSD" class="drop-area" ondrop="dragFileHandle(event, true)">
+          <p>Drag or click here to upload programming file to SD card</p>
+          <input type="file" id="fileInputSD" accept=".elf" style="display: none;" />
+        </div>
+      </div>
+
+      <div class="usage-section">
+          <h3>Usage</h3>
+          <div id="usageBarSD" class="usage-bar" style="display:none">
+            <div id="usageFillSD" class="usage-fill"></div>
+          </div>
+          <p id="usageTextSD" style="display:none"></p>
       </div>
   </div>
 
@@ -125,7 +166,7 @@
         </h3>
         <p id="firmwareVersion">Current Firmware Version: 1.0.0</p> <!-- Display the current firmware version here -->
         <div id="firmwareDropArea" class="drop-area" ondrop="updateDeviceFirmware(event)">
-          <p>Drag or click here to select firmware to update</p>
+          <p>Drag or click here to update firmware</p>
           <input type="file" id="firmwareInput" accept=".bin" style="display: none;" />
         </div>
     </div>

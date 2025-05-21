@@ -62,8 +62,13 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     } else {
         doc["selectedFirmware"] = selected_fw_name;    // Selected firmware name
     }
-    doc["usedSpace"] = usedSpace;
-    doc["totalSpace"] = totalSpace;
+    doc["usedInternal"] = usedInternal;
+    doc["totalInternal"] = totalInternal;
+    doc["SD"] = sdcard_ok;
+    if (sdcard_ok){
+        doc["usedSD"] = usedSD;
+        doc["totalSD"] = totalSD;
+    }
     doc["engineerMode"] = engineer_mode;
     doc["HVMode"] = HV_mode;
     doc["led_brightness"] = led_brightness;
@@ -82,12 +87,15 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // Static variable to track whether we've already sent an error response
     static bool errorSent = false;
     static size_t file_size = 0;
+    static bool fw_on_sd = false;
     // Handle file upload
     String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));
     if (index == 0) {
         upload_perc = 0;
         hexUsage = 0;
         memset(updiBuffer, 0, UPDI_BUFFER_SIZE);
+        String storageType = request->header("X-Storage-Type");
+        fw_on_sd = (storageType == "sd");
         file_size = request->contentLength();
         LOGF("Uploading file: %s with total size %d\n", fileName.c_str(), file_size);
         if (firmwareCount >= MAX_FIRMWARE_COUNT){
@@ -115,12 +123,22 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
-        if (file_size >= totalSpace - usedSpace - file_size){     // leave extra file_size headroom for binary extraction
-            // If the file size is too big, send an error response
-            request->send(400, "application/json", "{\"error\":\"File size is too big\"}");
-            errorSent = true;  // Set the flag to indicate an error has been sent
-            return;  // Exit immediately to stop further processing
+        if (fw_on_sd){
+            if (file_size >= totalSD- usedSD- file_size){     // leave extra file_size headroom for binary extraction
+                // If the file size is too big, send an error response
+                request->send(400, "application/json", "{\"error\":\"File size is too big for SD card\"}");
+                errorSent = true;  // Set the flag to indicate an error has been sent
+                return;  // Exit immediately to stop further processing
+            }
+        } else {
+            if (file_size >= totalInternal - usedInternal - file_size){     // leave extra file_size headroom for binary extraction
+                // If the file size is too big, send an error response
+                request->send(400, "application/json", "{\"error\":\"File size is too big for internal storage\"}");
+                errorSent = true;  // Set the flag to indicate an error has been sent
+                return;  // Exit immediately to stop further processing
+            }
         }
+        
         
         errorSent = false;  // Reset the flag for a new upload session
         ADD_SCREEN(screenWindow::UPLOADING_FIRMWARE);
@@ -133,7 +151,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // write data to storage
     if (len) {
         if (hexUsage + len > UPDI_BUFFER_SIZE){
-            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, false);
+            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, fw_on_sd);
             hexUsage = 0;
             LOGF("%d / %d bytes\n", index+len, file_size);
         }
@@ -144,7 +162,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (hexUsage > 0){
-            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, false);
+            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, fw_on_sd);
             hexUsage = 0;
         }
         upload_perc = 100;
@@ -152,14 +170,14 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         JsonDocument doc;
         // Interpret the ELF
         ADD_SCREEN(screenWindow::BUSY);
-        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName.c_str(), false);
+        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName.c_str(), fw_on_sd);
         if (!elf_parser->parseELF()){
             hexUsage = 0;
             eepUsage = 0;
             doc["error"] = "Uploaded file data is broken";
-            storage->deleteFirmware(firmwareName.c_str(), false);
+            storage->deleteFirmware(firmwareName.c_str(), fw_on_sd);
         } else {
-            storage->cleanELF(firmwareName.c_str(), false);
+            storage->cleanELF(firmwareName.c_str(), fw_on_sd);
         }
         
         storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
@@ -170,8 +188,13 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         doc["chipName"] = expectedChipName;          // Chip name
         
         storage->getUsage();
-        doc["usedSpace"] = usedSpace;
-        doc["totalSpace"] = totalSpace;
+        doc["usedInternal"] = usedInternal;
+        doc["totalInternal"] = totalInternal;
+        doc["SD"] = sdcard_ok;
+        if (sdcard_ok){
+            doc["usedSD"] = usedSD;
+            doc["totalSD"] = totalSD;
+        }
         // Serialize and send the response
         String response;
         serializeJson(doc, response);
@@ -327,20 +350,25 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 return;
             }
             // Check if the required parameters exist
-            if (doc["del"].is<String>() && doc["sel"].is<String>()) {
+            if (doc["del"].is<String>() && doc["sel"].is<String>() && doc["SD"].is<bool>()) {
                 // Get the parameters from the JSON
                 char deletedFileName[MAX_FIRMWARE_NAME];
                 char selectedFileName[MAX_FIRMWARE_NAME];
                 // Extract the file names from the JSON document
                 strcpy(deletedFileName, doc["del"]);
                 strcpy(selectedFileName, doc["sel"]);
-                storage->deleteFirmware(deletedFileName, false);
+                storage->deleteFirmware(deletedFileName, doc["SD"]);
                 storage->updateSelectedFirmware(selectedFileName);
                 // Prepare the JSON response
                 storage->getUsage();
                 doc.clear();  // Clear the previous JSON
-                doc["usedSpace"] = usedSpace;
-                doc["totalSpace"] = totalSpace;
+                doc["usedInternal"] = usedInternal;
+                doc["totalInternal"] = totalInternal;
+                doc["SD"] = sdcard_ok;
+                if (sdcard_ok){
+                    doc["usedSD"] = usedSD;
+                    doc["totalSD"] = totalSD;
+                }
                 // Send the JSON response back to the client
                 String response;
                 serializeJson(doc, response);

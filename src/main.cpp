@@ -375,10 +375,10 @@ void screen_task(void *arg){
             next_screen_pending = get_next_screen();
           }
           screen->displayPlugInSD(frame_sd);
-          if (totalSpaceSD > 0){
+          if (totalSD > 0){
             screen->printScrollHorizontalTextInRestrictedArea(sdcard_type, 64, SCREEN_WIDTH, 16, cursor1);
-            screen->printScrollHorizontalTextInRestrictedArea((String(totalSpaceSD/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
-            screen->printScrollHorizontalTextInRestrictedArea((String(usedSpaceSD*100/totalSpaceSD, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
+            screen->printScrollHorizontalTextInRestrictedArea((String(totalSD/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
+            screen->printScrollHorizontalTextInRestrictedArea((String(usedSD*100/totalSD, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
           }          
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));

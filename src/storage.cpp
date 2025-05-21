@@ -90,9 +90,9 @@ bool Storage::initSDcard(){
             LOGLN(sdcard_type);
             break;
     }
-    totalSpaceSD = SD.cardSize();
-    usedSpaceSD = SD.usedBytes();
-    LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n", (usedSpaceSD)*100.0/(totalSpaceSD), usedSpaceSD/1024.0, totalSpaceSD/1024.0);
+    totalSD = SD.cardSize();
+    usedSD = SD.usedBytes();
+    LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n", (usedSD)*100.0/(totalSD), usedSD/1024.0, totalSD/1024.0);
     // check if sd card has folder firmware. if not create it
     if (!folderExists(FIRMWARE_FOLDER, true)) {
         // Create the folder if it doesn't exist
@@ -104,8 +104,8 @@ bool Storage::initSDcard(){
 void Storage::deinitSDcard() {
     // Close SD file system
     strcpy(sdcard_type, "");
-    totalSpaceSD = 0;
-    usedSpaceSD = 0;
+    totalSD = 0;
+    usedSD = 0;
     SD.end();
     LOGLN("SD card deinitialized");
 }
@@ -532,16 +532,16 @@ void Storage::cleanELF(const char* firmwareName, const bool fw_on_sd) {
 
 void Storage::getUsage() {
     // Get LittleFS usage
-    totalSpace = LittleFS.totalBytes();
-    usedSpace = LittleFS.usedBytes();
-    LOGF("%.2f %% usage (%.2f / %.2f KB)\n", (usedSpace)*100.0/(totalSpace), usedSpace/1024.0, totalSpace/1024.0);
+    totalInternal = LittleFS.totalBytes();
+    usedInternal = LittleFS.usedBytes();
+    LOGF("%.2f %% usage (%.2f / %.2f KB)\n", (usedInternal)*100.0/(totalInternal), usedInternal/1024.0, totalInternal/1024.0);
     // Get SD card usage
     if (sdcard_ok) {
-        totalSpaceSD = SD.cardSize();
-        usedSpaceSD = SD.usedBytes();
-        LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n", (usedSpaceSD)*100.0/(totalSpaceSD), usedSpaceSD/1024.0, totalSpaceSD/1024.0);
+        totalSD = SD.cardSize();
+        usedSD = SD.usedBytes();
+        LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n", (usedSD)*100.0/(totalSD), usedSD/1024.0, totalSD/1024.0);
     } else {
-        totalSpaceSD = 0;
-        usedSpaceSD = 0;
+        totalSD = 0;
+        usedSD = 0;
     }
 }
