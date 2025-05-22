@@ -240,7 +240,7 @@ void update_batt(){
       adcReading += analogRead(BATT_ADC);
   }
   batt_voltage = 0.1 * (adcReading / 10.0 * 3.3 / 4095 * 15.1 / 10) + (1-0.1)*batt_voltage;
-  LOGF("Voltage: %.2f V\n", batt_voltage);
+  
   const float* levels = charging ? battLevelsCharging : battLevels;
   int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
   for (int i = 0; i < levelsCount; i++) {
@@ -254,6 +254,7 @@ void update_batt(){
           battery_level = (i * 100) / levelsCount;  // Map level to percentage
         }
       }
+      LOGF("Voltage: %.2fV, Level: %d%%\n", batt_voltage, battery_level);
       return;
     }
   }
@@ -262,6 +263,7 @@ void update_batt(){
   } else {
     battery_level = 100;  // Fully charged
   }
+  LOGF("Voltage: %.2fV, Level: %d%%\n", batt_voltage, battery_level);
 }
 void screen_task(void *arg){
   LOGLN("start screen task");
@@ -649,10 +651,14 @@ void battery_task(void *arg){
   uint32_t batt_notify_value = 0;
   for (;;){
     if (batt_notify_value == 0){
+      LOGLN("check batt");
       if (usb_connected){
         charging = (digitalRead(BATT_FULL) == LOW);
       }
       update_batt();
+      if (!charging && battery_level <= 0){
+        sleepTimerCallback(NULL);
+      }
     } else {
       LOGLN("check charge status");
       charging = (digitalRead(BATT_FULL) == LOW);
