@@ -47,6 +47,7 @@
 #define BATT_ADC          36
 #define CARD_DETECT       39
 
+#define SD_SPI_FREQ       40000000       
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define CHARGE_STATUS_TIMER_PERIOD_MS   3000

@@ -95,7 +95,11 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         String storageType = request->header("X-Storage-Type");
         fw_on_sd = (storageType == "sd");
         file_size = request->contentLength();
-        LOGF("Uploading file: %s with total size %d\n", fileName.c_str(), file_size);
+        if (fw_on_sd){
+            LOGF("Uploading file %s with total size %d to SD card\n", fileName.c_str(), file_size);
+        } else {
+            LOGF("Uploading file %s with total size %d to LittleFS\n", fileName.c_str(), file_size);
+        }
         if (firmwareCount >= MAX_FIRMWARE_COUNT){
             // If there are already 100 firmwares, send an error response
             request->send(400, "application/json", "{\"error\":\"Maximum firmware count is 100\"}");
@@ -316,8 +320,8 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
     website->on("/styles.css", HTTP_GET, [](AsyncWebServerRequest *request) {
         request->send(LittleFS, "/web/styles.css", "text/css");
     });
-    website->on("/scripts.js", HTTP_GET, [](AsyncWebServerRequest *request) {
-        request->send(LittleFS, "/web/scripts.js", "application/javascript");
+    website->on("/scripts.min.js", HTTP_GET, [](AsyncWebServerRequest *request) {
+        request->send(LittleFS, "/web/scripts.min.js", "application/javascript");
     });
 
     website->on("/favicon.png", HTTP_GET, [](AsyncWebServerRequest *request){

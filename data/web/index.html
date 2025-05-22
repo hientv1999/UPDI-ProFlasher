@@ -4,9 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>UPDI ProFlasher</title>
-    <link rel="stylesheet" href="styles.css">
     <link rel="icon" href="favicon.png" type="image/x-icon">
+
+    <script>
+      // Delay CSS load
+      setTimeout(() => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'styles.css';
+        document.head.appendChild(link);
+      }, 500); // Load CSS after 500ms
+    </script>
 </head>
+
 <body>
 
   <header style="display: flex; justify-content: space-between; align-items: center;">
@@ -186,6 +196,13 @@
     </div>
   </div>
 
-  <script src="scripts.js"></script>
+  <script>
+    // Delay JS load after CSS to avoid simultaneous requests
+    setTimeout(() => {
+      const script = document.createElement('script');
+      script.src = 'scripts.min.js';
+      document.body.appendChild(script);
+    }, 1000); // Load JS after 1 second
+  </script>
 </body>
 </html>

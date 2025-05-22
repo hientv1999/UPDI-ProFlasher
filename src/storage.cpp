@@ -60,7 +60,7 @@ bool Storage::fileExistsAndNonEmpty(const char* filePath, const bool fw_on_sd) {
 }
 
 bool Storage::initSDcard(){
-    if (!SD.begin(CS, spi)) {
+    if (!SD.begin(CS, spi, SD_SPI_FREQ)) {
         LOGLN("Card Mount Failed");
         return false;
     }
@@ -110,76 +110,55 @@ void Storage::deinitSDcard() {
     LOGLN("SD card deinitialized");
 }
 
-void Storage::listFirmware(char fw_list[][MAX_FIRMWARE_NAME+1], uint8_t* fw_count, bool fw_on_sd[MAX_FIRMWARE_COUNT]) {
+void Storage::listFirmware(char fw_list[][MAX_FIRMWARE_NAME + 1], uint8_t* fw_count, bool fw_on_sd[MAX_FIRMWARE_COUNT]) {
     *fw_count = 0;
 
-    // ===== LITTLEFS =====
-    String lfsPath = "/" + String(FIRMWARE_FOLDER);
-    if (!LittleFS.exists(lfsPath)) {
-        LittleFS.mkdir(lfsPath);
-    }
-
-    File root = LittleFS.open(lfsPath);
-    if (!root.isDirectory()) {
-        LittleFS.remove(lfsPath);
-        LittleFS.mkdir(lfsPath);
-        root = LittleFS.open(lfsPath);
-    }
-
-    File file = root.openNextFile();
-    while (file && *fw_count < MAX_FIRMWARE_COUNT) {
-        const char* name = file.name();
-        if (file.isDirectory()) {
-            if (strcmp(name, FIRMWARE_FOLDER) != 0) {
-                strncpy(fw_list[*fw_count], name, MAX_FIRMWARE_NAME);
-                fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
-                fw_on_sd[*fw_count] = false;
-                (*fw_count)++;
-            }
-        } else {
-            String filename(name);
-            if (filename.endsWith(".elf")) {
-                filename = filename.substring(filename.lastIndexOf("/") + 1, filename.length() - 4); // strip folder and ".elf"
-                strncpy(fw_list[*fw_count], filename.c_str(), MAX_FIRMWARE_NAME);
-                fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
-                fw_on_sd[*fw_count] = false;
-                (*fw_count)++;
-            }
+    auto scanFirmwareFolder = [&](fs::FS &fs, bool is_sd) {
+        String path = "/" + String(FIRMWARE_FOLDER);
+        if (!fs.exists(path)) {
+            fs.mkdir(path);
         }
-        file = root.openNextFile();
-    }
 
-    // ===== SD CARD =====
-    if (sdcard_ok) {
-        String sdPath = "/" + String(FIRMWARE_FOLDER);
-        if (SD.exists(sdPath)) {
-            File sdRoot = SD.open(sdPath);
-            if (sdRoot && sdRoot.isDirectory()) {
-                File sdFile = sdRoot.openNextFile();
-                while (sdFile && *fw_count < MAX_FIRMWARE_COUNT) {
-                    const char* name = sdFile.name();
-                    if (sdFile.isDirectory()) {
-                        if (strcmp(name, FIRMWARE_FOLDER) != 0) {
-                            strncpy(fw_list[*fw_count], name, MAX_FIRMWARE_NAME);
-                            fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
-                            fw_on_sd[*fw_count] = true;
-                            (*fw_count)++;
-                        }
-                    } else {
-                        String filename(name);
-                        if (filename.endsWith(".elf")) {
-                            filename = filename.substring(filename.lastIndexOf("/") + 1, filename.length() - 4); // strip folder and ".elf"
-                            strncpy(fw_list[*fw_count], filename.c_str(), MAX_FIRMWARE_NAME);
-                            fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
-                            fw_on_sd[*fw_count] = true;
-                            (*fw_count)++;
-                        }
-                    }
-                    sdFile = sdRoot.openNextFile();
+        File root = fs.open(path);
+        if (!root || !root.isDirectory()) {
+            fs.remove(path);
+            fs.mkdir(path);
+            root = fs.open(path);
+        }
+
+        File file = root.openNextFile();
+        while (file && *fw_count < MAX_FIRMWARE_COUNT) {
+            const char* name = file.name();
+            if (file.isDirectory()) {
+                if (strcmp(name, FIRMWARE_FOLDER) != 0) {
+                    strncpy(fw_list[*fw_count], name, MAX_FIRMWARE_NAME);
+                    fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
+                    fw_on_sd[*fw_count] = is_sd;
+                    (*fw_count)++;
+                }
+            } else {
+                String filename(name);
+                if (filename.endsWith(".elf")) {
+                    filename = filename.substring(filename.lastIndexOf("/") + 1, filename.length() - 4); // strip path and ".elf"
+                    strncpy(fw_list[*fw_count], filename.c_str(), MAX_FIRMWARE_NAME);
+                    fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
+                    fw_on_sd[*fw_count] = is_sd;
+                    (*fw_count)++;
                 }
             }
+            file = root.openNextFile();
         }
+    };
+
+    // Scan LittleFS
+    scanFirmwareFolder(LittleFS, false);
+
+    // Scan SD if available
+    if (sdcard_ok) {
+        scanFirmwareFolder(SD, true);
     }
+
+    LOGF("There are %d firmware(s)\n", *fw_count);
 }
 
 
@@ -241,15 +220,17 @@ void Storage::updateDeviceName(const char* device_name) {
 }
 
 bool Storage::deleteFirmware(const char* fileName, const bool fw_on_sd) {
-    char fullPath[MAX_FIRMWARE_NAME+5];
+    char fullPath[MAX_FIRMWARE_NAME + 5];
     snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fileName);
+    char elfPath[MAX_FIRMWARE_NAME + 20];
+    snprintf(elfPath, sizeof(elfPath), "/%s/%s.elf", FIRMWARE_FOLDER, fileName);
 
-    File dir;
-    if (fw_on_sd) {
-        dir = SD.open(fullPath);
-    } else {
-        dir = LittleFS.open(fullPath);
-    }
+    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+
+    fs.remove(elfPath);
+    LOGF("Deleting file %s\n", elfPath);
+
+    File dir = fs.open(fullPath);
     if (!dir || !dir.isDirectory()) {
         LOGLN("Failed to open folder or not a directory");
         return false;
@@ -261,28 +242,16 @@ bool Storage::deleteFirmware(const char* fileName, const bool fw_on_sd) {
         LOGF("Deleting file: %s\n", currentFileName);
         file.close();
 
-        char filePath[MAX_FIRMWARE_NAME+30];
+        char filePath[MAX_FIRMWARE_NAME + 30];
         snprintf(filePath, sizeof(filePath), "%s/%s", fullPath, currentFileName);
-        if (fw_on_sd) {
-            SD.remove(filePath);
-        } else {
-            LittleFS.remove(filePath);
-        }
+        fs.remove(filePath);
         file = dir.openNextFile();
     }
 
-    if (!fw_on_sd){
-        if (!LittleFS.rmdir(fullPath)) {
-            LOGF("Failed to delete folder: %s\n", fullPath);
-            return false;
-        }
-    } else {
-        if (!SD.rmdir(fullPath)) {
-            LOGF("Failed to delete folder: %s\n", fullPath);
-            return false;
-        }
+    if (!fs.rmdir(fullPath)) {
+        LOGF("Failed to delete folder: %s\n", fullPath);
+        return false;
     }
-    
 
     return true;
 }
@@ -319,69 +288,46 @@ bool Storage::isFirmwareExistAndNotDecoded(const char* fileName, const bool fw_o
     snprintf(elfFile, sizeof(elfFile), "/firmware/%s.elf", fileName);
     return fileExistsAndNonEmpty(elfFile, fw_on_sd);
 }
+
 void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eepSize, char* chipName, const bool fw_on_sd) {
     *hexSize = 0;
     *eepSize = 0;
     chipName[0] = '\0';
 
-    char path[MAX_FIRMWARE_NAME+30];
+    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+    char path[MAX_FIRMWARE_NAME + 30];
 
-    // HEX_FILE
-    snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, HEX_FILE);
-    File hexFile;
-    if (!fw_on_sd){
-        hexFile = LittleFS.open(path, "r");
-    } else {
-        hexFile = SD.open(path, FILE_READ);
-    }
-    if (hexFile) {
-        *hexSize = hexFile.size();  // code crash while executing this line. Why?
-        hexFile.close();
-    }
+    auto getFileSize = [&](const char* filename, size_t* sizeOut) {
+        snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, filename);
+        File f = fs.open(path, FILE_READ);
+        if (f && f.available()) {
+            *sizeOut = f.size();
+        }
+        f.close();
+    };
 
-    // EEP_FILE
-    snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, EEP_FILE);
-    File eepFile;
-    if (!fw_on_sd){
-        eepFile = LittleFS.open(path, "r");
-    } else {
-        eepFile = SD.open(path, FILE_READ);
-    }
-    if (eepFile) {
-        *eepSize = eepFile.size();
-        eepFile.close();
-    }
+    getFileSize(HEX_FILE, hexSize);
+    getFileSize(EEP_FILE, eepSize);
 
     // CHIP_FILE
     snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, CHIP_FILE);
-    File chipFile;
-    if (!fw_on_sd){
-        chipFile = LittleFS.open(path, "r");
-    } else {
-        chipFile = SD.open(path, FILE_READ);
-    }
+    File chipFile = fs.open(path, FILE_READ);
     if (chipFile) {
-        size_t len = chipFile.readBytes(chipName, MAX_CHIP_NAME-1);
+        size_t len = chipFile.readBytes(chipName, MAX_CHIP_NAME - 1);
         chipName[len] = '\0'; // Ensure null-termination
         chipFile.close();
     }
 }
 
 bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd) {
-    // Build the file directory path
-    char file_directory[MAX_FIRMWARE_NAME+30];  // Ensure the path buffer is large enough
-    snprintf(file_directory, sizeof(file_directory), "/%s/%s", folderName, fileName);
+    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
 
-    // Open the file
-    File file;
-    if (!fw_on_sd){
-        file = LittleFS.open(file_directory, "r");
-    } else {
-        file = SD.open(file_directory, FILE_READ);
-    }
-    
+    char filePath[MAX_FIRMWARE_NAME + 30];
+    snprintf(filePath, sizeof(filePath), "/%s/%s", folderName, fileName);
+
+    File file = fs.open(filePath, FILE_READ);
     if (!file) {
-        LOGF("Failed to open file %s for reading\n", file_directory);
+        LOGF("Failed to open file %s for reading\n", filePath);
         return false;
     }
 
@@ -392,7 +338,6 @@ bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_
     }
 
     size_t fileSize = file.size();
-
     if (offset >= fileSize) {
         LOGLN("Offset is beyond the file size!");
         file.close();
@@ -417,6 +362,7 @@ bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_
 }
 
 void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
+    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
     // Construct the folder path
     char folder[MAX_FIRMWARE_NAME+30];  // Ensure it's large enough to store the path
     snprintf(folder, sizeof(folder), "/%s/%s", FIRMWARE_FOLDER, firmwareName);
@@ -428,12 +374,7 @@ void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileN
         createFolder(folder, fw_on_sd);
     }
     // Open the file for appending 
-    File file;
-    if (fw_on_sd){
-        file = SD.open(filePath, FILE_APPEND);  // Use FILE_APPEND for append mode
-    } else {
-        file = LittleFS.open(filePath, "a");  // Use "a" for append mode
-    } 
+    File file = fs.open(filePath, FILE_APPEND);
 
     // Check if the file is opened successfully
     if (!file) {
@@ -441,14 +382,14 @@ void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileN
         return;  // Handle error if necessary
     }
 
-    // Write data to the file
-    size_t bytesWritten = file.write(fileData, len);
-    
-    // Log the number of bytes written
-    if (bytesWritten == len) {
-        LOGF("Successfully wrote %zu bytes to file: %s\n", bytesWritten, filePath);
-    } else {
-        LOGF("Failed to write all data to file: %s\n", filePath);
+    size_t totalWritten = 0;
+    while (totalWritten < len) {
+        size_t remain_amount = len-totalWritten;
+        size_t written = file.write(fileData + totalWritten, remain_amount);
+        if (written == 0) {
+            break;
+        }
+        totalWritten += written;
     }
 
     // Close the file
@@ -456,17 +397,13 @@ void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileN
 }
 
 void Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
+    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
     // Construct the folder path
     char folder[MAX_FIRMWARE_NAME+20];  // Ensure it's large enough to store the path
     snprintf(folder, sizeof(folder), "/%s/%s.elf", FIRMWARE_FOLDER, firmwareName);
 
     // Open the file for writing 
-    File file;
-    if (!fw_on_sd){
-        file = LittleFS.open(folder, "w");  // Use "w" for write mode
-    } else {
-        file = SD.open(folder, FILE_WRITE);
-    }
+    File file = fs.open(folder, FILE_APPEND);
 
     // Check if the file is opened successfully
     if (!file) {
@@ -474,14 +411,18 @@ void Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, siz
         return;  // Handle error if necessary
     }
 
-    // Write data to the file
-    size_t bytesWritten = file.write(fileData, len);
-    
-    // Log the number of bytes written
-    if (bytesWritten == len) {
-        LOGF("Successfully wrote %zu bytes to file: %s\n", bytesWritten, folder);
-    } else {
-        LOGF("Failed to write all data to file: %s\n", folder);
+    size_t totalWritten = 0;
+    // Write all data (handle partial writes)
+    while (totalWritten < len) {
+        size_t remain_amount = len-totalWritten;
+        size_t written = file.write(fileData + totalWritten, remain_amount);
+        
+        totalWritten += written;
+        if (written == 0) {
+            break;
+        } else {
+            LOGLN(len);
+        }
     }
 
     // Close the file
@@ -489,43 +430,27 @@ void Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, siz
 }
 
 void Storage::cleanELF(const char* firmwareName, const bool fw_on_sd) {
-    // Paths to the files
-    char chipPath[MAX_FIRMWARE_NAME+30];
-    char elfPath[MAX_FIRMWARE_NAME+30];
+    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+
+    char chipPath[MAX_FIRMWARE_NAME + 30];
+    char elfPath[MAX_FIRMWARE_NAME + 30];
 
     snprintf(chipPath, sizeof(chipPath), "/%s/%s/%s", FIRMWARE_FOLDER, firmwareName, CHIP_FILE);
     snprintf(elfPath, sizeof(elfPath), "/%s/%s.elf", FIRMWARE_FOLDER, firmwareName);
 
-    // Write expectedChipName to CHIP_FILE
-    File chipFile;
-    if (!fw_on_sd){
-        chipFile = LittleFS.open(chipPath, "w");
-    } else {
-        chipFile = SD.open(chipPath, FILE_WRITE);
-    }
+    File chipFile = fs.open(chipPath, FILE_WRITE);
     if (chipFile) {
-        chipFile.print(expectedChipName); // Write chip name
-        chipFile.close(); // Close the file
+        chipFile.print(expectedChipName);
+        chipFile.close();
     } else {
         LOGLN("Failed to open chip file for writing");
     }
 
-    // Delete ELF file if it exists
-    if (!fw_on_sd){
-        if (LittleFS.exists(elfPath)) {
-            if (LittleFS.remove(elfPath)) {
-                LOGF("Deleted %s successfully\n", elfPath);
-            } else {
-                LOGF("Failed to delete %s\n", elfPath);
-            }
-        }
-    } else {
-        if (SD.exists(elfPath)) {
-            if (SD.remove(elfPath)) {
-                LOGF("Deleted %s successfully\n", elfPath);
-            } else {
-                LOGF("Failed to delete %s\n", elfPath);
-            }
+    if (fs.exists(elfPath)) {
+        if (fs.remove(elfPath)) {
+            LOGF("Deleted %s successfully\n", elfPath);
+        } else {
+            LOGF("Failed to delete %s\n", elfPath);
         }
     }
 }

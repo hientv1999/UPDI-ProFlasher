@@ -400,7 +400,7 @@ void screen_task(void *arg){
             next_screen_pending = get_next_screen();
           }
           screen->displayUnPlugSD(frame_sd);
-          screen->printScrollHorizontalTextInRestrictedArea("No SD", 64, SCREEN_WIDTH, 32, cursor1);
+          screen->printScrollVerticalTextInRestrictedArea("Remove SD Card", 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -757,21 +757,25 @@ void audio_task(void *arg){
 void processFirmware(ELF_parser *elf){
   // read saved firmware files
   storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
-  LOGF("There are %d firmware(s)", firmwareCount);
   // decode any firmware if they are not, remove any corrupted firmware
   for (int i=0; i<firmwareCount; i++){
+    if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
     if (storage->isFirmwareExistAndNotDecoded(firmwareList[i], firmwareOnSD[i])){
+      if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
       elf->loadFile(FIRMWARE_FOLDER, firmwareList[i], firmwareOnSD[i]);
       if (!elf->parseELF()){
-          LOGLN("Uploaded file data is broken");
-            storage->deleteFirmware(firmwareList[i],  firmwareOnSD[i]);
-        } else {
-            storage->cleanELF(firmwareList[i], firmwareOnSD[i]);
-        }
-      
+        if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
+        LOGLN("ELF file data is broken");
+        storage->deleteFirmware(firmwareList[i],  firmwareOnSD[i]);
+      } else {
+        if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
+        storage->cleanELF(firmwareList[i], firmwareOnSD[i]);
+      }      
     } else {
+      if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i], firmwareOnSD[i])){
+        if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
         LOGF("Firmware %s data corrupted\n", firmwareList[i]);
         storage->deleteFirmware(firmwareList[i], firmwareOnSD[i]);
         LOGF("Deleted firmware %s\n", firmwareList[i]);
@@ -839,38 +843,37 @@ void storage_task(void *arg){
     LOGLN("ready to program");
     if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
-    uint32_t storage_notify_value;
-    for (;;){
-      xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
-      switch (storage_notify_value){
-        case 0:
-          storage->updateSelectedFirmware(selected_fw_name);
-          cur_fw_on_sd = firmwareOnSD[selected_fw_id];
-          storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_sd);
-        break;
+  }
+  uint32_t storage_notify_value;
+  for (;;){
+    xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
+    switch (storage_notify_value){
+      case 0:
+        storage->updateSelectedFirmware(selected_fw_name);
+        cur_fw_on_sd = firmwareOnSD[selected_fw_id];
+        storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_sd);
+      break;
 
-        case 1:
-        {
-          screenWindow current_screen_holder = newest_screen;
-          ADD_SCREEN(screenWindow::BUSY);
-          sdcard_ok =  storage->initSDcard();
-          processFirmware(elf);
-          ADD_SCREEN(current_screen_holder);
-        }
-        break;
-
-        case 2:
-        {
-          screenWindow current_screen_holder = newest_screen;
-          ADD_SCREEN(screenWindow::BUSY);
-          storage->deinitSDcard();
-          sdcard_ok = false;
-          storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
-          getSelectedFirmware();
-          ADD_SCREEN(current_screen_holder);
-        }
-        break;
+      case 1:
+      {
+        screenWindow current_screen_holder = newest_screen;
+        ADD_SCREEN(screenWindow::BUSY);
+        sdcard_ok =  storage->initSDcard();
+        processFirmware(elf);
+        ADD_SCREEN(current_screen_holder);
       }
+      break;
+
+      case 2:
+      {
+        screenWindow current_screen_holder = newest_screen;
+        ADD_SCREEN(screenWindow::BUSY);
+        storage->deinitSDcard();
+        storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+        getSelectedFirmware();
+        ADD_SCREEN(current_screen_holder);
+      }
+      break;
     }
   }
   vTaskDelete(NULL);
@@ -1029,6 +1032,7 @@ void sdcardUnplugcb(void *button_handle, void *usr_data){
   if (sdcard_plug){
     sdcard_plug = false;
     LOGLN("sdcard unplug");
+    sdcard_ok = false;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     xTaskNotifyFromISR(storage_taskTH, 2,  eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
     if (!device_standby){

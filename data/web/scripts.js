@@ -1051,6 +1051,16 @@ let currentLEDBrightness = 0;
 let currentScreenBrightness = 0;
 let currentSleepTimer = 0;
 // Call the function to fetch initial data when the page loads
-window.onload = fetchInitialData;
+function onReady(fn) {
+  if (document.readyState === "complete" || document.readyState === "interactive") {
+    // DOM is already ready
+    setTimeout(fn, 1);
+  } else {
+    // Wait for DOM to load
+    document.addEventListener("DOMContentLoaded", fn);
+  }
+}
+
+onReady(fetchInitialData);
 
 

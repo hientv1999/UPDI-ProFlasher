@@ -63,6 +63,7 @@ class Storage {
             LOGF("Sleep timer: %d minute(s)\n", sleep_timer);
 
             spi.begin(SCK, DO, DI, CS);
+            
             if (sdcard_plug) sdcard_ok = initSDcard();
         };
 
