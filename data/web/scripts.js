@@ -1,67 +1,30 @@
-function pageBusy(busy){
-    if (busy === true){
-        // Disable the body
-        document.body.style.pointerEvents = 'none';
-        document.body.style.opacity = '0.5'; // Dim the screen
-        // Create a loading cell
+function pageBusy(busy) {
+    document.body.style.pointerEvents = busy ? 'none' : 'auto';
+    document.body.style.opacity = busy ? '0.5' : '1';
+
+    const usageSection = document.querySelector('.usage-section');
+    const toggleDisplay = busy ? 'none' : 'block';
+
+    // Internal usage elements
+    ['usageBarInternal', 'usageTextInternal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = toggleDisplay;
+    });
+
+    // SD usage elements
+    if (typeof SD !== 'undefined' && SD) {
+        ['usageBarSD', 'usageTextSD'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = toggleDisplay;
+        });
+    }
+
+    if (busy) {
         const loadingCell = document.createElement('div');
-        loadingCell.className = "spinner"; // Add a class for styling
-
-        // Insert the loading cell into the usage section
-        const usageSection = document.querySelector('.usage-section'); // Adjust as needed
+        loadingCell.className = 'spinner';
         usageSection.appendChild(loadingCell);
-        // Hide the usage bar
-        const usageBarInternal = document.getElementById('usageBarInternal');
-        if (usageBarInternal) {
-            usageBarInternal.style.display = 'none'; // Hide the usage bar
-        }
-        const usageTextInternal = document.getElementById('usageTextInternal');
-        if (usageTextInternal) {
-            usageTextInternal.style.display = 'none'; // Hide the usage bar
-        }
-        if (SD){
-            const usageBarSD = document.getElementById('usageBarSD');
-            if (usageBarSD) {
-                usageBarSD.style.display = 'none'; // Hide the usage bar
-            }
-            const usageTextSD = document.getElementById('usageTextSD');
-            if (usageTextSD) {
-                usageTextSD.style.display = 'none'; // Hide the usage bar
-            }
-        }
     } else {
-        document.body.style.pointerEvents = 'auto';
-        document.body.style.opacity = '1'; // Restore opacity
-        
-        // Remove the loading cell from the usage section
-        const spinnerCells = document.querySelectorAll('.spinner');
-        spinnerCells.forEach(cell => cell.remove()); // Remove all loading cells
-        
-        const loadingCells = document.querySelectorAll('.initialLoading');
-        loadingCells.forEach(cell => cell.remove()); // Remove all loading cells
-        
-        // Restore the usage bar and text
-        const usageBarInternal = document.getElementById('usageBarInternal');
-        if (usageBarInternal) {
-            usageBarInternal.style.display = 'block'; // Show the usage bar again
-        }
-        
-        const usageTextInternal = document.getElementById('usageTextInternal');
-        if (usageTextInternal) {
-            usageTextInternal.style.display = 'block'; // Show the usage text again
-        }
-
-        if (SD){
-            const usageBarSD = document.getElementById('usageBarSD');
-            if (usageBarSD) {
-                usageBarSD.style.display = 'block'; // Show the usage bar again
-            }
-            
-            const usageTextSD = document.getElementById('usageTextSD');
-            if (usageTextSD) {
-                usageTextSD.style.display = 'block'; // Show the usage text again
-            }
-        }
+        document.querySelectorAll('.spinner, .initialLoading').forEach(el => el.remove());
     }
 }
 
@@ -132,56 +95,29 @@ function removePendingRow(sdCard) {
 }
 
 function addFileToTable(fileName, hexValue, eepValue, chipName, sdCard) {
-    // Choose table body based on sdCard flag
-    const fileList = sdCard
-        ? document.getElementById('fileListSD')
-        : document.getElementById('fileListInternal');
-
-    // Create a new row and cells
+    const fileList = document.getElementById(sdCard ? 'fileListSD' : 'fileListInternal');
     const newRow = document.createElement('tr');
-    newRow.onclick = function() { sendSelectFile(this); };
+    newRow.onclick = () => sendSelectFile(newRow);
 
-    const nameCell = document.createElement('td');
-    nameCell.textContent = fileName;
-    newRow.appendChild(nameCell);
-
-    if (hexValue === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const hexCell = document.createElement('td');
-        hexCell.textContent = formatBytes(hexValue) + " Bytes"; 
-        newRow.appendChild(hexCell);
-    }
-
-    if (eepValue === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const eepCell = document.createElement('td');
-        eepCell.textContent = formatBytes(eepValue) + " Bytes";
-        newRow.appendChild(eepCell);
-    }
-
-    if (chipName === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const chipCell = document.createElement('td');
-        chipCell.textContent = chipName;
-        newRow.appendChild(chipCell);
-    }
-
+    const appendCell = (content, isLoading = false) => {
+        const cell = document.createElement('td');
+        cell.innerHTML = isLoading ? '<div class="spinner"></div>' : content;
+        newRow.appendChild(cell);
+    };
+    // File name
+    appendCell(fileName);
+    // Hex size
+    appendCell(hexValue === null ? '' : `${formatBytes(hexValue)} Bytes`, hexValue === null);
+    // EEP size
+    appendCell(eepValue === null ? '' : `${formatBytes(eepValue)} Bytes`, eepValue === null);
+    // Chip name
+    appendCell(chipName ?? '', chipName === null);
+    // Delete icon
     const deleteCell = document.createElement('td');
     deleteCell.className = "delete-icon";
     deleteCell.innerHTML = "🗑️";
-    deleteCell.onclick = function(event) { deleteFile(event, fileName, sdCard); };
+    deleteCell.onclick = event => deleteFile(event, fileName, sdCard);
     newRow.appendChild(deleteCell);
-
-    // Append the new row to the appropriate file list table body
     fileList.appendChild(newRow);
 }
 
@@ -207,7 +143,6 @@ function openTab(tabName, element) {
     document.getElementById(tabName).classList.add('active-content');
 }
 
-
 function selectFile(row){
     const rowsInternal = document.querySelectorAll('#fileListInternal tr');
     rowsInternal.forEach(r => r.classList.remove('selected'));
@@ -217,57 +152,52 @@ function selectFile(row){
 }
 
 function fetchInitialData() {
-    // Show loading indication
     pageBusy(true);
     uploadingBusy(true);
     const xhr = new XMLHttpRequest();
     xhr.open('GET', '/initialData', true);
     xhr.setRequestHeader('Content-Type', 'application/json');
-
-    xhr.onload = function() {
+    xhr.onload = () => {
         if (xhr.status === 200) {
-            // Parse the response JSON
             const response = JSON.parse(xhr.responseText);
-            document.getElementById('engineerToggle').checked = response.engineerMode; // Engineer mode status
-            document.getElementById('HVToggle').checked = response.HVMode; // HV mode status
-            document.getElementById('LEDBrightnessSlider').value = response.led_brightness;    // LED brightness
-            document.getElementById('LEDBrightnessSliderValue').innerHTML = response.led_brightness + "%";    // LED brightness
-            document.getElementById('ScreenBrightnessSlider').value = response.screen_brightness;    // Screen brightness
-            document.getElementById('ScreenBrightnessSliderValue').innerHTML = response.screen_brightness + "%";    // Screen brightness
-            document.getElementById('SleepTimerSlider').value = response.sleep_timer;    // Sleep Timer
-            document.getElementById('SleepTimerSliderValue').innerHTML = response.sleep_timer + "m";    // Sleep Timer
-            currentLEDBrightness = response.led_brightness;
-            currentScreenBrightness = response.screen_brightness;
-            currentSleepTimer = response.sleep_timer;
+            const paramMap = {
+                engr: { type: 'checkbox' }, HV: { type: 'checkbox' },
+                LEDBrgt: { suffix: '%' }, ScnBrgt: { suffix: '%' },
+                SlpTmr: { suffix: 'm' }, AutoProg: { suffix: 'ms' },
+                Vol: { suffix: '%' }
+            };
+            for (const [key, options] of Object.entries(paramMap)) {
+                const el = document.getElementById(key);
+                if (!el) continue;
+                if (options.type === 'checkbox') el.checked = response[key];
+                else {
+                    currentParamValues[key] = response[key];
+                    el.value = currentParamValues[key];
+                    const valueEl = document.getElementById(key + 'Value');
+                    if (valueEl) valueEl.textContent = currentParamValues[key] + (options.suffix || '');
+                }
+            }
             currentDeviceName = response.name;
             setDeviceName(response.name);
-            updateUsageBarInternal(response.usedInternal, response.totalInternal); // Update with used and total bytes
+            updateUsageBar('Internal', response.usedInternal, response.totalInternal);
             SD = response.SD;
-            if (SD){
-                updateUsageBarSD(response.usedSD, response.totalSD);
-            }
+            if (SD) updateUsageBar('SD', response.usedSD, response.totalSD);
             updateTable(response.firmwareArray, response.selectedFirmware);
             updateFirmwareVersion("Current Firmware Version: " + response.fwVersion);
-            // You can now update your UI or perform further actions based on the data
         } else if (xhr.status === 400) {
             try {
-                showAlert('Failed to fetch initial data', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-        } else {
-            showAlert('Failed to fetch initial data', 'Unknown Error');
-        }
-        pageBusy(false); // Reset the page state
+                const response = JSON.parse(xhr.responseText);
+                showAlert('Failed to fetch initial data', response.error);
+            } catch {}
+        } else showAlert('Failed to fetch initial data', 'Unknown Error');
+        pageBusy(false);
         uploadingBusy(false);
     };
-
-    xhr.onerror = function() {
+    xhr.onerror = () => {
         showAlert('Failed to fetch initial data', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        pageBusy(false); // Reset the page state
+        pageBusy(false);
         uploadingBusy(false);
     };
-
     xhr.send();
 }
 
@@ -356,9 +286,9 @@ function deleteFile(event, fileName, sdCard) {
         xhr.onload = function () {
             if (xhr.status === 200) {
                 const response = JSON.parse(xhr.responseText);
-                updateUsageBarInternal(response.usedInternal, response.totalInternal);
+                updateUsageBar('Internal', response.usedInternal, response.totalInternal);
                 if (sdCard) {
-                    updateUsageBarSD(response.usedSD, response.totalSD);
+                    updateUsageBar('SD', response.usedSD, response.totalSD);
                 }
             } else if (xhr.status === 400) {
                 try {
@@ -390,40 +320,28 @@ function formatBytes(num) {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-function updateUsageBarInternal(usedBytes, totalBytes) {
-    usedInternal = usedBytes;
-    totalInternal = totalBytes;
+function updateUsageBar(type, usedBytes, totalBytes) {
+    if (type === 'Internal') {
+        usedInternal = usedBytes;
+        totalInternal = totalBytes;
+    } else if (type === 'SD') {
+        usedSD = usedBytes;
+        totalSD = totalBytes;
+    } else {
+        console.warn('Unknown usage bar type:', type);
+        return;
+    }
     const percentageUsed = (usedBytes / totalBytes) * 100;
-    const usageFillInternal = document.getElementById('usageFillInternal');
+    const usageFill = document.getElementById(`usageFill${type}`);
+    const usageText = document.getElementById(`usageText${type}`);
 
-    // Set the width of usageFillInternal based on percentage used
-    usageFillInternal.style.width = percentageUsed + '%';
-
-    // Interpolate color based on percentage used
-    const color = interpolateColor(percentageUsed);
-    usageFillInternal.style.backgroundColor = color;
-
-    // Update the usage text with formatted numbers
-    const usageTextInternal = document.getElementById('usageTextInternal');
-    usageTextInternal.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
-}
-
-function updateUsageBarSD(usedBytes, totalBytes) {
-    usedSD = usedBytes;
-    totalSD = totalBytes;
-    const percentageUsed = (usedBytes / totalBytes) * 100;
-    const usageFillSD = document.getElementById('usageFillSD');
-
-    // Set the width of usageFillSD based on percentage used
-    usageFillSD.style.width = percentageUsed + '%';
-
-    // Interpolate color based on percentage used
-    const color = interpolateColor(percentageUsed);
-    usageFillSD.style.backgroundColor = color;
-
-    // Update the usage text with formatted numbers
-    const usageTextSD = document.getElementById('usageTextSD');
-    usageTextSD.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
+    if (usageFill) {
+        usageFill.style.width = percentageUsed + '%';
+        usageFill.style.backgroundColor = interpolateColor(percentageUsed);
+    }
+    if (usageText) {
+        usageText.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
+    }
 }
 
 function interpolateColor(percentage) {
@@ -457,66 +375,62 @@ function interpolateColor(percentage) {
     return `rgb(${color.r}, ${color.g}, ${color.b})`;
 }
 
-function checkFileRequirement(file, sdCard){
-    // Check file format
-    if (!file.name.endsWith('.elf')) {
+function checkFileRequirement(file, sdCard) {
+    const fileName = file.name;
+    const baseName = fileName.slice(0, -4);
+    
+    // Check file extension and name length
+    if (!fileName.endsWith('.elf')) {
         showAlert('Failed to upload file', 'Please upload an .elf file');
         return false;
     }
-
-    if (file.name.length > 32){
+    if (fileName.length > 32) {
         showAlert('Failed to upload file', 'Maximum file name is 32 characters');
         return false;
     }
 
-    // Check file size limit
-    if (sdCard){
-        if (SD){
-            if (file.size > totalSD - usedSD - 10000){
-                showAlert('Failed to upload file', 'File size exceeds the SD card remaining storage capacity');
-                return false;
-            }
-        } else {
+    // Check storage availability
+    const buffer = 10000; // reserved space
+    if (sdCard) {
+        if (!SD) {
             showAlert('Failed to upload file', 'No SD card detected');
             return false;
         }
+        if (file.size > totalSD - usedSD - buffer) {
+            showAlert('Failed to upload file', 'File size exceeds the SD card remaining storage capacity');
+            return false;
+        }
     } else {
-        if (file.size > totalInternal - usedInternal - 10000){
+        if (file.size > totalInternal - usedInternal - buffer) {
             showAlert('Failed to upload file', 'File size exceeds the device remaining storage capacity');
             return false;
         }
     }
 
-    const fileListInternal = document.getElementById("fileListInternal");
-    const fileListSD = document.getElementById("fileListSD");
-    // Get all rows from both tables
-    const internalRows = fileListInternal.querySelectorAll('tr');
-    const sdRows = fileListSD.querySelectorAll('tr');
-    // Total number of files combined
-    const totalFiles = internalRows.length + sdRows.length;
-    if (totalFiles >= 100) {
+    // Check total number of files
+    const internalRows = document.getElementById("fileListInternal").rows;
+    const sdRows = document.getElementById("fileListSD").rows;
+    if (internalRows.length + sdRows.length >= 100) {
         showAlert('Failed to upload file', 'The device can only store 100 firmwares max');
         return false;
     }
-    const fileName = file.name.slice(0, -4);
 
-    // Check duplicate in internal files
-    for (let i = 0; i < internalRows.length; i++) {
-        const cells = internalRows[i].querySelectorAll("td");
-        if (cells.length > 0 && cells[0].innerText === fileName) {
-            showAlert('Failed to upload file', 'File already exists in Internal storage. Please choose a different file');
-            return false;
+    // Check duplicates in both internal and SD file lists
+    const checkDuplicate = (rows, storageName) => {
+        for (let row of rows) {
+            const firstCell = row.cells[0];
+            if (firstCell && firstCell.innerText === baseName) {
+                showAlert('Failed to upload file', `File already exists in ${storageName} storage. Please choose a different file`);
+                return true;
+            }
         }
+        return false;
+    };
+
+    if (checkDuplicate(internalRows, 'Internal') || checkDuplicate(sdRows, 'SD card')) {
+        return false;
     }
 
-    // Check duplicate in SD card files
-    for (let i = 0; i < sdRows.length; i++) {
-        const cells = sdRows[i].querySelectorAll("td");
-        if (cells.length > 0 && cells[0].innerText === fileName) {
-            showAlert('Failed to upload file', 'File already exists in SD card. Please choose a different file');
-            return false;
-        }
-    }
     return true;
 }
 
@@ -561,9 +475,9 @@ function uploadFile(formData, sdCard) {
             if (response.error === undefined){
                 addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName, sdCard);
                 // Update the storage usage bar based on the response
-                updateUsageBarInternal(response.usedInternal, response.totalInternal);
+                updateUsageBar('Internal', response.usedInternal, response.totalInternal);
                 if (SD){
-                    updateUsageBarSD(response.usedSD, response.totalSD);
+                    updateUsageBar('SD', response.usedSD, response.totalSD);
                 }
             } else {
                 showAlert('Failed to upload file', response.error);  // Log the error message               
@@ -735,199 +649,97 @@ function showFinalUploadStatus(results) {
     showAlert("Firmware update completed", message);
 }
 
-function toggleEngineerMode() {
-    const engineerToggle = document.getElementById('engineerToggle');
-    const originalState = engineerToggle.checked; // Store the original state
+function updateSwitch(element) {
+    const value = element.checked;
+    const elementId = element.id;
+    const originalState = !value; // revert on failure
+    const switchNames = {
+        engr: 'Engineer Mode',
+        HV: '5V mode',
+        // add more mappings if needed
+    };
+    const thisSwitchName = switchNames[elementId] || 'Unknown Mode';
     pageBusy(true);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/engineerMode', true);
+    xhr.open('POST', '/updateParam', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-
-        } else if (xhr.status === 400) {
+    xhr.onload = function () {
+        if (xhr.status !== 200) {
+            let errorMsg = 'Unknown Error';
             try {
-                showAlert('Failed to toggle engineer mode', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            engineerToggle.checked = !originalState; // Revert to the original state on error
-        } else {
-            showAlert('Failed to toggle engineer mode', 'Unknown Error');
-            engineerToggle.checked = !originalState; // Revert to the original state on error
+                const response = JSON.parse(xhr.responseText);
+                if (response.error) errorMsg = response.error;
+            } catch (e) {}
+
+            showAlert(`Failed to toggle ${thisSwitchName}`, errorMsg);
+            element.checked = originalState; // revert
         }
-        pageBusy(false); // Reset the page state
+        pageBusy(false);
     };
-
-    xhr.onerror = function() {
-        showAlert('Failed to toggle engineer mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        engineerToggle.checked = !originalState; // Revert to the original state on error
-        pageBusy(false); // Reset the page state
+    xhr.onerror = function () {
+        showAlert(`Failed to toggle ${thisSwitchName}`, 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        element.checked = originalState; // revert
+        pageBusy(false);
     };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        engineer: engineerToggle.checked  // Use the selected file name from the row
-    }));
+    const body = {};
+    body[elementId] = value;
+    xhr.send(JSON.stringify(body));
 }
 
-function toggleHVMode() {
-    const HVToggle = document.getElementById('HVToggle');
-    const originalState = HVToggle.checked; // Store the original state
+function updateSlider(element, min, max, unit) {
+    const value = parseInt(element.value, 10);
+    const elementId = element.id;
+    const originalValue = currentParamValues[elementId] ?? 0;
+    const sliderNames = {
+        LEDBrgt: 'LED Brightness',
+        ScnBrgt: 'Screen Brightness',
+        SlpTmr: 'Sleep Tiner',
+        AutoProg: 'Auto Program Delay',
+        Vol: "Audio Volume",
+        // add more mappings if needed
+    };
+    const thisSliderName = sliderNames[elementId] || 'Unknown Mode';
+    // Validation: Example for 0-100 range sliders (adjust as needed)
+    if (isNaN(value) || value < min || value > max) {
+        showAlert('Invalid value', `${elementId} value must be between ${min}${unit} and ${max}${unit}.`);
+        element.value = originalValue;
+        updateSliderLabel(elementId, originalValue, unit);
+        return;
+    }
     pageBusy(true);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/HVMode', true);
+    xhr.open('POST', '/updateParam', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
+    xhr.onload = function () {
         if (xhr.status === 200) {
-
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to toggle 5V mode', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            HVToggle.checked = !originalState; // Revert to the original state on error
+            currentParamValues[elementId] = value;
         } else {
-            showAlert('Failed to toggle 5V mode', 'Unknown Error');
-            HVToggle.checked = !originalState; // Revert to the original state on error
+            let errorMsg = 'Unknown Error';
+            try {
+                const response = JSON.parse(xhr.responseText);
+                if (response.error) errorMsg = response.error;
+            } catch (e) {}
+
+            showAlert(`Failed to change ${thisSliderName}`, errorMsg);
+            element.value = originalValue;  // revert on failure
         }
-        pageBusy(false); // Reset the page state
+        updateSliderLabel(elementId, currentParamValues[elementId], unit);
+        pageBusy(false);
     };
-
-    xhr.onerror = function() {
-        showAlert('Failed to toggle 5V mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        HVToggle.checked = !originalState; // Revert to the original state on error
-        pageBusy(false); // Reset the page state
+    xhr.onerror = function () {
+        showAlert(`Failed to change ${thisSliderName}`, 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        element.value = originalValue;  // revert on failure
+        updateSliderLabel(elementId, currentParamValues[elementId], unit);
+        pageBusy(false);
     };
+    const body = {};
+    body[elementId] = value;
 
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        HV: HVToggle.checked  // Use the selected file name from the row
-    }));
+    xhr.send(JSON.stringify(body));
 }
 
-function updateLEDBrightness(b){
-    const brightness = document.getElementById('LEDBrightnessSlider');
-    const brightnessLabel = document.getElementById('LEDBrightnessSliderValue');
-    pageBusy(true);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/LEDBrightness', true);
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            brightness.value = b;
-            brightnessLabel.innerHTML = b + "%";
-            currentLEDBrightness = b;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to change LED brightness', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            brightness.value = currentLEDBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentLEDBrightness + "%";
-        } else {
-            showAlert('Failed to change LED brightness', 'Unknown Error');
-            brightness.value = currentLEDBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentLEDBrightness + "%";
-        }
-        pageBusy(false); // Reset the page state
-    };
-
-    xhr.onerror = function() {
-        showAlert('Failed to change LED brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        brightness.value = currentLEDBrightness; // Revert to the original state on error
-        brightnessLabel.innerHTML = currentLEDBrightness + "%";
-        pageBusy(false); // Reset the page state
-    };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        led_brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
-    }));
-}
-
-function updateScreenBrightness(b){
-    const brightness = document.getElementById('ScreenBrightnessSlider');
-    const brightnessLabel = document.getElementById('ScreenBrightnessSliderValue');
-    pageBusy(true);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/screenBrightness', true);
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            brightness.value = b;
-            brightnessLabel.innerHTML = b + "%";
-            currentScreenBrightness = b;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to change Screen brightness', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            brightness.value = currentScreenBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentScreenBrightness + "%";
-        } else {
-            showAlert('Failed to change Screen brightness', 'Unknown Error');
-            brightness.value = currentScreenBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentScreenBrightness + "%";
-        }
-        pageBusy(false); // Reset the page state
-    };
-
-    xhr.onerror = function() {
-        showAlert('Failed to change Screen brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        brightness.value = currentScreenBrightness; // Revert to the original state on error
-        brightnessLabel.innerHTML = currentScreenBrightness + "%";
-        pageBusy(false); // Reset the page state
-    };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        screen_brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
-    }));
-}
-
-function updateSleepTimer(b){
-    const sleepTimer = document.getElementById('SleepTimerSlider');
-    const sleepTimerLabel = document.getElementById('SleepTimerSliderValue');
-    pageBusy(true);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/sleepTimer', true);
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            sleepTimer.value = b;
-            sleepTimerLabel.innerHTML = b + "m";
-            currentSleepTimer = b;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to change Sleep Timer', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            sleepTimer.value = currentSleepTimer; // Revert to the original state on error
-            sleepTimerLabel.innerHTML = currentSleepTimer + "%";
-        } else {
-            showAlert('Failed to change Sleep Timer', 'Unknown Error');
-            sleepTimer.value = currentSleepTimer; // Revert to the original state on error
-            sleepTimerLabel.innerHTML = currentSleepTimer + "%";
-        }
-        pageBusy(false); // Reset the page state
-    };
-
-    xhr.onerror = function() {
-        showAlert('Failed to change Sleep Timer', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        sleepTimer.value = currentSleepTimer; // Revert to the original state on error
-        sleepTimerLabel.innerHTML = currentSleepTimer + "%";
-        pageBusy(false); // Reset the page state
-    };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        sleep_timer: parseInt(sleepTimer.value, 10)  // Use the selected file name from the row
-    }));
+function updateSliderLabel(elementId, value, unit) {
+    document.getElementById(elementId + 'Value').innerHTML = value + unit;
 }
 
 function updateDeviceName(deviceName) {
@@ -935,7 +747,7 @@ function updateDeviceName(deviceName) {
         showAlert('Failed to set device name', 'Maximum device name is 32 characters');
     } else {
         const xhr = new XMLHttpRequest();
-        xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
+        xhr.open("POST", "/updateParam", true);  // Adjust URL as needed for server endpoint
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');  // Set content type to JSON
         xhr.onload = function() {
             if (xhr.status === 200) {
@@ -946,12 +758,10 @@ function updateDeviceName(deviceName) {
                 } catch (e) {
                     // Do nothing on error
                 }
-                setDeviceName(currentDeviceName);
             } else {
                 showAlert('Failed to set device name', 'Unknown Error');
-                
-                setDeviceName(currentDeviceName);
             }
+            setDeviceName(currentDeviceName);
             pageBusy(false); // Reset the page state
         };
 
@@ -994,62 +804,20 @@ function closeAlert() {
     document.body.classList.remove('alert-active');
 }
 
-document.getElementById('fileInputInternal').addEventListener('change', (event) => {
-  handleFileInput(event, false);
-});
-document.getElementById('dropAreaInternal').addEventListener('click', function() {
-    document.getElementById('fileInputInternal').click(); // Trigger the file input click
-});
-document.getElementById('fileInputSD').addEventListener('change', (event) => {
-  handleFileInput(event, false);
-});
-document.getElementById('dropAreaSD').addEventListener('click', function() {
-    document.getElementById('fileInputSD').click(); // Trigger the file input click
-});
-document.getElementById('firmwareInput').addEventListener('change', handleFirmwareInput);
-document.getElementById('firmwareDropArea').addEventListener('click', function() {
-    document.getElementById('firmwareInput').click(); // Trigger the file input click
-});
-// Prevent default drag behaviors for better UX
-document.getElementById('dropAreaInternal').addEventListener('dragover', (event) => {
-    event.preventDefault();
-});
-document.getElementById('dropAreaInternal').addEventListener('dragleave', (event) => {
-    event.preventDefault();
-});
-document.getElementById('dropAreaSD').addEventListener('dragover', (event) => {
-    event.preventDefault();
-});
-document.getElementById('dropAreaSD').addEventListener('dragleave', (event) => {
-    event.preventDefault();
-});
-
-document.getElementById('firmwareDropArea').addEventListener('dragover', (event) => {
-    event.preventDefault();
-});
-document.getElementById('firmwareDropArea').addEventListener('dragleave', (event) => {
-    event.preventDefault();
-});
-
-document.getElementById("deviceName").addEventListener("keypress", function(event) {
-    if (event.key === "Enter") {
-        updateDeviceName(this.value);
-    }
-});
-
-document.getElementById("deviceName").addEventListener("blur", function() {
-    updateDeviceName(this.value);
-});
-
 let usedInternal = 0;
 let totalInternal = 0;
 let SD = false;
 let usedSD = 0;
 let totalSD = 0;
+let currentParamValues = {
+  LEDBrgt: 0,
+  ScnBrgt: 0,
+  SlpTmr: 0,
+  AutoProg: 0,
+  Vol: 0,
+  // add other sliders here with their current values if needed
+};
 let currentDeviceName = "UPDI ProFlasher"; 
-let currentLEDBrightness = 0;
-let currentScreenBrightness = 0;
-let currentSleepTimer = 0;
 // Call the function to fetch initial data when the page loads
 function onReady(fn) {
   if (document.readyState === "complete" || document.readyState === "interactive") {

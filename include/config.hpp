@@ -13,12 +13,14 @@
 #define WIFI_CHANNEL            1
 #define MAX_CLIENT              1           /// only 1 device connect to the WiFi at anytime
 
-#define SELECTED_FIRMWARE       "selFir"
-#define ENGINEER_MODE           "engineer"
+#define SELECTED_FIRMWARE       "sel"
+#define ENGINEER_MODE           "engr"
 #define HV_MODE                 "HV"
 #define LED_BRIGHTNESS          "LEDBrgt"
-#define SCREEN_BRIGHTNESS       "ScreenBrgt"
-#define SLEEP_TIMER             "SleepTmr"
+#define SCREEN_BRIGHTNESS       "ScnBrgt"
+#define SLEEP_TIMER             "SlpTmr"
+#define AUTO_PROG_DELAY         "AutoProg"
+#define AUDIO_VOLUME            "Vol"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
 #define HEX_FILE                "hex.txt"
@@ -51,7 +53,6 @@
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define CHARGE_STATUS_TIMER_PERIOD_MS   3000
-#define AUTO_PROGRAM_DELAY_MS           500
 #define CHECK_BATT_PERIOD_MS            60000
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
@@ -75,9 +76,12 @@
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
 
-#define DEFAULT_BRIGHTNESS  50
-#define DEFAULT_SLEEP_TIMER 5
-#define DEFAULT_BUZZER_VOLUME 1
+#define DEFAULT_ENGR_MODE             false
+#define DEFAULT_HV_MODE               false
+#define DEFAULT_BRIGHTNESS            50
+#define DEFAULT_SLEEP_TIMER           5
+#define DEFAULT_AUTO_PROG_DELAY       500
+#define DEFAULT_AUDIO_VOLUME          1
 
 #define ON_UPDI()  digitalWrite(UPDI_EN, HIGH)
 #define OFF_UPDI() digitalWrite(UPDI_EN, LOW)

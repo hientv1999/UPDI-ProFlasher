@@ -20,12 +20,18 @@ uint8_t firmwareCount;
 uint8_t selected_fw_id = 0;
 
 uint8_t upload_perc, update_perc;
-char deviceName[MAX_DEVICE_NAME_LEN+1] = "";
-
 
 QueueHandle_t screenQueue;
 
-bool engineer_mode = false;
+char deviceName[MAX_DEVICE_NAME_LEN+1] = "";
+bool engineer_mode;
+bool HV_mode;
+uint8_t led_brightness;
+uint8_t screen_brightness;
+uint8_t sleep_timer;
+uint16_t auto_prog_delay_ms;
+uint8_t audio_volume;  // 100 levels
+
 bool switch_fw = false;
 bool wifi_mode = false;
 bool usb_connected = false;
@@ -39,15 +45,9 @@ bool enter_prog = false;
 bool skip = false;
 bool sdcard_plug = false;
 bool sdcard_ok = false;
-uint8_t led_brightness = DEFAULT_BRIGHTNESS;
-uint8_t screen_brightness = DEFAULT_BRIGHTNESS;
-uint8_t sleep_timer = DEFAULT_SLEEP_TIMER;
-bool HV_mode = false;
-uint16_t auto_prog_timer_ms = AUTO_PROGRAM_DELAY_MS;
-uint8_t audio_volume = DEFAULT_BUZZER_VOLUME;  // 10 levels
+
 
 bool last_programming_status = true;
-
 
 int32_t debounce_press_ms = 50;
 bool ignore_prog = false;

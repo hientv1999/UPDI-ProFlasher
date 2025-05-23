@@ -13,7 +13,8 @@ extern size_t hexUsage, eepUsage;
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedSD, totalSD;
 extern bool engineer_mode, HV_mode, sdcard_plug, sdcard_ok;
-extern uint8_t led_brightness, screen_brightness, sleep_timer;
+extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume;
+extern uint16_t auto_prog_delay_ms;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern SPIClass spi;
 extern char sdcard_type[10];
@@ -45,11 +46,13 @@ class Storage {
         
             preferences.begin(DEVICE_NAME, false);
 
-            engineer_mode = preferences.getBool(ENGINEER_MODE, false);
-            HV_mode = preferences.getBool(HV_MODE, false);
+            engineer_mode = preferences.getBool(ENGINEER_MODE, DEFAULT_ENGR_MODE);
+            HV_mode = preferences.getBool(HV_MODE, DEFAULT_HV_MODE);
             led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             sleep_timer = preferences.getChar(SLEEP_TIMER, DEFAULT_SLEEP_TIMER);
+            auto_prog_delay_ms = preferences.getInt(AUTO_PROG_DELAY, DEFAULT_AUTO_PROG_DELAY);
+            audio_volume = preferences.getChar(AUDIO_VOLUME, DEFAULT_AUDIO_VOLUME);
             if (preferences.getString(DEVICE_NAME, deviceName, MAX_DEVICE_NAME_LEN) == 0) {
                 // If the length is 0, the device name wasn't found or there was an error.
                 // You can use the default value
@@ -69,15 +72,12 @@ class Storage {
 
         bool initSDcard();
         void deinitSDcard();
-        void updateSelectedFirmware(const char* fileName);
         bool getSelectedFileName(char* buffer);
-        void updateEngineerMode(const bool engineerMode);
-        void updateHVMode(const bool HVMode);
-        void updateLEDBrightness(const uint8_t b);
-        void updateScreenBrightness(const uint8_t b);
-        void updateSleepTimer(const uint8_t b);
-        void updateDeviceName(const char* device_name);
-
+        void updateBool(const char* key, const bool val);
+        void updateChar(const char* key, const char val);
+        void updateInt(const char* key, const int val);
+        void updateString(const char* key, const char* val);
+        
         void listFirmware(char fw_list[][MAX_FIRMWARE_NAME+1], uint8_t* fw_count, bool fw_on_sd[MAX_FIRMWARE_COUNT]);
         bool isFirmwareNameUnique(const char* fileName);
         bool deleteFirmware(const char* fileName, const bool fw_on_sd);

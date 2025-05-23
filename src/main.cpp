@@ -800,7 +800,7 @@ void getSelectedFirmware(){
     // no firmware hasn't been selected. Choose 1st of the list for now
     selected_fw_id = 0;
     strcpy(selected_fw_name, firmwareList[0]);
-    storage->updateSelectedFirmware(selected_fw_name);
+    storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
   }
 }
 void storage_task(void *arg){
@@ -849,7 +849,7 @@ void storage_task(void *arg){
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
     switch (storage_notify_value){
       case 0:
-        storage->updateSelectedFirmware(selected_fw_name);
+        storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
         cur_fw_on_sd = firmwareOnSD[selected_fw_id];
         storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_sd);
       break;
@@ -1102,7 +1102,7 @@ void setup() {
   }
   chargeStatusTimer = xTimerCreate("Charge Timer", pdMS_TO_TICKS(CHARGE_STATUS_TIMER_PERIOD_MS), pdFALSE, (void *) 0, chargeStatusCallback);  
   longPressTimer = xTimerCreate("Btn Timer", pdMS_TO_TICKS(LONG_PRESS_TIMER_MS), pdFALSE, (void *) 0, longPressCallback);  
-  autoProgTimer = xTimerCreate("Auto Prog Timer", pdMS_TO_TICKS(auto_prog_timer_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
+  autoProgTimer = xTimerCreate("Auto Prog Timer", pdMS_TO_TICKS(auto_prog_delay_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);
   screenQueue = xQueueCreate(10, sizeof(screen_t));

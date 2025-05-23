@@ -178,45 +178,29 @@ bool Storage::isFirmwareNameUnique(const char* fileName) {
     return true;
 }
 
-void Storage::updateSelectedFirmware(const char* fileName) {
-    LOGF("update selected firmware to %s\n", fileName);
-    preferences.putString(SELECTED_FIRMWARE, fileName);
-}
-
 bool Storage::getSelectedFileName(char* buffer) {
     size_t len = preferences.getString(SELECTED_FIRMWARE, buffer, MAX_FIRMWARE_NAME);
     return len > 0; // True if something was retrieved
 }
 
-
-void Storage::updateEngineerMode(const bool engineerMode){
-    LOGF("update engineer mode to %d\n", engineerMode);
-    preferences.putBool(ENGINEER_MODE, engineerMode);
+void Storage::updateBool(const char* key, const bool val){
+    LOGF("Update Bool %s to %d\n", key, val);
+    preferences.putBool(key, val);
 }
 
-void Storage::updateHVMode(const bool HVMode){
-    LOGF("update HV mode to %d\n", HVMode);
-    preferences.putBool(HV_MODE, HVMode);
+void Storage::updateInt(const char* key, const int val) {
+    LOGF("Update int %s to %d\n", key, val);
+    preferences.putInt(key, val);
 }
 
-void Storage::updateLEDBrightness(const uint8_t b){
-    LOGF("update LED brightness to %d\n", b);
-    preferences.putChar(LED_BRIGHTNESS, b);
+void Storage::updateChar(const char* key, const char val) {
+    LOGF("Update char %s to %c\n", key, val);
+    preferences.putChar(key, val);
 }
 
-void Storage::updateScreenBrightness(const uint8_t b){
-    LOGF("update Screen brightness to %d\n", b);
-    preferences.putChar(SCREEN_BRIGHTNESS, b);
-}
-
-void Storage::updateSleepTimer(const uint8_t b){
-    LOGF("update Sleep timer to %d\n", b);
-    preferences.putChar(SLEEP_TIMER, b);
-}
-
-void Storage::updateDeviceName(const char* device_name) {
-    LOGF("update device name to %s\n", device_name);
-    preferences.putString(DEVICE_NAME, device_name);
+void Storage::updateString(const char* key, const char* val){
+    LOGF("Update string %s to %c\n", key, val);
+    preferences.putString(SELECTED_FIRMWARE, val);
 }
 
 bool Storage::deleteFirmware(const char* fileName, const bool fw_on_sd) {

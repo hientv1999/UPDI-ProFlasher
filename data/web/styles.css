@@ -203,14 +203,13 @@ footer {
     border-radius: 50%;
 }
 
-/* LED Brightness Control */
-.brightness-slider-container {
+.slider-container {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 
-.brightness-range {
+.slider-range {
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
@@ -222,7 +221,7 @@ footer {
 }
 
 /* Slider thumb styling for WebKit browsers */
-.brightness-range::-webkit-slider-thumb {
+.slider-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: 20px;
@@ -236,7 +235,7 @@ footer {
 }
 
 /* Slider thumb styling for Firefox */
-.brightness-range::-moz-range-thumb {
+.slider-range::-moz-range-thumb {
     width: 20px;
     height: 20px;
     background-color: white;
@@ -247,7 +246,7 @@ footer {
     transition: background-color 0.3s;
 }
 
-.brightness-slider-value {
+.slider-value {
     font-weight: bold;
     color: #e0e0e0; /* Grey text color */
 }

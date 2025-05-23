@@ -67,13 +67,15 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
         doc["usedSD"] = usedSD;
         doc["totalSD"] = totalSD;
     }
-    doc["engineerMode"] = engineer_mode;
-    doc["HVMode"] = HV_mode;
-    doc["led_brightness"] = led_brightness;
-    doc["screen_brightness"] = screen_brightness;
-    doc["sleep_timer"] = sleep_timer;
+    doc[ENGINEER_MODE] = engineer_mode;
+    doc[HV_MODE] = HV_mode;
+    doc[LED_BRIGHTNESS] = led_brightness;
+    doc[SCREEN_BRIGHTNESS] = screen_brightness;
+    doc[SLEEP_TIMER] = sleep_timer;
+    doc[AUTO_PROG_DELAY] = auto_prog_delay_ms;
+    doc[AUDIO_VOLUME] = audio_volume;
     doc["fwVersion"] = FW_VERSION;
-    doc["name"] = deviceName;
+    doc[DEVICE_NAME] = deviceName;
 
     // Serialize and send the response
     String response;
@@ -347,15 +349,15 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 return;
             }
             // Check if the required parameters exist
-            if (doc["del"].is<String>() && doc["sel"].is<String>() && doc["SD"].is<bool>()) {
+            if (doc["del"].is<String>() && doc[SELECTED_FIRMWARE].is<String>() && doc["SD"].is<bool>()) {
                 // Get the parameters from the JSON
                 char deletedFileName[MAX_FIRMWARE_NAME];
                 char selectedFileName[MAX_FIRMWARE_NAME];
                 // Extract the file names from the JSON document
                 strcpy(deletedFileName, doc["del"]);
-                strcpy(selectedFileName, doc["sel"]);
+                strcpy(selectedFileName, doc[SELECTED_FIRMWARE]);
                 storage->deleteFirmware(deletedFileName, doc["SD"]);
-                storage->updateSelectedFirmware(selectedFileName);
+                storage->updateString(SELECTED_FIRMWARE, selectedFileName);
                 // Prepare the JSON response
                 storage->getUsage();
                 doc.clear();  // Clear the previous JSON
@@ -390,15 +392,15 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 return;
             }
             // Check if the required parameters exist
-            if (doc["sel"].is<String>()) {
+            if (doc[SELECTED_FIRMWARE].is<String>()) {
                 // Get the parameters from the JSON
-                strcpy(selected_fw_name, doc["sel"]);
+                strcpy(selected_fw_name, doc[SELECTED_FIRMWARE]);
                 for (int i=0; i<firmwareCount; i++){
                     if (strcmp(selected_fw_name, firmwareList[i]) == 0){
                         selected_fw_id = i;
                     }
                 }
-                storage->updateSelectedFirmware(selected_fw_name);
+                storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
                 String response;
                 serializeJson(doc, response);
                 request->send(200, "application/json", response);
@@ -414,202 +416,135 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         LOGLN("upload request finish");
     }, handleFileUpload);
 
-    website->on("/engineerMode", HTTP_POST, [](AsyncWebServerRequest *request){
-        LOGLN("engineer mode request");
+    website->on("/updateParam", HTTP_POST, [](AsyncWebServerRequest *request) {
+        LOGLN("Update parameters request");
         if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
-            }
-            // Check if the required parameters exist
-            if (doc["engineer"].is<bool>()) {
-                // Get the parameters from the JSON
-                engineer_mode = doc["engineer"];
-                storage->updateEngineerMode(engineer_mode);
-                request->send(200);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
-            }
-        } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
-        }
-    });
 
-    website->on("/HVMode", HTTP_POST, [](AsyncWebServerRequest *request){
-        LOGLN("HV mode request");
-        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
+        if (!request->hasParam("body", true)) {
+            request->send(400, "application/json", "{\"error\":\"No body in request\"}");
+            return;
+        }
+
+        String body = request->arg("body");
+        JsonDocument doc;
+        DeserializationError error = deserializeJson(doc, body);
+        if (error) {
+            request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
+            return;
+        }
+
+        bool paramUpdated = false;
+
+        // Engineer mode
+        if (doc.containsKey(ENGINEER_MODE) && doc[ENGINEER_MODE].is<bool>()) {
+            engineer_mode = doc[ENGINEER_MODE];
+            storage->updateBool(ENGINEER_MODE, engineer_mode);
+            paramUpdated = true;
+        }
+
+        // HV mode
+        if (doc.containsKey(HV_MODE) && doc[HV_MODE].is<bool>()) {
+            HV_mode = doc[HV_MODE];
+            storage->updateBool(HV_MODE, HV_mode);
+            digitalWrite(EN_5V, HV_mode ? HIGH : LOW);
+            paramUpdated = true;
+        }
+
+        // LED brightness
+        if (doc.containsKey(LED_BRIGHTNESS) && doc[LED_BRIGHTNESS].is<int>()) {
+            uint8_t num = doc[LED_BRIGHTNESS];
+            if (num > 100) num = 100;
+            led_brightness = num;
+            storage->updateChar(LED_BRIGHTNESS, led_brightness);
+            FastLED[0].showLeds(led_brightness);
+            paramUpdated = true;
+        }
+
+        // Screen brightness
+        if (doc.containsKey(SCREEN_BRIGHTNESS) && doc[SCREEN_BRIGHTNESS].is<int>()) {
+            uint8_t num = doc[SCREEN_BRIGHTNESS];
+            if (num > 100) num = 100;
+            screen_brightness = num;
+            storage->updateChar(SCREEN_BRIGHTNESS, screen_brightness);
+            if (current_screen.screen != screenWindow::UPDATE_ORIENTATION &&
+                current_screen.screen != screenWindow::UPDATE_BRIGHTNESS) {
+                screenWindow holder = current_screen.screen;
+                ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
+                ADD_SCREEN(holder);
             }
-            // Check if the required parameters exist
-            if (doc["HV"].is<bool>()) {
-                // Get the parameters from the JSON
-                HV_mode = doc["HV"];
-                storage->updateHVMode(HV_mode);
-                if (HV_mode){
-                    digitalWrite(EN_5V, HIGH);
+            paramUpdated = true;
+        }
+
+        // Sleep timer
+        if (doc.containsKey(SLEEP_TIMER) && doc[SLEEP_TIMER].is<int>()) {
+            uint8_t num = doc[SLEEP_TIMER];
+            if (num > 60) num = 60;
+            sleep_timer = num;
+
+            if (sleep_timer == 0) {
+                if (sleepTimer != NULL) {
+                    xTimerStop(sleepTimer, 0);
+                    sleepTimer = NULL;
+                }
+            } else {
+                if (sleepTimer != NULL) {
+                    xTimerChangePeriod(sleepTimer, pdMS_TO_TICKS(60000 * sleep_timer), 0);
                 } else {
-                    digitalWrite(EN_5V, LOW);
+                    if (sleepCallback != NULL)
+                        sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(60000 * sleep_timer), pdFALSE, (void *)0, sleepCallback);
+                    xTimerStart(sleepTimer, 0);
                 }
-                request->send(200);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
             }
+
+            storage->updateChar(SLEEP_TIMER, sleep_timer);
+            paramUpdated = true;
+        }
+
+        // Auto Prog Delay
+        if (doc.containsKey(AUTO_PROG_DELAY) && doc[AUTO_PROG_DELAY].is<int>()) {
+            uint16_t num = doc[AUTO_PROG_DELAY];
+            if (num > 3000) num = 3000;
+            auto_prog_delay_ms = num;
+            storage->updateInt(AUTO_PROG_DELAY, auto_prog_delay_ms);
+            paramUpdated = true;
+        }
+
+        // Audio Volume
+        if (doc.containsKey(AUDIO_VOLUME) && doc[AUDIO_VOLUME].is<int>()) {
+            uint8_t num = doc[AUDIO_VOLUME];
+            if (num > 100) num = 100;
+            audio_volume = num;
+            storage->updateChar(AUDIO_VOLUME, audio_volume);
+            paramUpdated = true;
+        }
+
+        // Device name
+        if (doc.containsKey(DEVICE_NAME) && doc[DEVICE_NAME].is<String>()) {
+            const char* name = doc[DEVICE_NAME];
+            if (name != nullptr && strlen(name) > 0) {
+                if (strlen(name) > MAX_DEVICE_NAME_LEN) {
+                    request->send(400, "application/json", "{\"error\":\"Maximum device name is 32 characters\"}");
+                    return;
+                }
+                strncpy(deviceName, name, MAX_DEVICE_NAME_LEN - 1);
+                deviceName[MAX_DEVICE_NAME_LEN - 1] = '\0';
+                storage->updateString(DEVICE_NAME, deviceName);
+                paramUpdated = true;
+            }
+        }
+
+        if (paramUpdated) {
+            request->send(200);
         } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
+            request->send(400, "application/json", "{\"error\":\"Missing or invalid parameters\"}");
         }
     });
 
-    website->on("/LEDBrightness", HTTP_POST, [](AsyncWebServerRequest *request){
-        LOGLN("LED brightness request");
-        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
-            }
-            // Check if the required parameters exist
-            if (doc["led_brightness"].is<int>()) {
-                // Get the parameters from the JSON
-                uint8_t num = doc["led_brightness"];
-                if (num > 100) num = 100;
-                led_brightness = num;
-                storage->updateLEDBrightness(led_brightness);
-                FastLED[0].showLeds(led_brightness);
-                request->send(200);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
-            }
-        } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
-        }
-    });
-
-    website->on("/screenBrightness", HTTP_POST, [](AsyncWebServerRequest *request){
-        LOGLN("Screen brightness request");
-        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
-            }
-            // Check if the required parameters exist
-            if (doc["screen_brightness"].is<int>()) {
-                // Get the parameters from the JSON
-                uint8_t num = doc["screen_brightness"];
-                if (num > 100) num = 100;
-                screen_brightness = num;
-                storage->updateScreenBrightness(screen_brightness);
-                if (current_screen.screen != screenWindow::UPDATE_ORIENTATION && current_screen.screen != screenWindow::UPDATE_BRIGHTNESS){
-                    screenWindow holder = current_screen.screen;
-                    ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
-                    ADD_SCREEN(holder);
-                }
-                request->send(200);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
-            }
-        } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
-        }
-    });
-
-    website->on("/sleepTimer", HTTP_POST, [](AsyncWebServerRequest *request){
-        LOGLN("Sleep Timer request");
-        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
-            }
-            // Check if the required parameters exist
-            if (doc["sleep_timer"].is<int>()) {
-                // Get the parameters from the JSON
-                uint8_t num = doc["sleep_timer"];
-                if (num > 60) num = 100;
-                sleep_timer = num;
-                if (sleep_timer == 0){
-                    if (sleepTimer != NULL) {
-                        xTimerStop(sleepTimer, 0);
-                        sleepTimer = NULL;
-                    }
-                } else {
-                    if (sleepTimer != NULL){
-                        xTimerChangePeriod(sleepTimer, pdMS_TO_TICKS(60000*sleep_timer), 0);
-                    } else {
-                        if (sleepCallback != NULL) sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(60000*sleep_timer), pdFALSE, (void *) 0, sleepCallback);  
-                        xTimerStart(sleepTimer, 0);
-                    }
-                }
-                storage->updateSleepTimer(sleep_timer);
-                request->send(200);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
-            }
-        } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
-        }
-    });
 
     website->on("/updateDeviceFirmware", HTTP_POST, [](AsyncWebServerRequest *request) {
         LOGLN("update device firmware request finish");
     }, handleDeviceFirmwareUpdate);
 
-    website->on("/updateName", HTTP_POST, [](AsyncWebServerRequest *request) {
-        LOGLN("udpate name request");
-        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
-            }
-            // Check if the required parameters exist
-            if (doc["name"].is<String>()) {
-                // Get the parameters from the JSON
-                const char* name = doc["name"];
-                // Check if the name is not empty
-                if (name != nullptr && strlen(name) > 0) {
-                    if (strlen(name) > MAX_DEVICE_NAME_LEN) {
-                        // If the name length exceeds MAX_DEVICE_NAME_LEN, send an error response
-                        request->send(400, "application/json", "{\"error\":\"Maximum device name is 32 characters\"}"); // 400 Bad Request
-                    } else {
-                        // Copy the name to the deviceName char array, ensuring null termination
-                        strncpy(deviceName, name, MAX_DEVICE_NAME_LEN - 1);
-                        deviceName[MAX_DEVICE_NAME_LEN - 1] = '\0';  // Null-terminate the string
-
-                        // Update the device name in storage
-                        storage->updateDeviceName(deviceName);
-                    }
-                }
-                request->send(200);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
-            }
-        } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
-        }
-    });
 
     // Start the web server
     website->begin();
