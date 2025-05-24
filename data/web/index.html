@@ -28,7 +28,7 @@
 
   <nav>
       <a href="#" onclick="openTab('internal-storage', this)">Internal Storage</a>
-      <a href="#" onclick="openTab('sd-card', this)">SD Card</a>
+      <a href="#" onclick="openTab('external-storage', this)">External Storage</a>
       <a href="#" onclick="openTab('device-settings', this)">Device Settings</a>
   </nav>
 
@@ -82,7 +82,7 @@
       </div>
   </div>
 
-  <div id="sd-card" class="tab-content ">
+  <div id="external-storage" class="tab-content ">
       <div class="file-list">
           <table>
               <thead>
@@ -94,7 +94,7 @@
                     <th><!--for delete button--></th>
                   </tr>
               </thead>
-              <tbody id="fileListSD">
+              <tbody id="fileListExternal">
                   <tr class="initialoading">
                       <td><div class="spinner"></div></td>
                       <td><div class="spinner"></div></td>
@@ -107,16 +107,16 @@
       </div>
 
       <div class="upload-section" id="uploadSection" style="display: none">
-        <div id="dropAreaSD" class="drop-area"
-            onclick="document.getElementById('fileInputSD').click()"
+        <div id="dropAreaExternal" class="drop-area"
+            onclick="document.getElementById('fileInputExternal').click()"
             ondragover="event.preventDefault()"
             ondragleave="event.preventDefault()"
             ondrop="dragFileHandle(event, true)">
             
-          <p>Drag or click here to upload programming file to SD card</p>
+          <p>Drag or click here to upload programming file to External Storage</p>
           
           <input type="file"
-                id="fileInputSD"
+                id="fileInputExternal"
                 accept=".elf"
                 style="display: none;"
                 onchange="handleFileInput(event, false)" />
@@ -125,10 +125,10 @@
 
       <div class="usage-section">
           <h3>Usage</h3>
-          <div id="usageBarSD" class="usage-bar" style="display:none">
-            <div id="usageFillSD" class="usage-fill"></div>
+          <div id="usageBarExternal" class="usage-bar" style="display:none">
+            <div id="usageFillExternal" class="usage-fill"></div>
           </div>
-          <p id="usageTextSD" style="display:none"></p>
+          <p id="usageTextExternal" style="display:none"></p>
       </div>
   </div>
 

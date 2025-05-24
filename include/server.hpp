@@ -9,12 +9,10 @@
 #include "elf_parser.hpp"
 #include "ArduinoJson.h"
 #include <Update.h>
-#include <FastLED.h>
 
 extern char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
 extern char selected_fw_name[MAX_FIRMWARE_NAME+1];
-extern bool firmwareOnSD[MAX_FIRMWARE_COUNT];
-extern bool cur_fw_on_sd;
+extern bool isFwOnExternal[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount, selected_fw_id, firmwareCount;
 extern bool engineer_mode, HV_mode;
 extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume; 
@@ -22,8 +20,9 @@ extern uint16_t auto_prog_delay_ms;
 extern size_t hexUsage, eepUsage;
 extern char expectedChipName[MAX_CHIP_NAME+1];
 extern size_t usedInternal, totalInternal;
-extern uint64_t usedSD, totalSD;
+extern uint64_t usedExternal, totalExternal;
 extern uint8_t upload_perc, update_perc;
+extern SDStatus ext_card_status;
 extern QueueHandle_t screenQueue;
 extern screenWindow newest_screen;
 extern uint8_t updiBuffer[UPDI_BUFFER_SIZE];
@@ -31,6 +30,7 @@ extern TimerHandle_t sleepTimer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern char localIP[MAX_IP_LEN+1];
 extern screen_t current_screen;
+extern TaskHandle_t led_taskTH, audio_taskTH;
 
 enum class ServerEvent {
     CONNECTED,

@@ -40,11 +40,6 @@ String formatWithColons(uint32_t number) {
   return result;
 }
 
-void setLED(CRGB color){
-  leds[0] = color;
-  FastLED[0].showLeds(led_brightness);
-}
-
 void sleepTimerCallback(TimerHandle_t xTimer){
   if (charging){
     device_standby = true;
@@ -100,9 +95,10 @@ void serverEvent(ServerEvent event){
   }
 }
 
+
 void programming_task(void *arg){
   LOGLN("start programming task");
-  setLED(CRGB::White);
+  xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, selected_fw_name);
   avrprog->setUPDI(&Serial2, 921600, UPDI_EN);
@@ -188,7 +184,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(5);
     // write hex
     LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(hexUsage, cur_fw_on_sd)) {
+    if (!avrprog->writeImage(hexUsage, cur_fw_on_external)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(5);
       break;
@@ -197,7 +193,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(6);
     // verify hex
     LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexUsage, cur_fw_on_sd)){
+    if (!avrprog->verifyImage(hexUsage, cur_fw_on_external)){
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(6);
       break;
@@ -207,7 +203,7 @@ void programming_task(void *arg){
     // Write EEPROM
     LOG(" - Writing eeprom to chip...");
     
-    if (!avrprog->writeEEPROM(eepUsage, cur_fw_on_sd)) {
+    if (!avrprog->writeEEPROM(eepUsage, cur_fw_on_external)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(7);
       break;
@@ -216,7 +212,7 @@ void programming_task(void *arg){
     ADD_PROGRAM_SCREEN(8);
     // Verify EEPROM
     LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepUsage, cur_fw_on_sd)) {
+    if (!avrprog->verifyEEPROM(eepUsage, cur_fw_on_external)) {
       LOGLN("Failed!");
       ADD_FINISH_SCREEN(8);
       break;
@@ -230,6 +226,13 @@ void programming_task(void *arg){
     ADD_FINISH_SCREEN(9);
   }
   enter_prog = false;
+  if (last_programming_status){
+    xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
+    xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
+  } else {
+    xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::FAILED), eSetValueWithOverwrite);
+    xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
+  }
   OFF_UPDI();
   vTaskDelete(NULL);
 }
@@ -265,6 +268,8 @@ void update_batt(){
   }
   LOGF("Voltage: %.2fV, Level: %d%%\n", batt_voltage, battery_level);
 }
+
+
 void screen_task(void *arg){
   LOGLN("start screen task");
   Screen *screen = new Screen();
@@ -277,8 +282,8 @@ void screen_task(void *arg){
   uint16_t cursor1, cursor2,cursor3, cursor4;
   get_next_screen();
   for (;;){
-    screen->clearDisplay();
-    switch (current_screen.screen){     
+    screen->clearDisplay();  
+    switch (current_screen.screen){   
       case screenWindow::WELCOME:
         skip = false;
         screen->setOrientation(screen_flipped);
@@ -377,10 +382,10 @@ void screen_task(void *arg){
             next_screen_pending = get_next_screen();
           }
           screen->displayPlugInSD(frame_sd);
-          if (totalSD > 0){
-            screen->printScrollHorizontalTextInRestrictedArea(sdcard_type, 64, SCREEN_WIDTH, 16, cursor1);
-            screen->printScrollHorizontalTextInRestrictedArea((String(totalSD/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
-            screen->printScrollHorizontalTextInRestrictedArea((String(usedSD*100/totalSD, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
+          if (totalExternal > 0){
+            screen->printScrollHorizontalTextInRestrictedArea(external_card_type, 64, SCREEN_WIDTH, 16, cursor1);
+            screen->printScrollHorizontalTextInRestrictedArea((String(totalExternal/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
+            screen->printScrollHorizontalTextInRestrictedArea((String(usedExternal*100/totalExternal, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
           }          
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -438,11 +443,11 @@ void screen_task(void *arg){
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        xTaskNotify(storage_taskTH, 0, eSetValueWithoutOverwrite);
+        xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::LOAD_FW), eSetValueWithoutOverwrite);
       break;
 
       case screenWindow::READY_TO_PROGRAM:
-        setLED(CRGB::Black);
+        xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::READY), eSetValueWithOverwrite);
         cursor1 = 0;
         cursor2 = 0;
         cursor3 = 0;
@@ -461,7 +466,7 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::DETECTING_AUTO:
-        setLED(CRGB::Turquoise);
+        xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::DETECTING), eSetValueWithOverwrite);
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->printScrollVerticalTextInRestrictedArea("Detecting board..." , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
@@ -494,13 +499,6 @@ void screen_task(void *arg){
       case screenWindow::FINISH_PROGRAM:
         skip = false;
         xLastWakeTime = xTaskGetTickCount();
-        if (last_programming_status){
-          setLED(CRGB::Green);
-          xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
-        } else {
-          setLED(CRGB::Red);
-          xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
-        }
         if (engineer_mode){
           // wait until next screen
           while(!get_next_screen()){
@@ -629,7 +627,7 @@ void screen_task(void *arg){
         }
         screen->clearDisplay();
         screen->turnOffScreen();
-        setLED(CRGB::Black);
+        xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::OFF), eSetValueWithOverwrite);
         if (accel_connection) accel.setDataRate(LIS2DH12_POWER_DOWN);
         digitalWrite(EN_5V, LOW);
         digitalWrite(EN_PERI, LOW);
@@ -673,10 +671,55 @@ void battery_task(void *arg){
   }
 }
 
+void led_task(void *arg){
+  LOGLN("start led task");
+  FastLED.addLeds<WS2812B, LED_DATA, GRB>(leds, 1).setCorrection(UncorrectedColor);
+  FastLED.setBrightness(led_brightness);
+  FastLED.clear();
+  FastLED.show();
+  uint32_t led_notify_value;
+  CRGB color;
+  for (;;){
+    xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &led_notify_value, portMAX_DELAY);
+    switch (static_cast<ledStatus>(led_notify_value)) {
+      case ledStatus::READY:
+        color = CRGB::Black;
+        break;
+
+      case ledStatus::DETECTING:
+        color = CRGB::Turquoise;
+        break;
+
+      case ledStatus::PROGRAMMING:
+        color = CRGB::White;
+        break;
+
+      case ledStatus::FAILED:
+        color = CRGB::Red;
+        break;
+
+      case ledStatus::SUCCESS:
+        color = CRGB::Green;
+        break;
+
+      case ledStatus::WIFI:
+        color = CRGB::Yellow;
+        break;
+
+      case ledStatus::OFF:
+        color = CRGB::Black;
+        break;
+    }
+    leds[0] = color;
+    FastLED[0].showLeds(led_brightness);
+  }
+}
+
 void audio_task(void *arg){
   LOGLN("start audio task");
   Buzzer *audio = new Buzzer();
   uint32_t audio_notify_value;
+  float testAudioSFX[] = {42.5};
   float startupSFX[] = {39.125, 43.125, 46.125, 50.125, 53.25, 51.5};
   float successSFX[] = {46.125, 50.125, 53.125, 55.125, 58.25, 55.25};
   float failSFX[] = {51.125, 48.125, 45.125, 41.125, 39.25, 36.25};
@@ -691,11 +734,16 @@ void audio_task(void *arg){
   float *melody;
   bool renewMelody = true;
   xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &audio_notify_value, portMAX_DELAY);
-  for (;;){
+  for (;;){  
     if (renewMelody){
       renewMelody = false;
       note = 0;
       switch (static_cast<audioSFX>(audio_notify_value)){
+        case audioSFX::TEST_VOLUME:
+          melody = testAudioSFX;
+          melody_len = sizeof(testAudioSFX)/sizeof(float);
+        break;
+        
         case audioSFX::STARTUP:
           melody = startupSFX;
           melody_len = sizeof(startupSFX)/sizeof(float);
@@ -756,33 +804,33 @@ void audio_task(void *arg){
 
 void processFirmware(ELF_parser *elf){
   // read saved firmware files
-  storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+  storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
   // decode any firmware if they are not, remove any corrupted firmware
   for (int i=0; i<firmwareCount; i++){
-    if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
-    if (storage->isFirmwareExistAndNotDecoded(firmwareList[i], firmwareOnSD[i])){
-      if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
+    if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+    if (storage->isFirmwareExistAndNotDecoded(firmwareList[i], isFwOnExternal[i])){
+      if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
-      elf->loadFile(FIRMWARE_FOLDER, firmwareList[i], firmwareOnSD[i]);
+      elf->loadFile(FIRMWARE_FOLDER, firmwareList[i], isFwOnExternal[i]);
       if (!elf->parseELF()){
-        if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
+        if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         LOGLN("ELF file data is broken");
-        storage->deleteFirmware(firmwareList[i],  firmwareOnSD[i]);
+        storage->deleteFirmware(firmwareList[i],  isFwOnExternal[i]);
       } else {
-        if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
-        storage->cleanELF(firmwareList[i], firmwareOnSD[i]);
+        if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+        storage->cleanELF(firmwareList[i], isFwOnExternal[i]);
       }      
     } else {
-      if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
-      if (!storage->isFirmwareExistAndDecoded(firmwareList[i], firmwareOnSD[i])){
-        if (firmwareOnSD[i] && !sdcard_ok) break; // sd card is removed while reading data, can terminate now
+      if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+      if (!storage->isFirmwareExistAndDecoded(firmwareList[i], isFwOnExternal[i])){
+        if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         LOGF("Firmware %s data corrupted\n", firmwareList[i]);
-        storage->deleteFirmware(firmwareList[i], firmwareOnSD[i]);
+        storage->deleteFirmware(firmwareList[i], isFwOnExternal[i]);
         LOGF("Deleted firmware %s\n", firmwareList[i]);
       }
     }
   }
-  storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+  storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
 }
 
 void getSelectedFirmware(){
@@ -813,10 +861,10 @@ void storage_task(void *arg){
   // load selected firmware data
   if (firmwareCount > 0){
     getSelectedFirmware();
-    if (storage->isFirmwareExistAndDecoded(selected_fw_name, firmwareOnSD[selected_fw_id])){
+    if (storage->isFirmwareExistAndDecoded(selected_fw_name, isFwOnExternal[selected_fw_id])){
       LOG("\nOpening file ");
       LOGLN(selected_fw_name);  
-      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, firmwareOnSD[selected_fw_id]);
+      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, isFwOnExternal[selected_fw_id]);
       LOGF("This firmware is for %s\n", expectedChipName);
       LOGF("Hex size: %d\n", hexUsage);
       LOGF("Eep size: %d\n\n", eepUsage);
@@ -835,7 +883,7 @@ void storage_task(void *arg){
     LOGLN("Initializing website");
     Website* website = new Website(storage, elf);
     website->start(serverEvent, sleepTimerCallback);
-    setLED(CRGB::Yellow);
+    xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::WIFI), eSetValueWithOverwrite);
     // WiFi mode
     ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
   } else {
@@ -847,32 +895,27 @@ void storage_task(void *arg){
   uint32_t storage_notify_value;
   for (;;){
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
-    switch (storage_notify_value){
-      case 0:
+    screenWindow current_screen_holder = newest_screen;
+    switch (static_cast<storageAction>(storage_notify_value)){
+      case storageAction::LOAD_FW:
         storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
-        cur_fw_on_sd = firmwareOnSD[selected_fw_id];
-        storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_sd);
+        cur_fw_on_external = isFwOnExternal[selected_fw_id];
+        storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_external);
       break;
 
-      case 1:
-      {
-        screenWindow current_screen_holder = newest_screen;
+      case storageAction::INIT_SD:       
         ADD_SCREEN(screenWindow::BUSY);
-        sdcard_ok =  storage->initSDcard();
+        ext_card_status =  storage->initSDcard();
         processFirmware(elf);
         ADD_SCREEN(current_screen_holder);
-      }
       break;
 
-      case 2:
-      {
-        screenWindow current_screen_holder = newest_screen;
+      case storageAction::DEINIT_SD:
         ADD_SCREEN(screenWindow::BUSY);
         storage->deinitSDcard();
-        storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+        storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
         getSelectedFirmware();
         ADD_SCREEN(current_screen_holder);
-      }
       break;
     }
   }
@@ -884,7 +927,7 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
       // start programming
       enter_prog = true;
-      xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+      xTaskCreate(programming_task, "programming_task", 3072, NULL, 1, &programming_taskTH);
     } 
   }
 }
@@ -1016,7 +1059,7 @@ void sdcardPlugcb(void *button_handle, void *usr_data){
     sdcard_plug = true;
     LOGLN("sdcard plug");
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xTaskNotifyFromISR(storage_taskTH, 1, eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
+    xTaskNotifyFromISR(storage_taskTH, static_cast<uint32_t>(storageAction::INIT_SD), eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
     if (!device_standby){
       screenWindow holder = newest_screen;
       ADD_SCREEN(screenWindow::SD_PLUG);
@@ -1032,9 +1075,9 @@ void sdcardUnplugcb(void *button_handle, void *usr_data){
   if (sdcard_plug){
     sdcard_plug = false;
     LOGLN("sdcard unplug");
-    sdcard_ok = false;
+    ext_card_status = SDStatus::NO_CARD;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xTaskNotifyFromISR(storage_taskTH, 2,  eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
+    xTaskNotifyFromISR(storage_taskTH, static_cast<uint32_t>(storageAction::DEINIT_SD),  eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
     if (!device_standby){
       screenWindow holder = newest_screen;
       ADD_SCREEN(screenWindow::SD_UNPLUG);
@@ -1106,11 +1149,6 @@ void setup() {
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);
   screenQueue = xQueueCreate(10, sizeof(screen_t));
-
-  FastLED.addLeds<WS2812B, LED_DATA, GRB>(leds, 1).setCorrection(UncorrectedColor);
-  FastLED.setBrightness(led_brightness);
-  FastLED.clear();
-  FastLED.show();
    
   Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
   // start gyro
@@ -1201,12 +1239,13 @@ void setup() {
     tilt_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
     tilt_detect->attachPressUpEventCb(&tiltCb, NULL);
   }
-  
-  xTaskCreate(audio_task, "audio_task", 3072, NULL, 2, &audio_taskTH);
-  xTaskCreate(screen_task, "screen_task", 3072, NULL, 2, &screen_taskTH);
-  xTaskCreate(battery_task, "battery_task", 3072, NULL, 2, &battery_taskTH);
+  xTaskCreate(led_task, "led_task", 2048, NULL, 2, &led_taskTH);
+  xTaskCreate(audio_task, "audio_task", 2304, NULL, 2, &audio_taskTH);
+  xTaskCreate(screen_task, "screen_task", 2304, NULL, 2, &screen_taskTH);
+  xTaskCreate(battery_task, "battery_task", 2304, NULL, 2, &battery_taskTH);
+
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
-  xTaskCreate(storage_task, "storage_task", 4096, NULL, 2, &storage_taskTH);
+  xTaskCreate(storage_task, "storage_task", 3328, NULL, 2, &storage_taskTH);
   wifi_mode = false;
   skip = false;
   vTaskDelete(NULL);

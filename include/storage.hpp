@@ -11,13 +11,15 @@ extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern char expectedChipName[MAX_CHIP_NAME+1];
 extern size_t hexUsage, eepUsage;
 extern size_t usedInternal, totalInternal;
-extern uint64_t usedSD, totalSD;
-extern bool engineer_mode, HV_mode, sdcard_plug, sdcard_ok;
+extern uint64_t usedExternal, totalExternal;
+extern bool engineer_mode, HV_mode, sdcard_plug;
+extern SDStatus ext_card_status;
 extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume;
 extern uint16_t auto_prog_delay_ms;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern SPIClass spi;
-extern char sdcard_type[10];
+extern char external_card_type[10];
+
 
 class Storage {
     private:
@@ -64,13 +66,15 @@ class Storage {
             LOGF("LED brightness : %d %%\n", led_brightness);
             LOGF("Screen brightness: %d %%\n", screen_brightness);
             LOGF("Sleep timer: %d minute(s)\n", sleep_timer);
+            LOGF("Auto Prog Delay: %d ms\n", auto_prog_delay_ms);
+            LOGF("Audio Volume: %d %\n", audio_volume);
 
             spi.begin(SCK, DO, DI, CS);
             
-            if (sdcard_plug) sdcard_ok = initSDcard();
+            if (sdcard_plug) ext_card_status = initSDcard();
         };
 
-        bool initSDcard();
+        SDStatus initSDcard();
         void deinitSDcard();
         bool getSelectedFileName(char* buffer);
         void updateBool(const char* key, const bool val);

@@ -18,8 +18,6 @@ void Website::handleWiFiEvent(WiFiEvent_t event) {
                 eventCallback(ServerEvent::DISCONNECTED);
             }
             break;
-        default:
-            break;
     }
 }
 
@@ -46,12 +44,12 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
 
         char chipName[MAX_CHIP_NAME];
         size_t hexSize, eepSize;
-        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName, firmwareOnSD[i]);
+        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName, isFwOnExternal[i]);
         firmwareItem["fileName"] = firmwareList[i];   // File name
         firmwareItem["hexSize"] = hexSize;            // .hex size
         firmwareItem["eepSize"] = eepSize;            // .eep size
         firmwareItem["chipName"] = chipName;           // Chip name
-        firmwareItem["SD"] = firmwareOnSD[i];
+        firmwareItem["onExt"] = isFwOnExternal[i];
     }
 
     storage->getUsage();
@@ -60,12 +58,12 @@ void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
     } else {
         doc["selectedFirmware"] = selected_fw_name;    // Selected firmware name
     }
-    doc["usedInternal"] = usedInternal;
-    doc["totalInternal"] = totalInternal;
-    doc["SD"] = sdcard_ok;
-    if (sdcard_ok){
-        doc["usedSD"] = usedSD;
-        doc["totalSD"] = totalSD;
+    doc["usedInt"] = usedInternal;
+    doc["totalInt"] = totalInternal;
+    doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
+    if (ext_card_status == SDStatus::SUCCESS){
+        doc["usedExt"] = usedExternal;
+        doc["totalExt"] = totalExternal;
     }
     doc[ENGINEER_MODE] = engineer_mode;
     doc[HV_MODE] = HV_mode;
@@ -95,7 +93,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         hexUsage = 0;
         memset(updiBuffer, 0, UPDI_BUFFER_SIZE);
         String storageType = request->header("X-Storage-Type");
-        fw_on_sd = (storageType == "sd");
+        fw_on_sd = (storageType == "ext");
         file_size = request->contentLength();
         if (fw_on_sd){
             LOGF("Uploading file %s with total size %d to SD card\n", fileName.c_str(), file_size);
@@ -128,7 +126,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             return;  // Exit immediately to stop further processing
         }
         if (fw_on_sd){
-            if (file_size >= totalSD- usedSD- file_size){     // leave extra file_size headroom for binary extraction
+            if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                 // If the file size is too big, send an error response
                 request->send(400, "application/json", "{\"error\":\"File size is too big for SD card\"}");
                 errorSent = true;  // Set the flag to indicate an error has been sent
@@ -184,20 +182,21 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             storage->cleanELF(firmwareName.c_str(), fw_on_sd);
         }
         
-        storage->listFirmware(firmwareList, &firmwareCount, firmwareOnSD);
+        storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = firmwareName;
         doc["hexSize"] = hexUsage;           // .hex size
         doc["eepSize"] = eepUsage;           // .eep size
         doc["chipName"] = expectedChipName;          // Chip name
+
         
         storage->getUsage();
-        doc["usedInternal"] = usedInternal;
-        doc["totalInternal"] = totalInternal;
-        doc["SD"] = sdcard_ok;
-        if (sdcard_ok){
-            doc["usedSD"] = usedSD;
-            doc["totalSD"] = totalSD;
+        doc["usedInt"] = usedInternal;
+        doc["totalInt"] = totalInternal;
+        doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
+        if (ext_card_status == SDStatus::SUCCESS){
+            doc["usedExt"] = usedExternal;
+            doc["totalExt"] = totalExternal;
         }
         // Serialize and send the response
         String response;
@@ -349,24 +348,24 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 return;
             }
             // Check if the required parameters exist
-            if (doc["del"].is<String>() && doc[SELECTED_FIRMWARE].is<String>() && doc["SD"].is<bool>()) {
+            if (doc["del"].is<String>() && doc[SELECTED_FIRMWARE].is<String>() && doc["onExt"].is<bool>()) {
                 // Get the parameters from the JSON
                 char deletedFileName[MAX_FIRMWARE_NAME];
                 char selectedFileName[MAX_FIRMWARE_NAME];
                 // Extract the file names from the JSON document
                 strcpy(deletedFileName, doc["del"]);
                 strcpy(selectedFileName, doc[SELECTED_FIRMWARE]);
-                storage->deleteFirmware(deletedFileName, doc["SD"]);
+                storage->deleteFirmware(deletedFileName, doc["onExt"]);
                 storage->updateString(SELECTED_FIRMWARE, selectedFileName);
                 // Prepare the JSON response
                 storage->getUsage();
                 doc.clear();  // Clear the previous JSON
-                doc["usedInternal"] = usedInternal;
-                doc["totalInternal"] = totalInternal;
-                doc["SD"] = sdcard_ok;
-                if (sdcard_ok){
-                    doc["usedSD"] = usedSD;
-                    doc["totalSD"] = totalSD;
+                doc["usedInt"] = usedInternal;
+                doc["totalInt"] = totalInternal;
+                doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
+                if (ext_card_status == SDStatus::SUCCESS){
+                    doc["usedExt"] = usedExternal;
+                    doc["totalExt"] = totalExternal;
                 }
                 // Send the JSON response back to the client
                 String response;
@@ -436,14 +435,14 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         bool paramUpdated = false;
 
         // Engineer mode
-        if (doc.containsKey(ENGINEER_MODE) && doc[ENGINEER_MODE].is<bool>()) {
+        if (doc[ENGINEER_MODE].is<bool>()) {
             engineer_mode = doc[ENGINEER_MODE];
             storage->updateBool(ENGINEER_MODE, engineer_mode);
             paramUpdated = true;
         }
 
         // HV mode
-        if (doc.containsKey(HV_MODE) && doc[HV_MODE].is<bool>()) {
+        if (doc[HV_MODE].is<bool>()) {
             HV_mode = doc[HV_MODE];
             storage->updateBool(HV_MODE, HV_mode);
             digitalWrite(EN_5V, HV_mode ? HIGH : LOW);
@@ -451,17 +450,17 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         }
 
         // LED brightness
-        if (doc.containsKey(LED_BRIGHTNESS) && doc[LED_BRIGHTNESS].is<int>()) {
+        if (doc[LED_BRIGHTNESS].is<int>()) {
             uint8_t num = doc[LED_BRIGHTNESS];
             if (num > 100) num = 100;
             led_brightness = num;
             storage->updateChar(LED_BRIGHTNESS, led_brightness);
-            FastLED[0].showLeds(led_brightness);
+            xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::WIFI), eSetValueWithOverwrite);
             paramUpdated = true;
         }
 
         // Screen brightness
-        if (doc.containsKey(SCREEN_BRIGHTNESS) && doc[SCREEN_BRIGHTNESS].is<int>()) {
+        if (doc[SCREEN_BRIGHTNESS].is<int>()) {
             uint8_t num = doc[SCREEN_BRIGHTNESS];
             if (num > 100) num = 100;
             screen_brightness = num;
@@ -476,7 +475,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         }
 
         // Sleep timer
-        if (doc.containsKey(SLEEP_TIMER) && doc[SLEEP_TIMER].is<int>()) {
+        if (doc[SLEEP_TIMER].is<int>()) {
             uint8_t num = doc[SLEEP_TIMER];
             if (num > 60) num = 60;
             sleep_timer = num;
@@ -501,7 +500,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         }
 
         // Auto Prog Delay
-        if (doc.containsKey(AUTO_PROG_DELAY) && doc[AUTO_PROG_DELAY].is<int>()) {
+        if (doc[AUTO_PROG_DELAY].is<int>()) {
             uint16_t num = doc[AUTO_PROG_DELAY];
             if (num > 3000) num = 3000;
             auto_prog_delay_ms = num;
@@ -510,16 +509,17 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         }
 
         // Audio Volume
-        if (doc.containsKey(AUDIO_VOLUME) && doc[AUDIO_VOLUME].is<int>()) {
+        if (doc[AUDIO_VOLUME].is<int>()) {
             uint8_t num = doc[AUDIO_VOLUME];
             if (num > 100) num = 100;
             audio_volume = num;
             storage->updateChar(AUDIO_VOLUME, audio_volume);
+            xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::TEST_VOLUME), eSetValueWithOverwrite);
             paramUpdated = true;
         }
 
         // Device name
-        if (doc.containsKey(DEVICE_NAME) && doc[DEVICE_NAME].is<String>()) {
+        if (doc[DEVICE_NAME].is<String>()) {
             const char* name = doc[DEVICE_NAME];
             if (name != nullptr && strlen(name) > 0) {
                 if (strlen(name) > MAX_DEVICE_NAME_LEN) {

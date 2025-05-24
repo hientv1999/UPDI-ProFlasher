@@ -75,7 +75,7 @@ TickType_t Buzzer::play(const float note_float, const uint8_t buzzer_volume){
     if (note_float >= 0){
         floatToNote(note_float, note, octave, note_ratio);
         ledcAttachPin(BUZZER, 0);
-        ledcWriteNote_customized(0, note, octave, (1 << buzzer_volume) - 1);
+        ledcWriteNote_customized(0, note, octave, buzzer_volume);
         return configTICK_RATE_HZ*60*note_ratio;
     } else {
         if (note_float == -1){
@@ -97,5 +97,5 @@ void Buzzer::ledcWriteNote_customized(uint8_t chan, note_t note, uint8_t octave,
     };
     double noteFreq =  (double)noteFrequencyBase[note] / (double)(1 << (8-octave));
     double res_freq = ledcChangeFrequency(chan, noteFreq, 10);
-    ledcWrite(chan, volume*10.23);
+    ledcWrite(chan, volume*10);
 }

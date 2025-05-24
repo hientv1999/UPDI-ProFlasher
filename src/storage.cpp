@@ -59,53 +59,65 @@ bool Storage::fileExistsAndNonEmpty(const char* filePath, const bool fw_on_sd) {
     return true;
 }
 
-bool Storage::initSDcard(){
+SDStatus Storage::initSDcard() {
     if (!SD.begin(CS, spi, SD_SPI_FREQ)) {
         LOGLN("Card Mount Failed");
-        return false;
+        return SDStatus::MOUNT_FAIL;
     }
+
     uint8_t cardType = SD.cardType();
     if (cardType == CARD_NONE) {
         LOGLN("No SD card attached");
-        return false;
+        return SDStatus::NO_CARD;
     }
+
     LOG("SD Card: ");
     switch (cardType) {
         case CARD_MMC: 
-            strcpy(sdcard_type, "MMC");
-            LOGLN(sdcard_type);
+            strcpy(external_card_type, "MMC");
             break;
-
         case CARD_SD:
-            strcpy(sdcard_type, "SDSC");
-            LOGLN(sdcard_type);
+            strcpy(external_card_type, "SDSC");
             break;
-
         case CARD_SDHC:
-            strcpy(sdcard_type, "SDHC");
-            LOGLN(sdcard_type);
+            strcpy(external_card_type, "SDHC");
             break;
         case CARD_UNKNOWN:
-            strcpy(sdcard_type, "UNKNOWN");
-            LOGLN(sdcard_type);
+        default:
+            strcpy(external_card_type, "UNKNOWN");
             break;
     }
-    totalSD = SD.cardSize();
-    usedSD = SD.usedBytes();
-    LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n", (usedSD)*100.0/(totalSD), usedSD/1024.0, totalSD/1024.0);
-    // check if sd card has folder firmware. if not create it
+    LOGLN(external_card_type);
+
+    // Check if the file system can be accessed
+    File root = SD.open("/");
+    if (!root || !root.isDirectory()) {
+        LOGLN("Filesystem format is invalid or corrupted.");
+        return SDStatus::BAD_FORMAT;
+    }
+    root.close();
+
+    totalExternal = SD.cardSize();
+    usedExternal = SD.usedBytes();
+    LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n",
+         (usedExternal)*100.0 / (totalExternal),
+         usedExternal / 1024.0,
+         totalExternal / 1024.0);
+
+    // Ensure the firmware folder exists
     if (!folderExists(FIRMWARE_FOLDER, true)) {
-        // Create the folder if it doesn't exist
         createFolder(FIRMWARE_FOLDER, true);
     }
-    return true;
+
+    return SDStatus::SUCCESS;
 }
+
 
 void Storage::deinitSDcard() {
     // Close SD file system
-    strcpy(sdcard_type, "");
-    totalSD = 0;
-    usedSD = 0;
+    strcpy(external_card_type, "");
+    totalExternal = 0;
+    usedExternal = 0;
     SD.end();
     LOGLN("SD card deinitialized");
 }
@@ -154,7 +166,7 @@ void Storage::listFirmware(char fw_list[][MAX_FIRMWARE_NAME + 1], uint8_t* fw_co
     scanFirmwareFolder(LittleFS, false);
 
     // Scan SD if available
-    if (sdcard_ok) {
+    if (ext_card_status == SDStatus::SUCCESS) {
         scanFirmwareFolder(SD, true);
     }
 
@@ -169,7 +181,7 @@ bool Storage::isFirmwareNameUnique(const char* fileName) {
         LOGF("File %s already exists in LittleFS folder\n", fullPath);
         return false;
     }
-    if (sdcard_ok) {
+    if (ext_card_status == SDStatus::SUCCESS) {
         if (SD.exists(fullPath)) {
             LOGF("File %s already exists in SD card folder\n", fullPath);
             return false;
@@ -194,7 +206,7 @@ void Storage::updateInt(const char* key, const int val) {
 }
 
 void Storage::updateChar(const char* key, const char val) {
-    LOGF("Update char %s to %c\n", key, val);
+    LOGF("Update char %s to %d\n", key, val);
     preferences.putChar(key, val);
 }
 
@@ -445,12 +457,12 @@ void Storage::getUsage() {
     usedInternal = LittleFS.usedBytes();
     LOGF("%.2f %% usage (%.2f / %.2f KB)\n", (usedInternal)*100.0/(totalInternal), usedInternal/1024.0, totalInternal/1024.0);
     // Get SD card usage
-    if (sdcard_ok) {
-        totalSD = SD.cardSize();
-        usedSD = SD.usedBytes();
-        LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n", (usedSD)*100.0/(totalSD), usedSD/1024.0, totalSD/1024.0);
+    if (ext_card_status == SDStatus::SUCCESS) {
+        totalExternal = SD.cardSize();
+        usedExternal = SD.usedBytes();
+        LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n", (usedExternal)*100.0/(totalExternal), usedExternal/1024.0, totalExternal/1024.0);
     } else {
-        totalSD = 0;
-        usedSD = 0;
+        totalExternal = 0;
+        usedExternal = 0;
     }
 }

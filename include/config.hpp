@@ -91,6 +91,16 @@ const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 
   ON_UPDI(); \
 } while(0)
 
+
+enum class SDStatus
+{
+    SUCCESS = 0,      // Must be first
+    MOUNT_FAIL = 1,
+    NO_CARD = 2,
+    BAD_FORMAT = 3,
+    UNKNOWN_ERROR = 4
+};
+
 enum class screenWindow
 {
     WELCOME,
@@ -119,6 +129,7 @@ enum class screenWindow
 
 enum class audioSFX
 {
+  TEST_VOLUME,
   STARTUP,
   SUCCESS,
   FAIL,
@@ -126,6 +137,24 @@ enum class audioSFX
   USB_PLUG,
   SD_UNPLUG,
   SD_PLUG,
+};
+
+enum class storageAction
+{
+  LOAD_FW,
+  INIT_SD,
+  DEINIT_SD
+};
+
+enum class ledStatus
+{
+  READY,      // Black
+  DETECTING,  //Turquoise
+  PROGRAMMING,// White
+  FAILED,     // Red
+  SUCCESS,    // Green
+  WIFI,       // Yellow
+  OFF,        // Black
 };
 
 typedef struct {

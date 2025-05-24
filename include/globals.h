@@ -10,12 +10,12 @@ char expectedChipName[MAX_CHIP_NAME+1] = "";
 
 size_t hexUsage, eepUsage;
 size_t usedInternal, totalInternal;
-uint64_t usedSD, totalSD;
-char sdcard_type[10] = "";
-bool cur_fw_on_sd = false;
+uint64_t usedExternal, totalExternal;
+char external_card_type[10] = "";
+bool cur_fw_on_external = false;
 
 char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
-bool firmwareOnSD[MAX_FIRMWARE_COUNT];
+bool isFwOnExternal[MAX_FIRMWARE_COUNT];
 uint8_t firmwareCount;
 uint8_t selected_fw_id = 0;
 
@@ -44,7 +44,7 @@ bool device_standby = false;
 bool enter_prog = false;
 bool skip = false;
 bool sdcard_plug = false;
-bool sdcard_ok = false;
+SDStatus ext_card_status;
 
 
 bool last_programming_status = true;
@@ -55,6 +55,7 @@ bool ignore_progAuto = false;
 bool ignore_usbUnplug = false;
 
 TaskHandle_t programming_taskTH;
+TaskHandle_t led_taskTH;
 TaskHandle_t screen_taskTH;
 TaskHandle_t audio_taskTH;
 TaskHandle_t battery_taskTH;
