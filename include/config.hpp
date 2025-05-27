@@ -97,8 +97,7 @@ enum class SDStatus
     SUCCESS = 0,      // Must be first
     MOUNT_FAIL = 1,
     NO_CARD = 2,
-    BAD_FORMAT = 3,
-    UNKNOWN_ERROR = 4
+    UNKNOWN_ERROR = 3
 };
 
 enum class screenWindow

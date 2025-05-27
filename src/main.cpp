@@ -382,11 +382,23 @@ void screen_task(void *arg){
             next_screen_pending = get_next_screen();
           }
           screen->displayPlugInSD(frame_sd);
-          if (totalExternal > 0){
-            screen->printScrollHorizontalTextInRestrictedArea(external_card_type, 64, SCREEN_WIDTH, 16, cursor1);
-            screen->printScrollHorizontalTextInRestrictedArea((String(totalExternal/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
-            screen->printScrollHorizontalTextInRestrictedArea((String(usedExternal*100/totalExternal, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
-          }          
+          switch (ext_card_status){
+            case SDStatus::SUCCESS:
+              if (totalExternal > 0){
+                screen->printScrollHorizontalTextInRestrictedArea(external_card_type, 64, SCREEN_WIDTH, 16, cursor1);
+                screen->printScrollHorizontalTextInRestrictedArea((String(totalExternal/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
+                screen->printScrollHorizontalTextInRestrictedArea((String(usedExternal*100/totalExternal, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
+              } 
+            break;
+
+            case SDStatus::MOUNT_FAIL:
+              screen->printScrollVerticalTextInRestrictedArea("Invalid format", 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            break;
+
+            case SDStatus::NO_CARD:
+              screen->printScrollVerticalTextInRestrictedArea("Invalid storage", 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+            break;
+          }
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -405,7 +417,7 @@ void screen_task(void *arg){
             next_screen_pending = get_next_screen();
           }
           screen->displayUnPlugSD(frame_sd);
-          screen->printScrollVerticalTextInRestrictedArea("Remove SD Card", 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+          screen->printScrollVerticalTextInRestrictedArea("No Ext Storage", 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -802,7 +814,7 @@ void audio_task(void *arg){
   vTaskDelete(NULL);
 }
 
-void processFirmware(ELF_parser *elf){
+void prepareFirmwares(ELF_parser *elf){
   // read saved firmware files
   storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
   // decode any firmware if they are not, remove any corrupted firmware
@@ -852,12 +864,13 @@ void getSelectedFirmware(){
   }
 }
 void storage_task(void *arg){
-  if (sdcard_plug){
+  LOGLN("start storage task");
+  if (ext_card_plug){
     ADD_SCREEN(screenWindow::SD_PLUG);
   }
   ADD_SCREEN(screenWindow::BUSY);
   ELF_parser *elf = new ELF_parser(storage);
-  processFirmware(elf);
+  prepareFirmwares(elf);
   // load selected firmware data
   if (firmwareCount > 0){
     getSelectedFirmware();
@@ -906,7 +919,7 @@ void storage_task(void *arg){
       case storageAction::INIT_SD:       
         ADD_SCREEN(screenWindow::BUSY);
         ext_card_status =  storage->initSDcard();
-        processFirmware(elf);
+        prepareFirmwares(elf);
         ADD_SCREEN(current_screen_holder);
       break;
 
@@ -1055,8 +1068,8 @@ void chargeStatusCb(void *button_handle, void *usr_data){
 }
 
 void sdcardPlugcb(void *button_handle, void *usr_data){
-  if (!sdcard_plug){
-    sdcard_plug = true;
+  if (!ext_card_plug){
+    ext_card_plug = true;
     LOGLN("sdcard plug");
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     xTaskNotifyFromISR(storage_taskTH, static_cast<uint32_t>(storageAction::INIT_SD), eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
@@ -1072,8 +1085,9 @@ void sdcardPlugcb(void *button_handle, void *usr_data){
 }
 
 void sdcardUnplugcb(void *button_handle, void *usr_data){
-  if (sdcard_plug){
-    sdcard_plug = false;
+  if (ext_card_plug){
+    ext_card_plug = false;
+    ext_card_status = SDStatus::NO_CARD;
     LOGLN("sdcard unplug");
     ext_card_status = SDStatus::NO_CARD;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
@@ -1136,7 +1150,8 @@ void setup() {
   digitalWrite(EN_5V, LOW);       // start at low voltage
   OFF_UPDI();
   LOGLN("--------------");
-  sdcard_plug = (digitalRead(CARD_DETECT) == LOW);
+  ext_card_plug = (digitalRead(CARD_DETECT) == LOW);
+  ext_card_status = SDStatus::NO_CARD;
   storage = new Storage();
   LOGLN(deviceName);
   sleepTimer = NULL;

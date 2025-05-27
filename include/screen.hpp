@@ -9,10 +9,12 @@
 
 #define SCREEN_WIDTH 128 // Screen display width, in pixels
 #define SCREEN_HEIGHT 64 // Screen display height, in pixels
-
 #define OLED_ADDR 0x3C  
-
 #define CHAR_HEIGHT 16
+
+extern bool wifi_mode, engineer_mode, usb_connected, charging, ext_card_plug;
+extern SDStatus ext_card_status;
+extern int8_t battery_level;
 
 class Screen {
     private:

@@ -89,14 +89,6 @@ SDStatus Storage::initSDcard() {
     }
     LOGLN(external_card_type);
 
-    // Check if the file system can be accessed
-    File root = SD.open("/");
-    if (!root || !root.isDirectory()) {
-        LOGLN("Filesystem format is invalid or corrupted.");
-        return SDStatus::BAD_FORMAT;
-    }
-    root.close();
-
     totalExternal = SD.cardSize();
     usedExternal = SD.usedBytes();
     LOGF("SD Card usage: %.2f %%  (%.2f / %.2f KB)\n",

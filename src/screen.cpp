@@ -1,6 +1,4 @@
 #include "screen.hpp"
-extern bool wifi_mode, engineer_mode, usb_connected, charging, sdcard_plug;
-extern int8_t battery_level;
 
 uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
     uint16_t index = 0;
@@ -332,16 +330,37 @@ void Screen::showStatusBar(){
         status_count ++;
     }   
     // sd card
-    if (sdcard_plug){
+    if (ext_card_plug){
         // height: 13px, width: 10px
-        display->drawFastHLine(SCREEN_WIDTH-12-20*status_count, 14, 10, SH110X_WHITE);   // bottom edge
-        display->drawFastVLine(SCREEN_WIDTH-12-20*status_count+10, 0, 15, SH110X_WHITE);       // right edge
-        display->drawFastVLine(SCREEN_WIDTH-12-20*status_count, 4, 10, SH110X_WHITE);    // left edge
-        display->drawFastHLine(SCREEN_WIDTH-12-20*status_count+4, 0, 6, SH110X_WHITE);   // top edge
-        display->drawLine(SCREEN_WIDTH-12-20*status_count, 4, SCREEN_WIDTH-12-20*status_count+4, 0, SH110X_WHITE); // top edge
-        display->drawFastVLine(SCREEN_WIDTH-12-20*status_count+4, 2, 2, SH110X_WHITE);   // first tap
-        display->drawFastVLine(SCREEN_WIDTH-12-20*status_count+6, 2, 2, SH110X_WHITE);   // second tap
-        display->drawFastVLine(SCREEN_WIDTH-12-20*status_count+8, 2, 2, SH110X_WHITE);   // third tap
+        display->drawFastHLine(SCREEN_WIDTH-8-20*status_count, 14, 10, SH110X_WHITE);   // bottom edge
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+10, 0, 15, SH110X_WHITE);       // right edge
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count, 4, 10, SH110X_WHITE);    // left edge
+        display->drawFastHLine(SCREEN_WIDTH-8-20*status_count+4, 0, 6, SH110X_WHITE);   // top edge
+        display->drawLine(SCREEN_WIDTH-8-20*status_count, 4, SCREEN_WIDTH-8-20*status_count+4, 0, SH110X_WHITE); // top edge
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+4, 2, 2, SH110X_WHITE);   // first tap
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+6, 2, 2, SH110X_WHITE);   // second tap
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+8, 2, 2, SH110X_WHITE);   // third tap
+        switch (ext_card_status){
+            case SDStatus::SUCCESS: // check mark
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 2, 9, SCREEN_WIDTH-8-20*status_count+4, 11, SH110X_WHITE);
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 4, 11, SCREEN_WIDTH-8-20*status_count+8, 7, SH110X_WHITE); 
+            break;
+
+            case SDStatus::MOUNT_FAIL:  // exclamation
+                display->drawFastVLine(SCREEN_WIDTH-8-20*status_count + 5, 6, 4, SH110X_WHITE);
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 5, 11, SH110X_WHITE);
+            break;
+
+            case SDStatus::NO_CARD:     // X
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 3, 11, SCREEN_WIDTH-8-20*status_count+7, 7, SH110X_WHITE);
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 3, 7, SCREEN_WIDTH-8-20*status_count+7, 11, SH110X_WHITE);
+            break;
+
+            default:    // ...
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 3, 9, SH110X_WHITE);
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 5, 9, SH110X_WHITE);
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 7, 9, SH110X_WHITE);
+        }
     }
     display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
 }

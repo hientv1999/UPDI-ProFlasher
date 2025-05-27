@@ -43,7 +43,7 @@ bool device_ready = false;
 bool device_standby = false;
 bool enter_prog = false;
 bool skip = false;
-bool sdcard_plug = false;
+bool ext_card_plug = false;
 SDStatus ext_card_status;
 
 

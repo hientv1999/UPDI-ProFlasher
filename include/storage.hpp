@@ -12,7 +12,7 @@ extern char expectedChipName[MAX_CHIP_NAME+1];
 extern size_t hexUsage, eepUsage;
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
-extern bool engineer_mode, HV_mode, sdcard_plug;
+extern bool engineer_mode, HV_mode, ext_card_plug;
 extern SDStatus ext_card_status;
 extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume;
 extern uint16_t auto_prog_delay_ms;
@@ -71,7 +71,7 @@ class Storage {
 
             spi.begin(SCK, DO, DI, CS);
             
-            if (sdcard_plug) ext_card_status = initSDcard();
+            if (ext_card_plug) ext_card_status = initSDcard();
         };
 
         SDStatus initSDcard();
