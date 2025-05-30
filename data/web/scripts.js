@@ -134,11 +134,15 @@ function openTab(tabName, element) {
     tabContents.forEach(content => content.classList.remove('active-content'));
 
     // Special case: External Storage tab with external storage error
-    if (tabName === 'external-storage' && extPlug && (extStorageStatus !== 0)) {   
-        if (extStorageStatus !== 1){
-            showAlert('Failed to fetch data from external storage', ext_storage_msg[extStorageStatus-1]);      
+    if (tabName === 'external-storage' && (!extPlug || (extStorageStatus !== 0))) {  
+        if (!extPlug){
+            showAlert('Failed to fetch data from external storage', "No external storage detected"); 
         } else {
-            showOption(ext_storage_msg[extStorageStatus-1], 'Format Card to FAT32?', formatExternalStorage); 
+            if (extStorageStatus !== 1){
+                showAlert('Failed to fetch data from external storage', ext_storage_msg[extStorageStatus-1]);      
+            } else {
+                showOption(ext_storage_msg[extStorageStatus-1], 'Format Card to FAT32?', formatExternalStorage); 
+            }
         }
         return; // Do not activate tab content
     }
@@ -403,7 +407,11 @@ function checkFileRequirement(file, external_storage) {
     // Check storage availability
     const buffer = 10000; // reserved space
     if (external_storage) {
-        if (extPlug && (extStorageStatus != 0)){
+        if (!extPlug){
+            showAlert('Failed to upload file', "No external storage detected");
+            return false;
+        }
+        if (extStorageStatus != 0){
             showAlert('Failed to upload file', ext_storage_msg[extStorageStatus-1]);
             return false;
         }
