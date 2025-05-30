@@ -396,7 +396,7 @@ void screen_task(void *arg){
             break;
 
             case SDStatus::NO_CARD:
-              screen->printScrollVerticalTextInRestrictedArea("Invalid storage", 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
+              screen->printScrollVerticalTextInRestrictedArea("Invalid type", 64, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
             break;
           }
           screen->refresh();
@@ -918,7 +918,7 @@ void storage_task(void *arg){
 
       case storageAction::INIT_SD:       
         ADD_SCREEN(screenWindow::BUSY);
-        ext_card_status =  storage->initSDcard();
+        ext_card_status =  storage->initSDcard(false);
         prepareFirmwares(elf);
         ADD_SCREEN(current_screen_holder);
       break;
@@ -926,6 +926,15 @@ void storage_task(void *arg){
       case storageAction::DEINIT_SD:
         ADD_SCREEN(screenWindow::BUSY);
         storage->deinitSDcard();
+        storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
+        getSelectedFirmware();
+        ADD_SCREEN(current_screen_holder);
+      break;
+
+      case storageAction::FORMAT_SD:
+        ADD_SCREEN(screenWindow::BUSY);
+        storage->deinitSDcard();
+        ext_card_status =  storage->initSDcard(true);
         storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
         getSelectedFirmware();
         ADD_SCREEN(current_screen_holder);

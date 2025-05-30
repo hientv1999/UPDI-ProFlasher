@@ -11,7 +11,7 @@
       setTimeout(() => {
         const link = document.createElement('link');
         link.rel = 'stylesheet';
-        link.href = 'styles.css';
+        link.href = 'styles.min.css';
         document.head.appendChild(link);
       }, 500); // Load CSS after 500ms
     </script>
@@ -242,6 +242,17 @@
         <h3>Alert</h3>
         <p>No WiFi connection!<br>Ensure your device is on WiFi mode and connected.</p>
         <button onclick="closeAlert()">OK</button>
+    </div>
+  </div>
+
+  <div id="customOption" class="custom-alert">
+    <div class="custom-alert-content">
+      <h3 id="optionTitle">Title</h3>
+      <p id="optionBody">Body</p>
+      <div class="option-buttons">
+        <button id="yesBtn">Yes</button>
+        <button id="noBtn">No</button>
+      </div>
     </div>
   </div>
 

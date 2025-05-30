@@ -21,65 +21,6 @@ void Website::handleWiFiEvent(WiFiEvent_t event) {
     }
 }
 
-void Website::parseFirmwareData(void *parameter) {
-    
-
-    vTaskDelete(NULL);  // Delete the task once the operation is done
-}
-
-void Website::parseOneFirmwareData(void *parameter) {
-    AsyncWebServerRequest *request = (AsyncWebServerRequest *)parameter;
-    // Get the filename from the request context (stored in the task's parameter)
-    
-    vTaskDelete(NULL);  // Delete the task once the operation is done
-}
-
-void Website::handleInitialDataRequest(AsyncWebServerRequest *request) {
-    JsonDocument doc;
-
-    JsonArray firmware_list = doc["firmwareArray"].to<JsonArray>();
-    for (int i = 0; i < firmwareCount; i++) {
-        esp_task_wdt_reset();
-        JsonObject firmwareItem = firmware_list.add<JsonObject>();
-
-        char chipName[MAX_CHIP_NAME];
-        size_t hexSize, eepSize;
-        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName, isFwOnExternal[i]);
-        firmwareItem["fileName"] = firmwareList[i];   // File name
-        firmwareItem["hexSize"] = hexSize;            // .hex size
-        firmwareItem["eepSize"] = eepSize;            // .eep size
-        firmwareItem["chipName"] = chipName;           // Chip name
-        firmwareItem["onExt"] = isFwOnExternal[i];
-    }
-
-    storage->getUsage();
-    if (strcmp(selected_fw_name, "") == 0) {
-        doc["selectedFirmware"] = "None";             // Default if not set
-    } else {
-        doc["selectedFirmware"] = selected_fw_name;    // Selected firmware name
-    }
-    doc["usedInt"] = usedInternal;
-    doc["totalInt"] = totalInternal;
-    doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
-    if (ext_card_status == SDStatus::SUCCESS){
-        doc["usedExt"] = usedExternal;
-        doc["totalExt"] = totalExternal;
-    }
-    doc[ENGINEER_MODE] = engineer_mode;
-    doc[HV_MODE] = HV_mode;
-    doc[LED_BRIGHTNESS] = led_brightness;
-    doc[SCREEN_BRIGHTNESS] = screen_brightness;
-    doc[SLEEP_TIMER] = sleep_timer;
-    doc[AUTO_PROG_DELAY] = auto_prog_delay_ms;
-    doc[AUDIO_VOLUME] = audio_volume;
-    doc["fwVersion"] = FW_VERSION;
-    doc[DEVICE_NAME] = deviceName;
-
-    // Serialize and send the response
-    String response;
-    serializeJson(doc, response);
-    request->send(200, "application/json", response);
-}
 
 void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final) {
     // Static variable to track whether we've already sent an error response
@@ -193,6 +134,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         storage->getUsage();
         doc["usedInt"] = usedInternal;
         doc["totalInt"] = totalInternal;
+        doc["extPlug"] = ext_card_plug;
         doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
         if (ext_card_status == SDStatus::SUCCESS){
             doc["usedExt"] = usedExternal;
@@ -318,8 +260,8 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         }
         request->send(LittleFS, "/web/index.html", "text/html");
 	});
-    website->on("/styles.css", HTTP_GET, [](AsyncWebServerRequest *request) {
-        request->send(LittleFS, "/web/styles.css", "text/css");
+    website->on("/styles.min.css", HTTP_GET, [](AsyncWebServerRequest *request) {
+        request->send(LittleFS, "/web/styles.min.css", "text/css");
     });
     website->on("/scripts.min.js", HTTP_GET, [](AsyncWebServerRequest *request) {
         request->send(LittleFS, "/web/scripts.min.js", "application/javascript");
@@ -334,88 +276,11 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
     });
 
     // AJAX handlers
-    website->on("/initialData", HTTP_GET, handleInitialDataRequest);
-
-    website->on("/deleteFile", HTTP_POST, [&](AsyncWebServerRequest *request){
-        LOGLN("Delete request");
-        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
-            }
-            // Check if the required parameters exist
-            if (doc["del"].is<String>() && doc[SELECTED_FIRMWARE].is<String>() && doc["onExt"].is<bool>()) {
-                // Get the parameters from the JSON
-                char deletedFileName[MAX_FIRMWARE_NAME];
-                char selectedFileName[MAX_FIRMWARE_NAME];
-                // Extract the file names from the JSON document
-                strcpy(deletedFileName, doc["del"]);
-                strcpy(selectedFileName, doc[SELECTED_FIRMWARE]);
-                storage->deleteFirmware(deletedFileName, doc["onExt"]);
-                storage->updateString(SELECTED_FIRMWARE, selectedFileName);
-                // Prepare the JSON response
-                storage->getUsage();
-                doc.clear();  // Clear the previous JSON
-                doc["usedInt"] = usedInternal;
-                doc["totalInt"] = totalInternal;
-                doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
-                if (ext_card_status == SDStatus::SUCCESS){
-                    doc["usedExt"] = usedExternal;
-                    doc["totalExt"] = totalExternal;
-                }
-                // Send the JSON response back to the client
-                String response;
-                serializeJson(doc, response);
-                request->send(200, "application/json", response);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
-            }
-        } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
-        }
-    });
-
-    website->on("/selectFile", HTTP_POST, [&](AsyncWebServerRequest *request){
-        LOGLN("Select request");
-        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
-        if (request->hasParam("body", true)) {
-            String body = request->arg("body"); // Get the body of the request
-            JsonDocument doc;
-            DeserializationError error = deserializeJson(doc, body); // Deserialize JSON
-            if (error) {
-                request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}"); // 400 Bad Request
-                return;
-            }
-            // Check if the required parameters exist
-            if (doc[SELECTED_FIRMWARE].is<String>()) {
-                // Get the parameters from the JSON
-                strcpy(selected_fw_name, doc[SELECTED_FIRMWARE]);
-                for (int i=0; i<firmwareCount; i++){
-                    if (strcmp(selected_fw_name, firmwareList[i]) == 0){
-                        selected_fw_id = i;
-                    }
-                }
-                storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
-                String response;
-                serializeJson(doc, response);
-                request->send(200, "application/json", response);
-            } else {
-                request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
-            }
-        } else {
-            request->send(400, "application/json", "{\"error\":\"No body in request\"}"); // 400 Bad Request
-        }
-    });
-
-    website->on("/uploadFile", HTTP_POST, [](AsyncWebServerRequest *request) {
+    website->on("/uploadFile", HTTP_POST, [](AsyncWebServerRequest *request){
         LOGLN("upload request finish");
     }, handleFileUpload);
 
-    website->on("/updateParam", HTTP_POST, [](AsyncWebServerRequest *request) {
+    website->on("/updateParam", HTTP_POST, [](AsyncWebServerRequest *request){
         LOGLN("Update parameters request");
         if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
 
@@ -431,14 +296,12 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
             return;
         }
-
-        bool paramUpdated = false;
-
+        bool valid = false;
         // Engineer mode
         if (doc[ENGINEER_MODE].is<bool>()) {
             engineer_mode = doc[ENGINEER_MODE];
             storage->updateBool(ENGINEER_MODE, engineer_mode);
-            paramUpdated = true;
+            valid = true;
         }
 
         // HV mode
@@ -446,7 +309,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             HV_mode = doc[HV_MODE];
             storage->updateBool(HV_MODE, HV_mode);
             digitalWrite(EN_5V, HV_mode ? HIGH : LOW);
-            paramUpdated = true;
+            valid = true;
         }
 
         // LED brightness
@@ -456,7 +319,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             led_brightness = num;
             storage->updateChar(LED_BRIGHTNESS, led_brightness);
             xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::WIFI), eSetValueWithOverwrite);
-            paramUpdated = true;
+            valid = true;
         }
 
         // Screen brightness
@@ -471,7 +334,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
                 ADD_SCREEN(holder);
             }
-            paramUpdated = true;
+            valid = true;
         }
 
         // Sleep timer
@@ -496,7 +359,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             }
 
             storage->updateChar(SLEEP_TIMER, sleep_timer);
-            paramUpdated = true;
+            valid = true;
         }
 
         // Auto Prog Delay
@@ -505,7 +368,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             if (num > 3000) num = 3000;
             auto_prog_delay_ms = num;
             storage->updateInt(AUTO_PROG_DELAY, auto_prog_delay_ms);
-            paramUpdated = true;
+            valid = true;
         }
 
         // Audio Volume
@@ -515,7 +378,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             audio_volume = num;
             storage->updateChar(AUDIO_VOLUME, audio_volume);
             xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::TEST_VOLUME), eSetValueWithOverwrite);
-            paramUpdated = true;
+            valid = true;
         }
 
         // Device name
@@ -529,17 +392,152 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                 strncpy(deviceName, name, MAX_DEVICE_NAME_LEN - 1);
                 deviceName[MAX_DEVICE_NAME_LEN - 1] = '\0';
                 storage->updateString(DEVICE_NAME, deviceName);
-                paramUpdated = true;
+                valid = true;
             }
         }
 
-        if (paramUpdated) {
+        if (valid) {
             request->send(200);
         } else {
             request->send(400, "application/json", "{\"error\":\"Missing or invalid parameters\"}");
         }
     });
 
+    website->on("/action", HTTP_POST, [&](AsyncWebServerRequest *request){
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
+        if (!request->hasParam("body", true)) {
+            request->send(400, "application/json", "{\"error\":\"No body in request\"}");
+            return;
+        }
+        String body = request->arg("body");
+        JsonDocument doc;
+        String response;
+        DeserializationError error = deserializeJson(doc, body);
+        if (error) {
+            request->send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
+            return;
+        }
+        // action type
+        if (doc["type"].is<int>()) {
+            uint8_t type = doc["type"];
+            switch (static_cast<ActionType>(type)){
+                case ActionType::RESET: 
+                    LOGLN("Reset request");
+                    ESP.restart();
+                break;
+
+                case ActionType::FETCH_DATA:
+                {
+                    LOGLN("Fetch request");
+                    doc.clear();  // Clear the request JSON
+                    JsonArray firmware_list = doc["firmwareArray"].to<JsonArray>();
+                    for (int i = 0; i < firmwareCount; i++) {
+                        esp_task_wdt_reset();
+                        JsonObject firmwareItem = firmware_list.add<JsonObject>();
+
+                        char chipName[MAX_CHIP_NAME];
+                        size_t hexSize, eepSize;
+                        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName, isFwOnExternal[i]);
+                        firmwareItem["fileName"] = firmwareList[i];   // File name
+                        firmwareItem["hexSize"] = hexSize;            // .hex size
+                        firmwareItem["eepSize"] = eepSize;            // .eep size
+                        firmwareItem["chipName"] = chipName;           // Chip name
+                        firmwareItem["onExt"] = isFwOnExternal[i];
+                    }
+
+                    storage->getUsage();
+                    if (strcmp(selected_fw_name, "") == 0) {
+                        doc["selectedFirmware"] = "None";             // Default if not set
+                    } else {
+                        doc["selectedFirmware"] = selected_fw_name;    // Selected firmware name
+                    }
+                    doc["usedInt"] = usedInternal;
+                    doc["totalInt"] = totalInternal;
+                    doc["extPlug"] = ext_card_plug;
+                    doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
+                    if (ext_card_status == SDStatus::SUCCESS){
+                        doc["usedExt"] = usedExternal;
+                        doc["totalExt"] = totalExternal;
+                    }
+                    doc[ENGINEER_MODE] = engineer_mode;
+                    doc[HV_MODE] = HV_mode;
+                    doc[LED_BRIGHTNESS] = led_brightness;
+                    doc[SCREEN_BRIGHTNESS] = screen_brightness;
+                    doc[SLEEP_TIMER] = sleep_timer;
+                    doc[AUTO_PROG_DELAY] = auto_prog_delay_ms;
+                    doc[AUDIO_VOLUME] = audio_volume;
+                    doc["fwVersion"] = FW_VERSION;
+                    doc[DEVICE_NAME] = deviceName;
+                    serializeJson(doc, response);
+                    request->send(200, "application/json", response);
+                }
+                break;
+
+                case ActionType::SELECT_FW:
+                    LOGLN("Select firmware request");
+                    // Check if the required parameters exist
+                    if (doc[SELECTED_FIRMWARE].is<String>()) {
+                        // Get the parameters from the JSON
+                        strcpy(selected_fw_name, doc[SELECTED_FIRMWARE]);
+                        for (int i=0; i<firmwareCount; i++){
+                            if (strcmp(selected_fw_name, firmwareList[i]) == 0){
+                                selected_fw_id = i;
+                                storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
+                                request->send(200);
+                                return;
+                            }
+                        }
+                        request->send(400, "application/json", "{\"error\":\"Firmware does not exist\"}");
+                    } else {
+                        request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+                    }
+                break;
+
+                case ActionType::DELETE_FW:
+                    LOGLN("Delete firmware request");    
+                    // Check if the required parameters exist
+                    if (doc["del"].is<String>() && doc[SELECTED_FIRMWARE].is<String>() && doc["onExt"].is<bool>()) {
+                        // Get the parameters from the JSON
+                        char deletedFileName[MAX_FIRMWARE_NAME];
+                        char selectedFileName[MAX_FIRMWARE_NAME];
+                        // Extract the file names from the JSON document
+                        strcpy(deletedFileName, doc["del"]);
+                        strcpy(selectedFileName, doc[SELECTED_FIRMWARE]);
+                        storage->deleteFirmware(deletedFileName, doc["onExt"]);
+                        storage->updateString(SELECTED_FIRMWARE, selectedFileName);
+                        // Prepare the JSON response
+                        storage->getUsage();
+                        doc.clear();  // Clear the request JSON
+                        doc["usedInt"] = usedInternal;
+                        doc["totalInt"] = totalInternal;
+                        doc["extPlug"] = ext_card_plug;
+                        doc["extStatus"] = static_cast<uint8_t>(ext_card_status);
+                        if (ext_card_status == SDStatus::SUCCESS){
+                            doc["usedExt"] = usedExternal;
+                            doc["totalExt"] = totalExternal;
+                        }
+                        // Send the JSON response back to the client
+                        serializeJson(doc, response);
+                        request->send(200, "application/json", response);
+                    } else {
+                        request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+                    }
+                break;
+
+                case ActionType::FORMAT_CARD:
+                    if (ext_card_plug && (ext_card_status == SDStatus::SUCCESS || ext_card_status == SDStatus::MOUNT_FAIL)){
+                        xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::FORMAT_SD), eSetValueWithoutOverwrite);
+                        request->send(200);
+                    } else {
+                        request->send(400, "application/json", "{\"error\":\"No external storage detected\"}");
+                    }
+                break;
+
+                default:
+                    request->send(400, "application/json", "{\"error\":\"Unknown action\"}");
+            }
+        }
+    });
 
     website->on("/updateDeviceFirmware", HTTP_POST, [](AsyncWebServerRequest *request) {
         LOGLN("update device firmware request finish");

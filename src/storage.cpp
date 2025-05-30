@@ -59,18 +59,12 @@ bool Storage::fileExistsAndNonEmpty(const char* filePath, const bool fw_on_sd) {
     return true;
 }
 
-SDStatus Storage::initSDcard() {
-    if (!SD.begin(CS, spi, SD_SPI_FREQ)) {
-        LOGLN("Card Mount Failed");
-        return SDStatus::MOUNT_FAIL;
-    }
-
+SDStatus Storage::getSDcardInfo(){
     uint8_t cardType = SD.cardType();
     if (cardType == CARD_NONE) {
         LOGLN("No SD card attached");
         return SDStatus::NO_CARD;
     }
-
     LOG("SD Card: ");
     switch (cardType) {
         case CARD_MMC: 
@@ -100,8 +94,16 @@ SDStatus Storage::initSDcard() {
     if (!folderExists(FIRMWARE_FOLDER, true)) {
         createFolder(FIRMWARE_FOLDER, true);
     }
-
+    
     return SDStatus::SUCCESS;
+}
+
+SDStatus Storage::initSDcard(bool format) {
+    if (!SD.begin(CS, spi, SD_SPI_FREQ, "/sd", 5, format)) {
+        LOGLN("Card Mount Failed");
+        return SDStatus::MOUNT_FAIL;
+    }
+    return getSDcardInfo();
 }
 
 

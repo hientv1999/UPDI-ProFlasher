@@ -30,12 +30,20 @@ extern TimerHandle_t sleepTimer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern char localIP[MAX_IP_LEN+1];
 extern screen_t current_screen;
-extern TaskHandle_t led_taskTH, audio_taskTH;
+extern TaskHandle_t led_taskTH, audio_taskTH, storage_taskTH;
 
 enum class ServerEvent {
     CONNECTED,
     DISCONNECTED,
     ACCESSED
+};
+
+enum class ActionType {
+    RESET,
+    FETCH_DATA,
+    SELECT_FW,
+    DELETE_FW,
+    FORMAT_CARD
 };
 
 class Website{
@@ -55,9 +63,6 @@ class Website{
         static void (*sleepCallback)(TimerHandle_t xTimer);
         static void handleWiFiEvent(WiFiEvent_t event);
         
-        static void parseFirmwareData(void *parameter);
-        static void parseOneFirmwareData(void *parameter);
-        static void handleInitialDataRequest(AsyncWebServerRequest *request);
         static void handleFileUpload(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final);
         static void handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final);
     public:

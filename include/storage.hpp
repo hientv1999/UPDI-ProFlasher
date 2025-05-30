@@ -71,10 +71,10 @@ class Storage {
 
             spi.begin(SCK, DO, DI, CS);
             
-            if (ext_card_plug) ext_card_status = initSDcard();
+            if (ext_card_plug) ext_card_status = initSDcard(false);
         };
-
-        SDStatus initSDcard();
+        SDStatus getSDcardInfo();
+        SDStatus initSDcard(bool format);
         void deinitSDcard();
         bool getSelectedFileName(char* buffer);
         void updateBool(const char* key, const bool val);

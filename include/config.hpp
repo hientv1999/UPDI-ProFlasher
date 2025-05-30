@@ -142,7 +142,8 @@ enum class storageAction
 {
   LOAD_FW,
   INIT_SD,
-  DEINIT_SD
+  DEINIT_SD,
+  FORMAT_SD
 };
 
 enum class ledStatus
