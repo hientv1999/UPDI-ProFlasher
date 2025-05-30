@@ -4,79 +4,95 @@
 #include "config.hpp"
 #include "LittleFS.h"
 #include <Preferences.h>
+#include <SPI.h>
+#include <SD.h>
 
-
-
-extern String firmwareList[MAX_FIRMWARE_COUNT];
-extern uint8_t firmwareCount;
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
-extern String expectedChipName;
-extern size_t hexUsage;
-extern size_t eepUsage;
-extern bool engineer_mode;
-extern bool HV_mode;
-extern uint8_t led_brightness;
-extern uint8_t screen_brightness;
-extern uint8_t sleep_timer;
-extern String deviceName;
+extern char expectedChipName[MAX_CHIP_NAME+1];
+extern size_t hexUsage, eepUsage;
+extern size_t usedInternal, totalInternal;
+extern uint64_t usedExternal, totalExternal;
+extern bool engineer_mode, HV_mode, ext_card_plug;
+extern SDStatus ext_card_status;
+extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume;
+extern uint16_t auto_prog_delay_ms;
+extern char deviceName[MAX_DEVICE_NAME_LEN+1];
+extern SPIClass spi;
+extern char external_card_type[10];
+
 
 class Storage {
     private:
-        bool folderExists(String folderName);
-        void createFolder(String folderName);
-        bool fileExistsAndNonEmpty(const String filePath);
+        bool folderExists(const char* folderName, const bool fw_on_sd);
+        void createFolder(const char* folderName, const bool fw_on_sd);
+        bool fileExistsAndNonEmpty(const char* filePath, const bool fw_on_sd);
         Preferences preferences;
     public:
         explicit Storage(){
+            vTaskDelay(10);
             // Mount LittleFS
             if (!LittleFS.begin(true)) {
                 LOGLN("An Error has occurred while mounting LittleFS");
                 return;
             }
-            // Check if the folder exists
-            if (!folderExists(FIRMWARE_FOLDER)) {
+            // Check if the folder exists ON LittleFS
+            if (!folderExists(FIRMWARE_FOLDER, false)) {
                 // Create the folder if it doesn't exist
-                createFolder(FIRMWARE_FOLDER);
+                createFolder(FIRMWARE_FOLDER, false);
             }
 
             // show storage usage
-            LOGF("Storage usage: %.2f %%  (%.2f / %.2f KB)\n", (LittleFS.usedBytes())*100.0/LittleFS.totalBytes(), LittleFS.usedBytes()/1024.0, LittleFS.totalBytes()/1024.0);
+            totalInternal = LittleFS.totalBytes();
+            usedInternal = LittleFS.usedBytes();
+            LOGF("%.2f %% usage (%.2f / %.2f KB)\n", (usedInternal)*100.0/(totalInternal), usedInternal/1024.0, totalInternal/1024.0);
         
             preferences.begin(DEVICE_NAME, false);
 
-            engineer_mode = preferences.getBool(ENGINEER_MODE, false);
-            HV_mode = preferences.getBool(HV_MODE, false);
+            engineer_mode = preferences.getBool(ENGINEER_MODE, DEFAULT_ENGR_MODE);
+            HV_mode = preferences.getBool(HV_MODE, DEFAULT_HV_MODE);
             led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             sleep_timer = preferences.getChar(SLEEP_TIMER, DEFAULT_SLEEP_TIMER);
-            deviceName = preferences.getString(DEVICE_NAME, DEVICE_NAME_DEFAULT);
+            auto_prog_delay_ms = preferences.getInt(AUTO_PROG_DELAY, DEFAULT_AUTO_PROG_DELAY);
+            audio_volume = preferences.getChar(AUDIO_VOLUME, DEFAULT_AUDIO_VOLUME);
+            if (preferences.getString(DEVICE_NAME, deviceName, MAX_DEVICE_NAME_LEN) == 0) {
+                // If the length is 0, the device name wasn't found or there was an error.
+                // You can use the default value
+                strcpy(deviceName, DEVICE_NAME_DEFAULT);
+            }
             LOGLN("Loaded settings");
             LOGF("Engineer Mode: %d\n", engineer_mode);
             LOGF("HV Mode: %d\n", HV_mode);
             LOGF("LED brightness : %d %%\n", led_brightness);
             LOGF("Screen brightness: %d %%\n", screen_brightness);
             LOGF("Sleep timer: %d minute(s)\n", sleep_timer);
+            LOGF("Auto Prog Delay: %d ms\n", auto_prog_delay_ms);
+            LOGF("Audio Volume: %d %\n", audio_volume);
+
+            spi.begin(SCK, DO, DI, CS);
+            
+            if (ext_card_plug) ext_card_status = initSDcard(false);
         };
-
-        void updateSelectedFirmware(const String fileName);
-        String getSelectedFileName();
-        void updateEngineerMode(const bool engineerMode);
-        void updateHVMode(const bool HVMode);
-        void updateLEDBrightness(const uint8_t b);
-        void updateScreenBrightness(const uint8_t b);
-        void updateSleepTimer(const uint8_t b);
-        void updateDeviceName(const String device_name);
-
-        bool listFirmware();
-        bool isFirmwareNameUnique(const String fileName);
-        bool deleteFirmware(const String fileName);
-        bool isFirmwareExistAndDecoded(const String fileName);
-        bool isFirmwareExistAndNotDecoded(const String fileName);
-        void getFirmwareInfo(const String fileName, size_t &hexSize, size_t &eepSize, String &chipName);
-        bool readFileBuffer(const String folderName, const String fileName, const size_t offset, const size_t readAmount, uint8_t* buffer, size_t &actualRead);
-        void writeChunkFirmwareFile(const String firmwareName, const String fileName, uint8_t* fileData, size_t len);
-        void cleanELF(const String firmwareName);
-        void getUsage(size_t &usedBytes, size_t &totalBytes);
+        SDStatus getSDcardInfo();
+        SDStatus initSDcard(bool format);
+        void deinitSDcard();
+        bool getSelectedFileName(char* buffer);
+        void updateBool(const char* key, const bool val);
+        void updateChar(const char* key, const char val);
+        void updateInt(const char* key, const int val);
+        void updateString(const char* key, const char* val);
+        
+        void listFirmware(char fw_list[][MAX_FIRMWARE_NAME+1], uint8_t* fw_count, bool fw_on_sd[MAX_FIRMWARE_COUNT]);
+        bool isFirmwareNameUnique(const char* fileName);
+        bool deleteFirmware(const char* fileName, const bool fw_on_sd);
+        bool isFirmwareExistAndDecoded(const char* fileName, const bool fw_on_sd);
+        bool isFirmwareExistAndNotDecoded(const char* fileName, const bool fw_on_sd);
+        void getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eepSize, char* chipName, const bool fw_on_sd);
+        bool readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
+        void writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        void writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        void cleanELF(const char* firmwareName, const bool fw_on_sd);
+        void getUsage();
         
 };
 

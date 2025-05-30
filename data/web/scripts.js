@@ -1,64 +1,49 @@
-function pageBusy(busy){
-    if (busy === true){
-        // Disable the body
-        document.body.style.pointerEvents = 'none';
-        document.body.style.opacity = '0.5'; // Dim the screen
-        // Create a loading cell
+function pageBusy(busy) {
+    document.body.style.pointerEvents = busy ? 'none' : 'auto';
+    document.body.style.opacity = busy ? '0.5' : '1';
+
+    const usageSection = document.querySelector('.usage-section');
+    const toggleDisplay = busy ? 'none' : 'block';
+
+    // Internal usage elements
+    ['usageBarInternal', 'usageTextInternal'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = toggleDisplay;
+    });
+
+    // External usage elements
+    if (extPlug && (extStorageStatus == 0)) {
+        ['usageBarExternal', 'usageTextExternal'].forEach(id => {
+            const el = document.getElementById(id);
+            if (el) el.style.display = toggleDisplay;
+        });
+    }
+
+    if (busy) {
         const loadingCell = document.createElement('div');
-        loadingCell.className = "spinner"; // Add a class for styling
-
-        // Insert the loading cell into the usage section
-        const usageSection = document.querySelector('.usage-section'); // Adjust as needed
+        loadingCell.className = 'spinner';
         usageSection.appendChild(loadingCell);
-        // Hide the usage bar
-        const usageBar = document.getElementById('usageBar');
-        if (usageBar) {
-            usageBar.style.display = 'none'; // Hide the usage bar
-        }
-        const usageText = document.getElementById('usageText');
-        if (usageText) {
-            usageText.style.display = 'none'; // Hide the usage bar
-        }
     } else {
-        document.body.style.pointerEvents = 'auto';
-        document.body.style.opacity = '1'; // Restore opacity
-        
-        // Remove the loading cell from the usage section
-        const spinnerCells = document.querySelectorAll('.spinner');
-        spinnerCells.forEach(cell => cell.remove()); // Remove all loading cells
-        
-        const loadingCells = document.querySelectorAll('.initialLoading');
-        loadingCells.forEach(cell => cell.remove()); // Remove all loading cells
-        
-
-        // Restore the usage bar and text
-        const usageBar = document.getElementById('usageBar');
-        if (usageBar) {
-            usageBar.style.display = 'block'; // Show the usage bar again
-        }
-        
-        const usageText = document.getElementById('usageText');
-        if (usageText) {
-            usageText.style.display = 'block'; // Show the usage text again
-        }
-
-
+        document.querySelectorAll('.spinner, .initialLoading').forEach(el => el.remove());
     }
 }
 
 function uploadingBusy(busy){
-    const uploadSections = document.querySelectorAll('#uploadSection');
+    const uploadSection = document.querySelectorAll('#uploadSection');
     
-    uploadSections.forEach(uploadSection => {
+    uploadSection.forEach(uploadSection => {
         uploadSection.style.display = busy ? 'none' : 'block'; // Toggle display based on busy state
     });
 }
 
 function updateTable(fileDataArray, selectedFile) {
-    const fileList = document.getElementById('fileList'); // Get tbody element of the file table
-
+    const fileListInternal = document.getElementById('fileListInternal'); // Get tbody element of the file table
+    const fileListExternal = document.getElementById('fileListExternal');
     // Clear the current table content
-    fileList.innerHTML = "";
+    fileListInternal.innerHTML = "";
+    fileListExternal.innerHTML = "";
+
+    let selectedRowParent = null;
 
     // Loop through the provided file data array to populate the table
     fileDataArray.forEach(fileData => {
@@ -66,152 +51,163 @@ function updateTable(fileDataArray, selectedFile) {
             fileData.fileName,  // File name
             fileData.hexSize,   // .hex size
             fileData.eepSize,   // .eep size
-            fileData.chipName   // Chip name
+            fileData.chipName,  // Chip name
+            fileData.onExt         // is in onExt card
         );
+
+        // Store the correct tbody for highlighting later
+        if (fileData.fileName === selectedFile) {
+            selectedRowParent = fileData.onExt ? fileListExternal : fileListInternal;
+        }
     });
 
     // Highlight the selected row
-    const rows = fileList.querySelectorAll('tr'); // Get all table rows
-    rows.forEach(row => {
-        const nameCell = row.querySelector('td'); // Get the first cell which contains the firmware name
-        if (nameCell && nameCell.textContent === selectedFile) {
-            selectFile(row); // Use the selectFile function to highlight the matching row
+    if (selectedRowParent) {
+        // Trigger click on the correct tab link
+        if (selectedRowParent.id === 'fileListExternal') {
+            document.querySelector('nav a[onclick*="external-storage"]').click();
+        } else {
+            document.querySelector('nav a[onclick*="internal-storage"]').click();
         }
-    });
+        const rows = selectedRowParent.querySelectorAll('tr');
+        rows.forEach(row => {
+            const nameCell = row.querySelector('td');
+            if (nameCell && nameCell.textContent === selectedFile) {
+                selectFile(row);
+            }
+        });
+    }
 }
 
-function removePendingRow(){
-    // Get the table body element
-    const fileList = document.getElementById("fileList");
+function removePendingRow(external_storage) {
+    // Choose the target table based on external_storage flag
+    const targetTable = external_storage 
+        ? document.getElementById("fileListExternal") 
+        : document.getElementById("fileListInternal");
 
-    // Get all rows in the file list
-    const rows = fileList.querySelectorAll('tr'); // Get all table rows
+    // Get all rows in the target table
+    const rows = targetTable.querySelectorAll('tr');
 
-    // Check if there are any rows to remove
+    // Remove the last row if any rows exist
     if (rows.length > 0) {
-        // Remove the last row
-        fileList.removeChild(rows[rows.length - 1]);
+        targetTable.removeChild(rows[rows.length - 1]);
     }
 }
 
-function addFileToTable(fileName, hexValue, eepValue, chipName) {
-    const fileList = document.getElementById('fileList'); // Get tbody
-
-    // Create a new row and cells
+function addFileToTable(fileName, hexValue, eepValue, chipName, external_storage) {
+    const fileList = document.getElementById(external_storage ? 'fileListExternal' : 'fileListInternal');
     const newRow = document.createElement('tr');
-    newRow.onclick = function() { sendSelectFile(this); };
+    newRow.onclick = () => sendSelectFile(newRow);
 
-    const nameCell = document.createElement('td');
-    nameCell.textContent = fileName;
-    newRow.appendChild(nameCell);
-
-    if (hexValue === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const hexCell = document.createElement('td');
-        hexCell.textContent = formatBytes(hexValue) + " Bytes"; // Updated to accept hex value
-        newRow.appendChild(hexCell);
-    }
-    
-    if (eepValue === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const eepCell = document.createElement('td');
-        eepCell.textContent = formatBytes(eepValue) + " Bytes"; // Updated to accept eep value
-        newRow.appendChild(eepCell);
-    }
-    
-    if (chipName === null){
-        const loadingCell = document.createElement('td');
-        loadingCell.innerHTML = '<div class="spinner"></div>'; // Add spinner div
-        newRow.appendChild(loadingCell);
-    } else {
-        const chipCell = document.createElement('td');
-        chipCell.textContent = chipName; // Updated to accept chip name
-        newRow.appendChild(chipCell);
-    }
-    
-
+    const appendCell = (content, isLoading = false) => {
+        const cell = document.createElement('td');
+        cell.innerHTML = isLoading ? '<div class="spinner"></div>' : content;
+        newRow.appendChild(cell);
+    };
+    // File name
+    appendCell(fileName);
+    // Hex size
+    appendCell(hexValue === null ? '' : `${formatBytes(hexValue)} Bytes`, hexValue === null);
+    // EEP size
+    appendCell(eepValue === null ? '' : `${formatBytes(eepValue)} Bytes`, eepValue === null);
+    // Chip name
+    appendCell(chipName ?? '', chipName === null);
+    // Delete icon
     const deleteCell = document.createElement('td');
     deleteCell.className = "delete-icon";
     deleteCell.innerHTML = "🗑️";
-    deleteCell.onclick = function(event) { deleteFile(event, fileName); };
+    deleteCell.onclick = event => deleteFile(event, fileName, external_storage);
     newRow.appendChild(deleteCell);
-
-    // Append the new row to the file list
     fileList.appendChild(newRow);
 }
 
 function openTab(tabName, element) {
-    const tabContents = document.querySelectorAll('.tab-content');
-    tabContents.forEach(content => content.classList.remove('active-content'));
-
+    // Deactivate all tabs
     const tabs = document.querySelectorAll('nav a');
     tabs.forEach(tab => tab.classList.remove('active'));
 
-    document.getElementById(tabName).classList.add('active-content');
+    // Always activate the clicked tab
     element.classList.add('active');
+
+    // Hide all tab content
+    const tabContents = document.querySelectorAll('.tab-content');
+    tabContents.forEach(content => content.classList.remove('active-content'));
+
+    // Special case: External Storage tab with external storage error
+    if (tabName === 'external-storage' && extPlug && (extStorageStatus !== 0)) {   
+        if (extStorageStatus !== 1){
+            showAlert('Failed to fetch data from external storage', ext_storage_msg[extStorageStatus-1]);      
+        } else {
+            showOption(ext_storage_msg[extStorageStatus-1], 'Format Card to FAT32?', formatExternalStorage); 
+        }
+        return; // Do not activate tab content
+    }
+
+    // Normal case: show the tab content
+    document.getElementById(tabName).classList.add('active-content');
 }
 
 function selectFile(row){
-    const rows = document.querySelectorAll('#fileList tr');
-    rows.forEach(r => r.classList.remove('selected'));
+    const rowsInternal = document.querySelectorAll('#fileListInternal tr');
+    rowsInternal.forEach(r => r.classList.remove('selected'));
+    const rowsExternal = document.querySelectorAll('#fileListExternal tr');
+    rowsExternal.forEach(r => r.classList.remove('selected'));
     row.classList.add('selected');
 }
 
 function fetchInitialData() {
-    // Show loading indication
     pageBusy(true);
     uploadingBusy(true);
     const xhr = new XMLHttpRequest();
-    xhr.open('GET', '/initialData', true);
-    xhr.setRequestHeader('Content-Type', 'application/json');
-
-    xhr.onload = function() {
+    xhr.open('POST', '/action', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = () => {
         if (xhr.status === 200) {
-            // Parse the response JSON
             const response = JSON.parse(xhr.responseText);
-            document.getElementById('engineerToggle').checked = response.engineerMode; // Engineer mode status
-            document.getElementById('HVToggle').checked = response.HVMode; // HV mode status
-            document.getElementById('LEDBrightnessSlider').value = response.led_brightness;    // LED brightness
-            document.getElementById('LEDBrightnessSliderValue').innerHTML = response.led_brightness + "%";    // LED brightness
-            document.getElementById('ScreenBrightnessSlider').value = response.screen_brightness;    // Screen brightness
-            document.getElementById('ScreenBrightnessSliderValue').innerHTML = response.screen_brightness + "%";    // Screen brightness
-            document.getElementById('SleepTimerSlider').value = response.sleep_timer;    // Sleep Timer
-            document.getElementById('SleepTimerSliderValue').innerHTML = response.sleep_timer + "m";    // Sleep Timer
-            currentLEDBrightness = response.led_brightness;
-            currentScreenBrightness = response.screen_brightness;
-            currentSleepTimer = response.sleep_timer;
+            const paramMap = {
+                engr: { type: 'checkbox' }, HV: { type: 'checkbox' },
+                LEDBrgt: { suffix: '%' }, ScnBrgt: { suffix: '%' },
+                SlpTmr: { suffix: 'm' }, AutoProg: { suffix: 'ms' },
+                Vol: { suffix: '%' }
+            };
+            for (const [key, options] of Object.entries(paramMap)) {
+                const el = document.getElementById(key);
+                if (!el) continue;
+                if (options.type === 'checkbox') el.checked = response[key];
+                else {
+                    currentParamValues[key] = response[key];
+                    el.value = currentParamValues[key];
+                    const valueEl = document.getElementById(key + 'Value');
+                    if (valueEl) valueEl.textContent = currentParamValues[key] + (options.suffix || '');
+                }
+            }
             currentDeviceName = response.name;
             setDeviceName(response.name);
+            updateUsageBar('Internal', response.usedInt, response.totalInt);
+            extPlug = response.extPlug;
+            extStorageStatus = response.extStatus;
+            if (extPlug && (extStorageStatus == 0)){
+                updateUsageBar('External', response.usedExt, response.totalExt);
+            }
             updateTable(response.firmwareArray, response.selectedFirmware);
-            updateUsageBar(response.usedSpace, response.totalSpace); // Update with used and total bytes
             updateFirmwareVersion("Current Firmware Version: " + response.fwVersion);
-            // You can now update your UI or perform further actions based on the data
         } else if (xhr.status === 400) {
             try {
-                showAlert('Failed to fetch initial data', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-        } else {
-            showAlert('Failed to fetch initial data', 'Unknown Error');
-        }
-        pageBusy(false); // Reset the page state
+                const response = JSON.parse(xhr.responseText);
+                showAlert('Failed to fetch initial data', response.error);
+            } catch {}
+        } else showAlert('Failed to fetch initial data', 'Unknown Error');
+        pageBusy(false);
         uploadingBusy(false);
     };
-
-    xhr.onerror = function() {
+    xhr.onerror = () => {
         showAlert('Failed to fetch initial data', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        pageBusy(false); // Reset the page state
+        pageBusy(false);
         uploadingBusy(false);
     };
-
-    xhr.send();
+    xhr.send(JSON.stringify({
+        type: 1
+    }));
 }
 
 function sendSelectFile(row) {
@@ -220,7 +216,7 @@ function sendSelectFile(row) {
     const selectedFileName = row.querySelector('td').innerText; // Assuming the file name is in the first <td> of the row
 
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/selectFile', true);
+    xhr.open('POST', '/action', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     xhr.onload = function() {
         if (xhr.status === 200) {
@@ -245,73 +241,88 @@ function sendSelectFile(row) {
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
+        action: 2,
         sel: selectedFileName  // Use the selected file name from the row
     }));
 }
 
-function deleteFile(event, fileName) {
+function deleteFile(event, fileName, external_storage) {
     event.stopPropagation();
     
-    const row = event.target.closest('tr'); // Get the row to be deleted
+    const row = event.target.closest('tr');
     if (row) {
-        const fileList = document.getElementById('fileList'); // Get tbody element of the file table
-        const rows = fileList.querySelectorAll('tr'); // Get all table rows
-        const rowIndex = Array.from(rows).indexOf(row); // Find the index of the row to be deleted
-        const selectedRow = document.querySelector('#fileList .selected'); // Get the currently selected row
-        const isSelectedRow = selectedRow === row; // Check if the deleted row is the selected one
-        let selectedFileName = ""; // Initialize as null
+        const fileListInternal = document.getElementById('fileListInternal');
+        const fileListExternal = document.getElementById('fileListExternal');
+        const targetTable = external_storage ? fileListExternal : fileListInternal;
+        const otherTable = external_storage ? fileListInternal : fileListExternal;
 
-        row.remove(); // Remove the row from the table
+        const rows = targetTable.querySelectorAll('tr');
+        const rowIndex = Array.from(rows).indexOf(row);
+        const selectedRow = targetTable.querySelector('.selected');
+        const isSelectedRow = selectedRow === row;
+        let selectedFileName = "";
 
-        // Automatically select the nearest file after deletion
+        row.remove();
+
+        // Auto-select nearest file
+        const remainingRows = targetTable.querySelectorAll('tr');
         if (isSelectedRow) {
-            const row_count = rows.length - 1;
-            if (row_count > 1) { // Ensure there's at least one row left
-                const nearestRow = (rowIndex > 0) ? rows[rowIndex - 1] : rows[rowIndex]; // Select the row above if available
-                selectFile(nearestRow); // Highlight the nearest file
-                selectedFileName = nearestRow.querySelector('td').innerText; // Get the selected file name
-            } else if (rows.length > 1) {
-                selectFile(rows[1]); // If only one row remains, select it
-                selectedFileName = rows[1].querySelector('td').innerText; // Get the selected file name
+            if (remainingRows.length > 0) {
+                const nearestRow = rowIndex > 0 ? remainingRows[rowIndex - 1] : remainingRows[0];
+                selectFile(nearestRow, external_storage);
+                selectedFileName = nearestRow.querySelector('td').innerText;
+            } else {
+                const otherRows = otherTable.querySelectorAll('tr');
+                if (otherRows.length > 0) {
+                    const fallbackRow = otherRows[0];
+                    const fallbackExternal = otherTable === fileListExternal;
+                    selectFile(fallbackRow, fallbackExternal);
+                    selectedFileName = fallbackRow.querySelector('td').innerText;
+                } else {
+                    // No rows left in either table
+                    selectedFileName = "";
+                }
             }
-        } else {
-            // Keep the currently selected file if the deleted row is not the selected one
-            selectedFileName = selectedRow.querySelector('td').innerText; // Set the name of the still selected file, or empty if none
+        } else if (selectedRow) {
+            selectedFileName = selectedRow.querySelector('td').innerText;
         }
-        
+
         pageBusy(true);
 
-        // Send AJAX request to ESP32 to delete the file from LittleFS
         const xhr = new XMLHttpRequest();
-        xhr.open('POST', '/deleteFile', true);
+        xhr.open('POST', '/action', true);
         xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-        xhr.onload = function() {
+
+        xhr.onload = function () {
             if (xhr.status === 200) {
-                // Parse the response JSON
                 const response = JSON.parse(xhr.responseText);
-                // Update the storage usage in the progress bar
-                updateUsageBar(response.usedSpace, response.totalSpace);
+                updateUsageBar('Internal', response.usedInt, response.totalInt);
+                if (external_storage) {
+                    updateUsageBar('External', response.usedExt, response.totalExt);
+                }
             } else if (xhr.status === 400) {
                 try {
-                    showAlert('Failed to delete the file', response.error);  // Log the error message
+                    const response = JSON.parse(xhr.responseText);
+                    showAlert('Failed to delete the file', response.error);
                 } catch (e) {
-                    // Do nothing on error
+                    // Do nothing
                 }
             } else {
                 showAlert('Failed to delete the file', 'Unknown Error');
             }
-            pageBusy(false); // Reset the page state
+            pageBusy(false);
         };
 
-        xhr.onerror = function() {
+        xhr.onerror = function () {
             showAlert('Failed to delete the file', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-            pageBusy(false); // Reset the page state
+            pageBusy(false);
         };
 
-        // Ensure the selected file name is always packed into the request
-        xhr.send(JSON.stringify({ 
-            del: fileName, 
-            sel: selectedFileName  // Use an empty string if selectedFileName is null
+        xhr.send(JSON.stringify({
+            action: 3,
+            del: fileName,
+            sel: selectedFileName,
+            onExt: external_storage
         }));
     }
 }
@@ -320,22 +331,28 @@ function formatBytes(num) {
     return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 }
 
-function updateUsageBar(usedBytes, totalBytes) {
-    usedSpace = usedBytes;
-    totalSpace = totalBytes;
+function updateUsageBar(type, usedBytes, totalBytes) {
+    if (type === 'Internal') {
+        usedInt = usedBytes;
+        totalInt = totalBytes;
+    } else if (type === 'External') {
+        usedExt = usedBytes;
+        totalExt = totalBytes;
+    } else {
+        console.warn('Unknown usage bar type:', type);
+        return;
+    }
     const percentageUsed = (usedBytes / totalBytes) * 100;
-    const usageFill = document.getElementById('usageFill');
+    const usageFill = document.getElementById(`usageFill${type}`);
+    const usageText = document.getElementById(`usageText${type}`);
 
-    // Set the width of usageFill based on percentage used
-    usageFill.style.width = percentageUsed + '%';
-
-    // Interpolate color based on percentage used
-    const color = interpolateColor(percentageUsed);
-    usageFill.style.backgroundColor = color;
-
-    // Update the usage text with formatted numbers
-    const usageText = document.getElementById('usageText');
-    usageText.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
+    if (usageFill) {
+        usageFill.style.width = percentageUsed + '%';
+        usageFill.style.backgroundColor = interpolateColor(percentageUsed);
+    }
+    if (usageText) {
+        usageText.innerHTML = `${percentageUsed.toFixed(2)}% used (${formatBytes(usedBytes)}/${formatBytes(totalBytes)} Bytes)`;
+    }
 }
 
 function interpolateColor(percentage) {
@@ -369,36 +386,66 @@ function interpolateColor(percentage) {
     return `rgb(${color.r}, ${color.g}, ${color.b})`;
 }
 
-function checkFileRequirement(file){
-    // Check file format
-    if (!file.name.endsWith('.elf')) {
+function checkFileRequirement(file, external_storage) {
+    const fileName = file.name;
+    const baseName = fileName.slice(0, -4);
+    
+    // Check file extension and name length
+    if (!fileName.endsWith('.elf')) {
         showAlert('Failed to upload file', 'Please upload an .elf file');
         return false;
     }
-
-    // Check file size limit
-    if (file.size > totalSpace - usedSpace - 10000){
-        showAlert('Failed to upload file', 'File size exceeds the device remaining storage capacity');
+    if (fileName.length > 32) {
+        showAlert('Failed to upload file', 'Maximum file name is 32 characters');
         return false;
     }
 
-    const fileList = document.getElementById("fileList");
-    const rows = fileList.querySelectorAll('tr'); // Get all table rows
-    const fileName = file.name.slice(0, -4);
-    // Loop through each row to find the matching file name
-    for (let i = 0; i < rows.length; i++) {
-        const cells = rows[i].querySelectorAll("td");
-
-        // Assuming the first cell contains the file name
-        if (cells.length > 0 && cells[0].innerText === fileName) {
-            showAlert('Failed to upload file', 'File already exists. Please choose a different file');
+    // Check storage availability
+    const buffer = 10000; // reserved space
+    if (external_storage) {
+        if (extPlug && (extStorageStatus != 0)){
+            showAlert('Failed to upload file', ext_storage_msg[extStorageStatus-1]);
+            return false;
+        }
+        if (file.size > totalExt - usedExt - buffer) {
+            showAlert('Failed to upload file', 'File size exceeds the external storage remaining storage capacity');
+            return false;
+        }
+    } else {
+        if (file.size > totalInt - usedInt - buffer) {
+            showAlert('Failed to upload file', 'File size exceeds the device remaining storage capacity');
             return false;
         }
     }
+
+    // Check total number of files
+    const internalRows = document.getElementById("fileListInternal").rows;
+    const externalRows = document.getElementById("fileListExternal").rows;
+    if (internalRows.length + externalRows.length >= 100) {
+        showAlert('Failed to upload file', 'The device can only store 100 firmwares max');
+        return false;
+    }
+
+    // Check duplicates in both internal and external file lists
+    const checkDuplicate = (rows, storageName) => {
+        for (let row of rows) {
+            const firstCell = row.cells[0];
+            if (firstCell && firstCell.innerText === baseName) {
+                showAlert('Failed to upload file', `File already exists in ${storageName} storage. Please choose a different file`);
+                return true;
+            }
+        }
+        return false;
+    };
+
+    if (checkDuplicate(internalRows, 'Internal') || checkDuplicate(externalRows, 'external storage')) {
+        return false;
+    }
+
     return true;
 }
 
-function handleFileInput(event) {
+function handleFileInput(event, external_storage) {
     const files = event.target.files; // Get the files from the input
 
     // Check if more than one file is selected
@@ -408,40 +455,43 @@ function handleFileInput(event) {
     }
 
     // Call the function to process the single file
-    processFile(files[0]); // Process the first (and only) file
+    processFile(files[0], external_storage); // Process the first (and only) file
 }
 
-function processFile(file) {
+function processFile(file, external_storage) {
     // Check if the file meets the requirements
-    if (!checkFileRequirement(file)) {
+    if (!checkFileRequirement(file, external_storage)) {
         return; // Exit if the file doesn't meet the requirements
     }
     // Create a FormData object and add the file
     const formData = new FormData();
     formData.append('file', file);
+
     // Add the file details to the table
-    addFileToTable(file.name, null, null, null);
+    addFileToTable(file.name, null, null, null, external_storage);
     // Proceed to upload the file
-    uploadFile(formData);
+    uploadFile(formData, external_storage);
 }
 
-function uploadFile(formData) {
+function uploadFile(formData, external_storage) {
     // Create a new XMLHttpRequest
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/uploadFile', true);
-
+    xhr.setRequestHeader("X-Storage-Type", external_storage ? "ext" : "int");
     xhr.onload = function() {
         if (xhr.status === 200) {
             // Parse the JSON response from the server
             const response = JSON.parse(xhr.responseText);
+            removePendingRow(external_storage);
             if (response.error === undefined){
-                showAlert('Failed to upload file', response.error);  // Log the error message
-                removePendingRow();
-            } else {
-                removePendingRow();
-                addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName);
+                addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName, external_storage);
                 // Update the storage usage bar based on the response
-                updateUsageBar(response.usedSpace, response.totalSpace);
+                updateUsageBar('Internal', response.usedInt, response.totalInt);
+                if (extPlug && (extStorageStatus == 0)){
+                    updateUsageBar('External', response.usedExt, response.totalExt);
+                }
+            } else {
+                showAlert('Failed to upload file', response.error);  // Log the error message               
             }
         } else {
             // Handle the server response for file already existing or any other error
@@ -451,7 +501,7 @@ function uploadFile(formData) {
                 // Do nothing on error
             }
             xhr.abort(); // Abort the upload if the upload is rejected
-            removePendingRow();
+            removePendingRow(external_storage);
         }
         // Reset the page state when the upload is finished
         pageBusy(false);
@@ -473,7 +523,7 @@ function uploadFile(formData) {
     xhr.send(formData);
 }
 
-function dragFileHandle(event) {
+function dragFileHandle(event, external_storage) {
     event.preventDefault(); // Prevent default behavior of the drop event
 
     const files = event.dataTransfer.files; // Get the files from the drop event
@@ -485,7 +535,7 @@ function dragFileHandle(event) {
     }
 
     // Call the function to process the single file
-    processFile(files[0]); // Process the first (and only) file
+    processFile(files[0], external_storage); // Process the first (and only) file
 }
 
 function updateFirmwareVersion(version) {
@@ -505,7 +555,7 @@ function handleFirmwareInput(event) {
         return;
     }
 
-    // Convert FileList to an array
+    // Convert FileListInternal to an array
     const fileQueue = Array.from(files);
     const uploadResults = {}; // To store success/failure for each file
 
@@ -523,7 +573,7 @@ function updateDeviceFirmware(event) {
         return;
     }
 
-    // Convert FileList to an array
+    // Convert FileListInternal to an array
     const fileQueue = Array.from(files);
     const uploadResults = {}; // To store success/failure for each file
 
@@ -563,7 +613,7 @@ function uploadNextFile(queue, uploadResults) {
             // Ensure the server response is valid JSON
             const response = xhr.responseText ? JSON.parse(xhr.responseText) : {};
 
-            if (xhr.status === 200 && response.error === undefined) {
+            if (xhr.status === 200 && response.error == undefined) {
                 uploadResults[file.name] = "Success";
             } else {
                 uploadResults[file.name] = response.error || "Unknown error";
@@ -585,6 +635,38 @@ function uploadNextFile(queue, uploadResults) {
     xhr.send(formData);
 }
 
+function resetDevice(){
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/action', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+           showAlert("Device is reset", "You can close this page");
+        } else if (xhr.status === 400) {
+            try {
+                showAlert('Failed to reset device', response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
+            pageBusy(false); // Reset the page state
+        } else {
+            showAlert('Failed to reset device', 'Unknown Error');
+            pageBusy(false); // Reset the page state
+        }
+    };
+
+    xhr.onerror = function() {
+        showAlert('Failed to reset device', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        type: 0
+    }));
+}
+
 // Function to show final status message after both uploads
 function showFinalUploadStatus(results) {
     let successList = [];
@@ -600,249 +682,184 @@ function showFinalUploadStatus(results) {
 
     let message = "";
     if (successList.length > 0) {
-        message += `Successfully updated: <b>${successList.join(", ")}</b><br>`;
+        message += `Successfully updated: ${successList.join(", ")}`;
     }
     if (failureList.length > 0) {
-        message += `Failed to update: <b>${failureList.join(", ")}</b>`;
+        message += `Failed to update: ${failureList.join(", ")}`;
+        showAlert("Firmware update failed", message );
     } else {
-        message += "Restart the device to install the new firmware";
+        showOption(message, "Restart the device now to install the new firmware?", resetDevice);
     }
-    showAlert("Firmware update completed", message);
+    
 }
 
-function toggleEngineerMode() {
-    const engineerToggle = document.getElementById('engineerToggle');
-    const originalState = engineerToggle.checked; // Store the original state
+function updateSwitch(element) {
+    const value = element.checked;
+    const elementId = element.id;
+    const originalState = !value; // revert on failure
+    const switchNames = {
+        engr: 'Engineer Mode',
+        HV: '5V mode',
+        // add more mappings if needed
+    };
+    const thisSwitchName = switchNames[elementId] || 'Unknown Mode';
     pageBusy(true);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/engineerMode', true);
+    xhr.open('POST', '/updateParam', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-
-        } else if (xhr.status === 400) {
+    xhr.onload = function () {
+        if (xhr.status !== 200) {
+            let errorMsg = 'Unknown Error';
             try {
-                showAlert('Failed to toggle engineer mode', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            engineerToggle.checked = !originalState; // Revert to the original state on error
-        } else {
-            showAlert('Failed to toggle engineer mode', 'Unknown Error');
-            engineerToggle.checked = !originalState; // Revert to the original state on error
+                const response = JSON.parse(xhr.responseText);
+                if (response.error) errorMsg = response.error;
+            } catch (e) {}
+
+            showAlert(`Failed to toggle ${thisSwitchName}`, errorMsg);
+            element.checked = originalState; // revert
         }
-        pageBusy(false); // Reset the page state
+        pageBusy(false);
     };
-
-    xhr.onerror = function() {
-        showAlert('Failed to toggle engineer mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        engineerToggle.checked = !originalState; // Revert to the original state on error
-        pageBusy(false); // Reset the page state
+    xhr.onerror = function () {
+        showAlert(`Failed to toggle ${thisSwitchName}`, 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        element.checked = originalState; // revert
+        pageBusy(false);
     };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        engineer: engineerToggle.checked  // Use the selected file name from the row
+    xhr.send(JSON.stringify({
+        [elementId]: value
     }));
 }
 
-function toggleHVMode() {
-    const HVToggle = document.getElementById('HVToggle');
-    const originalState = HVToggle.checked; // Store the original state
+function updateSlider(element, min, max, unit) {
+    const value = parseInt(element.value, 10);
+    const elementId = element.id;
+    const originalValue = currentParamValues[elementId] ?? 0;
+    const sliderNames = {
+        LEDBrgt: 'LED Brightness',
+        ScnBrgt: 'Screen Brightness',
+        SlpTmr: 'Sleep Tiner',
+        AutoProg: 'Auto Program Delay',
+        Vol: "Audio Volume",
+        // add more mappings if needed
+    };
+    const thisSliderName = sliderNames[elementId] || 'Unknown Mode';
+    // Validation: Example for 0-100 range sliders (adjust as needed)
+    if (isNaN(value) || value < min || value > max) {
+        showAlert('Invalid value', `${elementId} value must be between ${min}${unit} and ${max}${unit}.`);
+        element.value = originalValue;
+        updateSliderLabel(elementId, originalValue, unit);
+        return;
+    }
     pageBusy(true);
     const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/HVMode', true);
+    xhr.open('POST', '/updateParam', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
+    xhr.onload = function () {
         if (xhr.status === 200) {
-
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to toggle 5V mode', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            HVToggle.checked = !originalState; // Revert to the original state on error
+            currentParamValues[elementId] = value;
         } else {
-            showAlert('Failed to toggle 5V mode', 'Unknown Error');
-            HVToggle.checked = !originalState; // Revert to the original state on error
+            let errorMsg = 'Unknown Error';
+            try {
+                const response = JSON.parse(xhr.responseText);
+                if (response.error) errorMsg = response.error;
+            } catch (e) {}
+
+            showAlert(`Failed to change ${thisSliderName}`, errorMsg);
+            element.value = originalValue;  // revert on failure
         }
-        pageBusy(false); // Reset the page state
+        updateSliderLabel(elementId, currentParamValues[elementId], unit);
+        pageBusy(false);
     };
-
-    xhr.onerror = function() {
-        showAlert('Failed to toggle 5V mode', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        HVToggle.checked = !originalState; // Revert to the original state on error
-        pageBusy(false); // Reset the page state
+    xhr.onerror = function () {
+        showAlert(`Failed to change ${thisSliderName}`, 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        element.value = originalValue;  // revert on failure
+        updateSliderLabel(elementId, currentParamValues[elementId], unit);
+        pageBusy(false);
     };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        HV: HVToggle.checked  // Use the selected file name from the row
+    xhr.send(JSON.stringify({
+        [elementId]: value
     }));
 }
 
-function updateLEDBrightness(b){
-    const brightness = document.getElementById('LEDBrightnessSlider');
-    const brightnessLabel = document.getElementById('LEDBrightnessSliderValue');
-    pageBusy(true);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/LEDBrightness', true);
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            brightness.value = b;
-            brightnessLabel.innerHTML = b + "%";
-            currentLEDBrightness = b;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to change LED brightness', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            brightness.value = currentLEDBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentLEDBrightness + "%";
-        } else {
-            showAlert('Failed to change LED brightness', 'Unknown Error');
-            brightness.value = currentLEDBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentLEDBrightness + "%";
-        }
-        pageBusy(false); // Reset the page state
-    };
-
-    xhr.onerror = function() {
-        showAlert('Failed to change LED brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        brightness.value = currentLEDBrightness; // Revert to the original state on error
-        brightnessLabel.innerHTML = currentLEDBrightness + "%";
-        pageBusy(false); // Reset the page state
-    };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        led_brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
-    }));
-}
-
-function updateScreenBrightness(b){
-    const brightness = document.getElementById('ScreenBrightnessSlider');
-    const brightnessLabel = document.getElementById('ScreenBrightnessSliderValue');
-    pageBusy(true);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/screenBrightness', true);
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            brightness.value = b;
-            brightnessLabel.innerHTML = b + "%";
-            currentScreenBrightness = b;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to change Screen brightness', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            brightness.value = currentScreenBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentScreenBrightness + "%";
-        } else {
-            showAlert('Failed to change Screen brightness', 'Unknown Error');
-            brightness.value = currentScreenBrightness; // Revert to the original state on error
-            brightnessLabel.innerHTML = currentScreenBrightness + "%";
-        }
-        pageBusy(false); // Reset the page state
-    };
-
-    xhr.onerror = function() {
-        showAlert('Failed to change Screen brightness', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        brightness.value = currentScreenBrightness; // Revert to the original state on error
-        brightnessLabel.innerHTML = currentScreenBrightness + "%";
-        pageBusy(false); // Reset the page state
-    };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        screen_brightness: parseInt(brightness.value, 10)  // Use the selected file name from the row
-    }));
-}
-
-function updateSleepTimer(b){
-    const sleepTimer = document.getElementById('SleepTimerSlider');
-    const sleepTimerLabel = document.getElementById('SleepTimerSliderValue');
-    pageBusy(true);
-    const xhr = new XMLHttpRequest();
-    xhr.open('POST', '/sleepTimer', true);
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            sleepTimer.value = b;
-            sleepTimerLabel.innerHTML = b + "m";
-            currentSleepTimer = b;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to change Sleep Timer', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
-            }
-            sleepTimer.value = currentSleepTimer; // Revert to the original state on error
-            sleepTimerLabel.innerHTML = currentSleepTimer + "%";
-        } else {
-            showAlert('Failed to change Sleep Timer', 'Unknown Error');
-            sleepTimer.value = currentSleepTimer; // Revert to the original state on error
-            sleepTimerLabel.innerHTML = currentSleepTimer + "%";
-        }
-        pageBusy(false); // Reset the page state
-    };
-
-    xhr.onerror = function() {
-        showAlert('Failed to change Sleep Timer', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        sleepTimer.value = currentSleepTimer; // Revert to the original state on error
-        sleepTimerLabel.innerHTML = currentSleepTimer + "%";
-        pageBusy(false); // Reset the page state
-    };
-
-    // Send the selected file name in the request body as JSON
-    xhr.send(JSON.stringify({ 
-        sleep_timer: parseInt(sleepTimer.value, 10)  // Use the selected file name from the row
-    }));
+function updateSliderLabel(elementId, value, unit) {
+    document.getElementById(elementId + 'Value').innerHTML = value + unit;
 }
 
 function updateDeviceName(deviceName) {
-    const xhr = new XMLHttpRequest();
-    xhr.open("POST", "/updateName", true);  // Adjust URL as needed for server endpoint
-    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');  // Set content type to JSON
-    xhr.onload = function() {
-        if (xhr.status === 200) {
-            currentDeviceName = deviceName;
-        } else if (xhr.status === 400) {
-            try {
-                showAlert('Failed to set device name', response.error);  // Log the error message
-            } catch (e) {
-                // Do nothing on error
+    if (deviceName.length > 32){
+        showAlert('Failed to set device name', 'Maximum device name is 32 characters');
+    } else {
+        const xhr = new XMLHttpRequest();
+        xhr.open("POST", "/updateParam", true);  // Adjust URL as needed for server endpoint
+        xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');  // Set content type to JSON
+        xhr.onload = function() {
+            if (xhr.status === 200) {
+                currentDeviceName = deviceName;
+            } else if (xhr.status === 400) {
+                try {
+                    showAlert('Failed to set device name', response.error);  // Log the error message
+                } catch (e) {
+                    // Do nothing on error
+                }
+            } else {
+                showAlert('Failed to set device name', 'Unknown Error');
             }
             setDeviceName(currentDeviceName);
-        } else {
-            showAlert('Failed to set device name', 'Unknown Error');
-            
+            pageBusy(false); // Reset the page state
+        };
+
+        xhr.onerror = function() {
+            showAlert('Failed to set device name', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
             setDeviceName(currentDeviceName);
-        }
-        pageBusy(false); // Reset the page state
-    };
+            pageBusy(false); // Reset the page state
+        };
 
-    xhr.onerror = function() {
-        showAlert('Failed to set device name', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
-        setDeviceName(currentDeviceName);
-        pageBusy(false); // Reset the page state
-    };
-
-    // Send the request with the JSON payload
-    xhr.send(JSON.stringify({
-        name: deviceName  // Send the device name in JSON format
-    }));
+        // Send the request with the JSON payload
+        xhr.send(JSON.stringify({
+            name: deviceName  // Send the device name in JSON format
+        }));
+    }
 }
 
 function setDeviceName(name) {
     document.getElementById("deviceName").value = name;
     document.title = name; 
     document.getElementById("page-title").innerText = name;
+}
+
+function formatExternalStorage() {
+    if (!extPlug || (extStorageStatus != 1)){
+        showAlert('Failed to format external storage', 'Invalid request');       
+    }
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/action', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function() {
+        if (xhr.status === 200) {
+           showAlert("Format successfully", "Please reload the page");
+        } else if (xhr.status === 400) {
+            try {
+                showAlert('Failed to format external storage', response.error);  // Log the error message
+            } catch (e) {
+                // Do nothing on error
+            }
+            pageBusy(false); // Reset the page state
+        } else {
+            showAlert('Failed to format external storage', 'Unknown Error');
+            pageBusy(false); // Reset the page state
+        }
+    };
+
+    xhr.onerror = function() {
+        showAlert('Failed to format external storage', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        pageBusy(false); // Reset the page state
+    };
+
+    // Send the selected file name in the request body as JSON
+    xhr.send(JSON.stringify({ 
+        type: 4
+    }));
 }
 
 function showAlert(title, body) {
@@ -865,46 +882,69 @@ function closeAlert() {
     document.body.classList.remove('alert-active');
 }
 
-document.getElementById('fileInput').addEventListener('change', handleFileInput);
-document.getElementById('dropArea').addEventListener('click', function() {
-    document.getElementById('fileInput').click(); // Trigger the file input click
-});
-document.getElementById('firmwareInput').addEventListener('change', handleFirmwareInput);
-document.getElementById('firmwareDropArea').addEventListener('click', function() {
-    document.getElementById('firmwareInput').click(); // Trigger the file input click
-});
-// Prevent default drag behaviors for better UX
-document.getElementById('dropArea').addEventListener('dragover', (event) => {
-    event.preventDefault();
-});
-document.getElementById('dropArea').addEventListener('dragleave', (event) => {
-    event.preventDefault();
-});
+function showOption(title, body, action) {
+    const modal = document.getElementById("customOption");
+    document.getElementById("optionTitle").textContent = title;
+    document.getElementById("optionBody").textContent = body;
 
-document.getElementById('firmwareDropArea').addEventListener('dragover', (event) => {
-    event.preventDefault();
-});
-document.getElementById('firmwareDropArea').addEventListener('dragleave', (event) => {
-    event.preventDefault();
-});
+    const yesBtn = document.getElementById("yesBtn");
+    const noBtn = document.getElementById("noBtn");
 
-document.getElementById("deviceName").addEventListener("keypress", function(event) {
-    if (event.key === "Enter") {
-        updateDeviceName(this.value);
-    }
-});
+    // Clean previous listeners to avoid duplicates
+    yesBtn.replaceWith(yesBtn.cloneNode(true));
+    noBtn.replaceWith(noBtn.cloneNode(true));
 
-document.getElementById("deviceName").addEventListener("blur", function() {
-    updateDeviceName(this.value);
-});
+    // Re-fetch buttons after clone
+    const newYesBtn = document.getElementById("yesBtn");
+    const newNoBtn = document.getElementById("noBtn");
 
-let usedSpace = 0;
-let totalSpace = 0;
+    newYesBtn.onclick = () => {
+        modal.style.display = "none";
+        if (typeof action === "function") {
+            action();
+        }
+    };
+
+    newNoBtn.onclick = () => {
+        modal.style.display = "none";
+    };
+
+    modal.style.display = "flex";
+}
+
+let usedInt = 0;
+let totalInt = 0;
+let extPlug = false;
+let extStorageStatus = 1;
+let usedExt = 0;
+let totalExt = 0;
+let currentParamValues = {
+  LEDBrgt: 0,
+  ScnBrgt: 0,
+  SlpTmr: 0,
+  AutoProg: 0,
+  Vol: 0,
+  // add other sliders here with their current values if needed
+};
 let currentDeviceName = "UPDI ProFlasher"; 
-let currentLEDBrightness = 0;
-let currentScreenBrightness = 0;
-let currentSleepTimer = 0;
+
+let ext_storage_msg = [
+    "Invalid external storage format",
+    "Invalid external storage type",
+    "Unknown external storage error"
+];
+
 // Call the function to fetch initial data when the page loads
-window.onload = fetchInitialData;
+function onReady(fn) {
+  if (document.readyState === "complete" || document.readyState === "interactive") {
+    // DOM is already ready
+    fn();
+  } else {
+    // Wait for DOM to load
+    document.addEventListener("DOMContentLoaded", fn);
+  }
+}
+
+onReady(fetchInitialData);
 
 

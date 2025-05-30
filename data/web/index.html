@@ -4,9 +4,19 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>UPDI ProFlasher</title>
-    <link rel="stylesheet" href="styles.css">
     <link rel="icon" href="favicon.png" type="image/x-icon">
+
+    <script>
+      // Delay CSS load
+      setTimeout(() => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = 'styles.min.css';
+        document.head.appendChild(link);
+      }, 500); // Load CSS after 500ms
+    </script>
 </head>
+
 <body>
 
   <header style="display: flex; justify-content: space-between; align-items: center;">
@@ -17,11 +27,12 @@
 </header>
 
   <nav>
-      <a href="#" id="fileManagerTab" class="active" onclick="openTab('file-manager', this)">File Manager</a>
-      <a href="#" id="DeviceSettingsTab" onclick="openTab('device-settings', this)">Device Settings</a>
+      <a href="#" onclick="openTab('internal-storage', this)">Internal Storage</a>
+      <a href="#" onclick="openTab('external-storage', this)">External Storage</a>
+      <a href="#" onclick="openTab('device-settings', this)">Device Settings</a>
   </nav>
 
-  <div id="file-manager" class="tab-content active-content">
+  <div id="internal-storage" class="tab-content">
       <div class="file-list">
           <table>
               <thead>
@@ -33,7 +44,7 @@
                     <th><!--for delete button--></th>
                   </tr>
               </thead>
-              <tbody id="fileList">
+              <tbody id="fileListInternal">
                   <tr class="initialoading">
                       <td><div class="spinner"></div></td>
                       <td><div class="spinner"></div></td>
@@ -46,18 +57,78 @@
       </div>
 
       <div class="upload-section" id="uploadSection" style="display: none">
-        <div id="dropArea" class="drop-area" ondrop="dragFileHandle(event)">
-          <p>Drag or click here to select programming file</p>
-          <input type="file" id="fileInput" accept=".elf" style="display: none;" />
+        <div id="dropAreaInternal" class="drop-area"
+            onclick="document.getElementById('fileInputInternal').click()"
+            ondragover="event.preventDefault()"
+            ondragleave="event.preventDefault()"
+            ondrop="dragFileHandle(event, false)">
+            
+          <p>Drag or click here to upload programming file to Internal Storage</p>
+          
+          <input type="file"
+                id="fileInputInternal"
+                accept=".elf"
+                style="display: none;"
+                onchange="handleFileInput(event, false)" />
         </div>
       </div>
 
       <div class="usage-section">
-          <h3>Storage Usage</h3>
-          <div id="usageBar" class="usage-bar" style="display:none">
-            <div id="usageFill" class="usage-fill"></div>
+          <h3>Usage</h3>
+          <div id="usageBarInternal" class="usage-bar" style="display:none">
+            <div id="usageFillInternal" class="usage-fill"></div>
           </div>
-          <p id="usageText" style="display:none"></p>
+          <p id="usageTextInternal" style="display:none"></p>
+      </div>
+  </div>
+
+  <div id="external-storage" class="tab-content ">
+      <div class="file-list">
+          <table>
+              <thead>
+                  <tr class="header-row">
+                    <th>File</th>
+                    <th>Flash</th>
+                    <th>EEPROM</th>
+                    <th>Chip</th>
+                    <th><!--for delete button--></th>
+                  </tr>
+              </thead>
+              <tbody id="fileListExternal">
+                  <tr class="initialoading">
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                      <td><div class="spinner"></div></td>
+                  </tr>
+              </tbody>
+          </table>
+      </div>
+
+      <div class="upload-section" id="uploadSection" style="display: none">
+        <div id="dropAreaExternal" class="drop-area"
+            onclick="document.getElementById('fileInputExternal').click()"
+            ondragover="event.preventDefault()"
+            ondragleave="event.preventDefault()"
+            ondrop="dragFileHandle(event, true)">
+            
+          <p>Drag or click here to upload programming file to External Storage</p>
+          
+          <input type="file"
+                id="fileInputExternal"
+                accept=".elf"
+                style="display: none;"
+                onchange="handleFileInput(event, false)" />
+        </div>
+      </div>
+
+      <div class="usage-section">
+          <h3>Usage</h3>
+          <div id="usageBarExternal" class="usage-bar" style="display:none">
+            <div id="usageFillExternal" class="usage-fill"></div>
+          </div>
+          <p id="usageTextExternal" style="display:none"></p>
       </div>
   </div>
 
@@ -68,7 +139,7 @@
       <span class="info-icon" tabindex="0" data-tooltip="Enables debug message and quick firmware switching">ℹ</span>
     </h3>
     <label class="switch">
-      <input type="checkbox" id="engineerToggle" onclick="toggleEngineerMode()">
+      <input type="checkbox" id="engr" onclick="updateSwitch(this)">
       <span class="slider round"></span>
     </label>
 
@@ -78,7 +149,7 @@
       <span class="info-icon" tabindex="0" data-tooltip="Enables 5V supply and signals; verify your target device's specifications before use">ℹ</span>
     </h3>
     <label class="switch">
-      <input type="checkbox" id="HVToggle" onclick="toggleHVMode()">
+      <input type="checkbox" id="HV" onclick="updateSwitch(this)">
       <span class="slider round"></span>
     </label>
 
@@ -87,9 +158,9 @@
       LED Brightness
       <span class="info-icon" tabindex="0" data-tooltip="Controls the onboard status RGB LED brightness">ℹ</span>
     </h3>
-    <div class="brightness-slider-container">
-        <input type="range" min="0" max="100" value="0" class="brightness-range" id="LEDBrightnessSlider" onchange="updateLEDBrightness(this.value)">
-        <span class="brightness-slider-value" id="LEDBrightnessSliderValue">0%</span>
+    <div class="slider-container">
+        <input type="range" min="0" max="100" step="5" value="0" class="slider-range" id="LEDBrgt" onchange="updateSlider(this, 0, 100, '%')">
+        <span class="slider-value" id="LEDBrgtValue">0%</span>
     </div>
 
     <!-- Screen Brightness Control Slider -->
@@ -97,9 +168,9 @@
       Screen Brightness
       <span class="info-icon" tabindex="0" data-tooltip="Controls the onboard OLED screen brightness">ℹ</span>
     </h3>
-    <div class="brightness-slider-container">
-        <input type="range" min="0" max="100" value="0" class="brightness-range" id="ScreenBrightnessSlider" onchange="updateScreenBrightness(this.value)">
-        <span class="brightness-slider-value" id="ScreenBrightnessSliderValue">0%</span>
+    <div class="slider-container">
+        <input type="range" min="0" max="100" step="5" value="0" class="slider-range" id="ScnBrgt" onchange="updateSlider(this, 0, 100, '%')">
+        <span class="slider-value" id="ScnBrgtValue">0%</span>
     </div>
 
     <!-- Sleep Timer Control Slider -->
@@ -107,27 +178,56 @@
       Sleep Timer
       <span class="info-icon" tabindex="0" data-tooltip="Sleeps after inactivity (in minutes, 0 = never)">ℹ</span>
     </h3>
-    <div class="brightness-slider-container">
-        <input type="range" min="0" max="60" value="0" class="brightness-range" id="SleepTimerSlider" onchange="updateSleepTimer(this.value)">
-        <span class="brightness-slider-value" id="SleepTimerSliderValue">0m</span>
+    <div class="slider-container">
+        <input type="range" min="0" max="60" step="5" value="0" class="slider-range" id="SlpTmr" onchange="updateSlider(this, 0, 60, 'm')">
+        <span class="slider-value" id="SlpTmrValue">0m</span>
+    </div>
+
+    <!-- Auto Program Delay Control Slider -->
+    <h3>
+      Auto Program Delay
+      <span class="info-icon" tabindex="0" data-tooltip="Delay in ms before triggering auto programming">ℹ</span>
+    </h3>
+    <div class="slider-container">
+        <input type="range" min="0" max="3000" step="500" value="0" class="slider-range" id="AutoProg" onchange="updateSlider(this, 500, 3000, 'ms')">
+        <span class="slider-value" id="AutoProgValue">0m</span>
+    </div>
+
+    <!-- Audio Volume Control Slider -->
+    <h3>
+      Audio Volume
+      <span class="info-icon" tabindex="0" data-tooltip="Volume of buzzer">ℹ</span>
+    </h3>
+    <div class="slider-container">
+        <input type="range" min="0" max="100" step="1" value="0" class="slider-range" id="Vol" onchange="updateSlider(this, 0, 100, '%')">
+        <span class="slider-value" id="VolValue">0%</span>
     </div>
 
     <h3>
       Device Name
       <span class="info-icon" tabindex="0" data-tooltip="Changes the device and WiFi names">ℹ</span>
     </h3>
-    <input type="text" id="deviceName" placeholder="Enter device name" value="UPDI ProFlasher">
+    <input type="text" id="deviceName" placeholder="Enter device name" value="UPDI ProFlasher"
+       onkeypress="if(event.key==='Enter'){ updateDeviceName(this.value); }"
+       onblur="updateDeviceName(this.value)">
 
     <div class="upload-section" id="uploadSection">
-        <h3>
-          Update Firmware
-          <span class="info-icon" tabindex="0" data-tooltip="Only accept .bin file">ℹ</span>
-        </h3>
-        <p id="firmwareVersion">Current Firmware Version: 1.0.0</p> <!-- Display the current firmware version here -->
-        <div id="firmwareDropArea" class="drop-area" ondrop="updateDeviceFirmware(event)">
-          <p>Drag or click here to select firmware to update</p>
-          <input type="file" id="firmwareInput" accept=".bin" style="display: none;" />
-        </div>
+      <h3>
+        Update Firmware
+        <span class="info-icon" tabindex="0" data-tooltip="Only accept .bin file">ℹ</span>
+      </h3>
+      <p id="firmwareVersion">Current Firmware Version: 1.0.0</p>
+
+      <div id="firmwareDropArea" class="drop-area"
+          onclick="document.getElementById('firmwareInput').click()"
+          ondragover="event.preventDefault()"
+          ondragleave="event.preventDefault()"
+          ondrop="updateDeviceFirmware(event)">
+          
+        <p>Drag or click here to update firmware</p>
+
+        <input type="file" id="firmwareInput" accept=".bin" style="display: none;" onchange="handleFirmwareInput(event)" />
+      </div>
     </div>
   </div>
 
@@ -145,6 +245,24 @@
     </div>
   </div>
 
-  <script src="scripts.js"></script>
+  <div id="customOption" class="custom-alert">
+    <div class="custom-alert-content">
+      <h3 id="optionTitle">Title</h3>
+      <p id="optionBody">Body</p>
+      <div class="option-buttons">
+        <button id="yesBtn">Yes</button>
+        <button id="noBtn">No</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Delay JS load after CSS to avoid simultaneous requests
+    setTimeout(() => {
+      const script = document.createElement('script');
+      script.src = 'scripts.min.js';
+      document.body.appendChild(script);
+    }, 1000); // Load JS after 1 second
+  </script>
 </body>
 </html>

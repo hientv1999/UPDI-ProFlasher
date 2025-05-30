@@ -203,14 +203,13 @@ footer {
     border-radius: 50%;
 }
 
-/* LED Brightness Control */
-.brightness-slider-container {
+.slider-container {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 
-.brightness-range {
+.slider-range {
     -webkit-appearance: none;
     appearance: none;
     width: 100%;
@@ -222,7 +221,7 @@ footer {
 }
 
 /* Slider thumb styling for WebKit browsers */
-.brightness-range::-webkit-slider-thumb {
+.slider-range::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
     width: 20px;
@@ -236,7 +235,7 @@ footer {
 }
 
 /* Slider thumb styling for Firefox */
-.brightness-range::-moz-range-thumb {
+.slider-range::-moz-range-thumb {
     width: 20px;
     height: 20px;
     background-color: white;
@@ -247,7 +246,7 @@ footer {
     transition: background-color 0.3s;
 }
 
-.brightness-slider-value {
+.slider-value {
     font-weight: bold;
     color: #e0e0e0; /* Grey text color */
 }
@@ -391,4 +390,64 @@ body.alert-active {
     border: 7px solid transparent;
     border-bottom-color: rgba(0, 0, 0, 0.85);
     display: block;
+}
+
+.format-button-line {
+  text-align: center;
+  margin-top: 1em;
+  margin-bottom: 1em;
+}
+
+.format-button {
+  background-color: #000000;   /* Black background */
+  color: #ffffff;              /* White text */
+  padding: 0.5em 1.2em;
+  border: 2px solid #4caf50;  /* Bright green border */
+  border-radius: 6px;
+  cursor: pointer;
+  font-weight: 600;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  transition: background-color 0.3s ease, color 0.3s ease, border-color 0.3s ease;
+}
+
+.format-button:hover {
+  background-color: #4caf50;  /* Green background on hover */
+  color: #000000;             /* Black text on hover */
+  border-color: #4caf50;      /* Green border on hover */
+}
+
+.option-buttons {
+  margin-top: 20px;
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+}
+
+.option-buttons button {
+  padding: 8px 20px;
+  font-size: 1rem;
+  cursor: pointer;
+}
+
+#yesBtn {
+  background-color: #4caf50; /* vibrant green */
+  color: white;
+  border-color: #4caf50;
+}
+
+#yesBtn:hover {
+  background-color: rgb(42, 131, 45);
+  border-color: rgb(42, 131, 45);
+}
+
+/* No button - black background with green border and white text */
+#noBtn {
+  background-color: #000; /* black */
+  color: white;
+  border: 2px solid #4caf50;
+}
+
+#noBtn:hover {
+  background-color: #111; /* slightly lighter black */
+  border-color: #4caf50;
 }

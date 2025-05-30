@@ -1,6 +1,4 @@
 #include "screen.hpp"
-extern bool wifi_mode, engineer_mode, usb_connected, charging;
-extern int8_t battery_level;
 
 uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
     uint16_t index = 0;
@@ -297,42 +295,72 @@ void Screen::displayProcessingFile(uint8_t &frame){
 
 void Screen::showStatusBar(){
     display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
-    uint8_t status_count = 0;
-    
-    // WiFi mode icon
-    if (wifi_mode){
-        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SH110X_WHITE);
-        status_count ++;
-    }
-    
-
-    // debug icon
-    if (engineer_mode){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SH110X_WHITE);
-        status_count ++;
-    }
-
-    // plug status
-    if (usb_connected){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status, 16, 16, SH110X_WHITE);
-        status_count ++;
-    }
-    // battery and charging status
+    // battery icon (left most)
     display->drawRoundRect(0 ,2, 20, 12, 1, SH110X_WHITE);
     display->fillRect(20, 4, 2, 8, SH110X_WHITE);
     display->fillRect(1, 3, 18*battery_level/100, 10, SH110X_WHITE);
-    
     if (battery_level>0){
-        // charge icon
-        if (charging){
-            display->drawBitmap(SCREEN_WIDTH-16-20*status_count+4, 0, charging_status, 16, 16, SH110X_WHITE);
-        }
         u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
         u8g2.print(String(battery_level)+"%");
     } else {
         // crossbar
         display->drawLine(1, 3, 19, 13, SH110X_WHITE);
         display->drawLine(19, 3, 1, 13, SH110X_WHITE);
+    }
+    uint8_t status_count = 0;
+    // WiFi mode icon
+    if (wifi_mode){
+        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SH110X_WHITE);
+        status_count ++;
+    } else {
+        // debug icon
+        if (engineer_mode){
+            display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SH110X_WHITE);
+            status_count ++;
+        }
+    }
+    // plug status
+    if (usb_connected){
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status_icon, 16, 16, SH110X_WHITE);
+        status_count ++;
+    }
+    //  charging status 
+    if (charging){
+        display->drawBitmap(SCREEN_WIDTH-16-20*status_count+4, 0, charging_status_icon, 16, 16, SH110X_WHITE);
+        status_count ++;
+    }   
+    // sd card
+    if (ext_card_plug){
+        // height: 13px, width: 10px
+        display->drawFastHLine(SCREEN_WIDTH-8-20*status_count, 14, 10, SH110X_WHITE);   // bottom edge
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+10, 0, 15, SH110X_WHITE);       // right edge
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count, 4, 10, SH110X_WHITE);    // left edge
+        display->drawFastHLine(SCREEN_WIDTH-8-20*status_count+4, 0, 6, SH110X_WHITE);   // top edge
+        display->drawLine(SCREEN_WIDTH-8-20*status_count, 4, SCREEN_WIDTH-8-20*status_count+4, 0, SH110X_WHITE); // top edge
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+4, 2, 2, SH110X_WHITE);   // first tap
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+6, 2, 2, SH110X_WHITE);   // second tap
+        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+8, 2, 2, SH110X_WHITE);   // third tap
+        switch (ext_card_status){
+            case SDStatus::SUCCESS: // check mark
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 2, 9, SCREEN_WIDTH-8-20*status_count+4, 11, SH110X_WHITE);
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 4, 11, SCREEN_WIDTH-8-20*status_count+8, 7, SH110X_WHITE); 
+            break;
+
+            case SDStatus::MOUNT_FAIL:  // exclamation
+                display->drawFastVLine(SCREEN_WIDTH-8-20*status_count + 5, 6, 4, SH110X_WHITE);
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 5, 11, SH110X_WHITE);
+            break;
+
+            case SDStatus::NO_CARD:     // X
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 3, 11, SCREEN_WIDTH-8-20*status_count+7, 7, SH110X_WHITE);
+                display->drawLine(SCREEN_WIDTH-8-20*status_count + 3, 7, SCREEN_WIDTH-8-20*status_count+7, 11, SH110X_WHITE);
+            break;
+
+            default:    // ...
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 3, 9, SH110X_WHITE);
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 5, 9, SH110X_WHITE);
+                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 7, 9, SH110X_WHITE);
+        }
     }
     display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
 }
@@ -380,51 +408,90 @@ void Screen::displayUpdate(uint8_t &frame){
     frame++;  
 }
 
-void Screen::displayPlugInUSB(uint8_t &i){
+void Screen::displayPlugInUSB(uint8_t &frame){
     display->clearDisplay();
     // draw cable
-    display->drawBitmap(i+24, (SCREEN_HEIGHT-26)/2, usb_c_cable_plugin, 192, 26, SH110X_WHITE);
-    display->drawRoundRect(i+10, (SCREEN_HEIGHT-20)/2, 16, 20, 2, SH110X_WHITE);  
-    display->drawRoundRect(i+9, (SCREEN_HEIGHT-22)/2, 18, 22, 3, SH110X_WHITE); 
+    display->drawBitmap(frame+24, (SCREEN_HEIGHT-26)/2, usb_c_cable_plugin, 192, 26, SH110X_WHITE);
+    display->drawRoundRect(frame+10, (SCREEN_HEIGHT-20)/2, 16, 20, 2, SH110X_WHITE);  
+    display->drawRoundRect(frame+9, (SCREEN_HEIGHT-22)/2, 18, 22, 3, SH110X_WHITE); 
     // black box
     display->fillRect(0, (SCREEN_HEIGHT-26)/2 , 24, 26, SH110X_BLACK);
     // draw socket
     display->drawRoundRect(19, (SCREEN_HEIGHT-32)/2, 11, 32, 6, SH110X_WHITE);
     display->drawRoundRect(20, (SCREEN_HEIGHT-30)/2, 9, 30, 5, SH110X_WHITE);  
     display->drawFastVLine(24, (SCREEN_HEIGHT-24)/2, 24, SH110X_WHITE);
-    if (i > 40){
-        i-=8;
-    } else if (i>15){
-        i-=4;
-    } else if (i>5){
-        i-=2;
-    } else if (i>0){
-        i-=1;
+    if (frame > 40){
+        frame-=8;
+    } else if (frame>15){
+        frame-=4;
+    } else if (frame>5){
+        frame-=2;
+    } else if (frame>0){
+        frame-=1;
     }
 }
 
-void Screen::displayUnPlugUSB(uint8_t &i){
+void Screen::displayUnPlugUSB(uint8_t &frame){
     display->clearDisplay();
     // draw cable
-    display->drawBitmap(i+24, (SCREEN_HEIGHT-26)/2, usb_c_cable_plugin, 192, 26, SH110X_WHITE);
-    display->drawRoundRect(i+10, (SCREEN_HEIGHT-20)/2, 16, 20, 2, SH110X_WHITE);  
-    display->drawRoundRect(i+9, (SCREEN_HEIGHT-22)/2, 18, 22, 3, SH110X_WHITE); 
+    display->drawBitmap(frame+24, (SCREEN_HEIGHT-26)/2, usb_c_cable_plugin, 192, 26, SH110X_WHITE);
+    display->drawRoundRect(frame+10, (SCREEN_HEIGHT-20)/2, 16, 20, 2, SH110X_WHITE);  
+    display->drawRoundRect(frame+9, (SCREEN_HEIGHT-22)/2, 18, 22, 3, SH110X_WHITE); 
     // black box
     display->fillRect(0, (SCREEN_HEIGHT-26)/2 , 24, 26, SH110X_BLACK);
     // draw socket
     display->drawRoundRect(19, (SCREEN_HEIGHT-32)/2, 11, 32, 6, SH110X_WHITE);
     display->drawRoundRect(20, (SCREEN_HEIGHT-30)/2, 9, 30, 5, SH110X_WHITE);  
     display->drawFastVLine(24, (SCREEN_HEIGHT-24)/2, 24, SH110X_WHITE);
-    if (i<5){
-        i+=1;
-    } else if (i<15){
-        i+=2;
-    } else if (i<40){
-        i+=4;
-    } else if (i<128){
-        i+=8;
+    if (frame<5){
+        frame+=1;
+    } else if (frame<15){
+        frame+=2;
+    } else if (frame<40){
+        frame+=4;
+    } else if (frame<128){
+        frame+=8;
     }
 }
+
+void Screen::displayPlugInSD(uint8_t &frame){
+    display->fillRect(0 ,0, SCREEN_WIDTH/2, SCREEN_HEIGHT, SH110X_BLACK);
+    // draw card
+    display->drawBitmap(16, SCREEN_HEIGHT-frame, sd_card_plugin, 32, 32, SH110X_WHITE);
+    // black box
+    display->fillRect(16, 0 , 32, 16, SH110X_BLACK);
+    // draw device
+    display->drawRoundRect(0, -48, 64, 64, 5, SH110X_WHITE);
+    if (frame < 32){
+        frame += 4;
+    } else if (frame < 48){
+        frame += 3;
+    } else if (frame < 60){
+        frame += 2;
+    } else  if (frame < 64){
+        frame += 1;
+    }
+}
+
+void Screen::displayUnPlugSD(uint8_t &frame){
+  display->fillRect(0 ,0, SCREEN_WIDTH/2, SCREEN_HEIGHT, SH110X_BLACK);
+  // draw card
+  display->drawBitmap(16, SCREEN_HEIGHT-frame, sd_card_plugin, 32, 32, SH110X_WHITE);
+  // black box
+  display->fillRect(16, 0 , 32, 16, SH110X_BLACK);
+  // draw device
+  display->drawRoundRect(0, -48, 64, 64, 5, SH110X_WHITE);
+  if (frame > 32){
+    frame -= 4;
+  } else if (frame > 16){
+    frame -= 3;
+  } else if (frame > 4){
+    frame -= 2;
+  } else  if (frame > 0){
+    frame -= 1;
+  }
+}
+
 
 void Screen::displayChargingStandby(bool show_next_bar){
     display->clearDisplay();

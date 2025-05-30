@@ -213,7 +213,7 @@ bool Adafruit_AVRProg::programFuse(byte fuse, uint8_t num) {
     @return True if flashing worked out, check the data with verifyImage!
 */
 /**************************************************************************/
-bool Adafruit_AVRProg::writeImage(const size_t codeSize) {
+bool Adafruit_AVRProg::writeImage(const size_t codeSize, const bool fw_on_sd) {
   uint32_t flash_start = g_updi.config->flash_start;
   uint32_t flashWritePointer = 0;
   uint32_t pagesize = min(g_updi.config->flash_pagesize*64, UPDI_BUFFER_SIZE);
@@ -225,7 +225,7 @@ bool Adafruit_AVRProg::writeImage(const size_t codeSize) {
     uint16_t readPageSize = min(maxsize - flashWritePointer, pagesize);
     bool blankpage = true;
     if (bufferSize - bufferReadPointer < readPageSize){
-      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(HEX_FILE), flashWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, (fwName + "/" + String(HEX_FILE)).c_str(), flashWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, &bufferSize, fw_on_sd)) return false;
       bufferReadPointer = 0;
     }
     for (size_t i = 0; i < readPageSize; i++) {
@@ -348,7 +348,7 @@ const byte *Adafruit_AVRProg::readImagePage(const byte *hextext,
     DEBUG_VERBOSE
 */
 /**************************************************************************/
-bool Adafruit_AVRProg::verifyImage(const size_t codeSize) {
+bool Adafruit_AVRProg::verifyImage(const size_t codeSize, const bool fw_on_sd) {
   uint32_t flash_start = g_updi.config->flash_start;
   uint32_t flashWritePointer = 0;
   uint32_t pagesize = min(AVR_PAGESIZE_MAX, UPDI_BUFFER_SIZE);
@@ -359,7 +359,7 @@ bool Adafruit_AVRProg::verifyImage(const size_t codeSize) {
   while (flashWritePointer < maxsize) {
     uint16_t readPageSize = min(maxsize - flashWritePointer, pagesize);
     if (bufferSize - bufferReadPointer < readPageSize){
-      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(HEX_FILE), flashWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, (fwName + "/" + String(HEX_FILE)).c_str(), flashWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, &bufferSize, fw_on_sd)) return false;
       bufferReadPointer = 0;
     }
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, flash_start + flashWritePointer, readPageSize)) return false;
@@ -375,7 +375,7 @@ bool Adafruit_AVRProg::verifyImage(const size_t codeSize) {
   return true;
 }
 
-bool Adafruit_AVRProg::verifyEEPROM(const size_t codeSize) {
+bool Adafruit_AVRProg::verifyEEPROM(const size_t codeSize, const bool fw_on_sd) {
   uint32_t eeprom_start = AVR_EEPROM_ADDR;
   uint32_t eepromWritePointer = 0;
   uint32_t pagesize = min(AVR_PAGESIZE_MAX, UPDI_BUFFER_SIZE);
@@ -386,7 +386,7 @@ bool Adafruit_AVRProg::verifyEEPROM(const size_t codeSize) {
   while (eepromWritePointer < maxsize) {
     uint16_t readPageSize = min(maxsize - eepromWritePointer, pagesize);
     if (bufferSize - bufferReadPointer < readPageSize){
-      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(EEP_FILE), eepromWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, (fwName + "/" + String(EEP_FILE)).c_str(), eepromWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, &bufferSize, fw_on_sd)) return false;
       bufferReadPointer = 0;
     }
     if (!updi_run_tasks(UPDI_TASK_READ_FLASH, pageBuffer, eeprom_start + eepromWritePointer, readPageSize)) return false;
@@ -414,7 +414,7 @@ bool Adafruit_AVRProg::flashEEPROM(byte *pagebuff, uint16_t pageaddr,
   return updi_run_tasks(UPDI_TASK_WRITE_EEPROM, pagebuff, pageaddr, pagesize);
 }
 
-bool Adafruit_AVRProg::writeEEPROM(const size_t codeSize) {
+bool Adafruit_AVRProg::writeEEPROM(const size_t codeSize, const bool fw_on_sd) {
   uint32_t eeprom_start = AVR_EEPROM_ADDR;
   uint32_t eepromWritePointer = 0;
   uint32_t pagesize = min(g_updi.config->eeprom_pagesize, static_cast<uint16_t>(UPDI_BUFFER_SIZE));
@@ -427,7 +427,7 @@ bool Adafruit_AVRProg::writeEEPROM(const size_t codeSize) {
     uint16_t readPageSize = min(maxsize - eepromWritePointer, pagesize);
     bool blankpage = true;
     if (bufferSize - bufferReadPointer < readPageSize){
-      if (!str->readFileBuffer(FIRMWARE_FOLDER, fwName + "/" + String(EEP_FILE), eepromWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, bufferSize)) return false;
+      if (!str->readFileBuffer(FIRMWARE_FOLDER, (fwName + "/" + String(EEP_FILE)).c_str(), eepromWritePointer, (UPDI_BUFFER_SIZE/pagesize)*pagesize, updiBuffer, &bufferSize, fw_on_sd)) return false;
       bufferReadPointer = 0;
     }
     for (uint16_t i = 0; i < readPageSize; i++) {

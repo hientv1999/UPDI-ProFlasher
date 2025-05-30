@@ -3,35 +3,34 @@
 
 #include "config.hpp"
 #include <ESPAsyncWebServer.h>
-#include <DNSServer.h>
 #include <esp_wifi.h>			//Used for mpdu_rx_disable android workaround
 #include <LittleFS.h>
 #include "storage.hpp"
 #include "elf_parser.hpp"
 #include "ArduinoJson.h"
 #include <Update.h>
-#include <FastLED.h>
 
-extern bool engineer_mode;
-extern bool HV_mode;
-extern uint8_t led_brightness;
-extern uint8_t screen_brightness;
-extern uint8_t sleep_timer;
-extern String fimrwareList[MAX_FIRMWARE_COUNT];
-extern uint8_t firmwareCount;
-extern size_t hexUsage;
-extern size_t eepUsage;
-extern String expectedChipName;
-extern size_t usedSpace;
-extern size_t totalSpace;
-extern uint8_t upload_perc;
-extern uint8_t update_perc;
+extern char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
+extern char selected_fw_name[MAX_FIRMWARE_NAME+1];
+extern bool isFwOnExternal[MAX_FIRMWARE_COUNT];
+extern uint8_t firmwareCount, selected_fw_id, firmwareCount;
+extern bool engineer_mode, HV_mode;
+extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume; 
+extern uint16_t auto_prog_delay_ms;
+extern size_t hexUsage, eepUsage;
+extern char expectedChipName[MAX_CHIP_NAME+1];
+extern size_t usedInternal, totalInternal;
+extern uint64_t usedExternal, totalExternal;
+extern uint8_t upload_perc, update_perc;
+extern SDStatus ext_card_status;
 extern QueueHandle_t screenQueue;
+extern screenWindow newest_screen;
 extern uint8_t updiBuffer[UPDI_BUFFER_SIZE];
 extern TimerHandle_t sleepTimer;
-extern String deviceName;
-extern String localIP;
+extern char deviceName[MAX_DEVICE_NAME_LEN+1];
+extern char localIP[MAX_IP_LEN+1];
 extern screen_t current_screen;
+extern TaskHandle_t led_taskTH, audio_taskTH, storage_taskTH;
 
 enum class ServerEvent {
     CONNECTED,
@@ -39,9 +38,16 @@ enum class ServerEvent {
     ACCESSED
 };
 
+enum class ActionType {
+    RESET,
+    FETCH_DATA,
+    SELECT_FW,
+    DELETE_FW,
+    FORMAT_CARD
+};
+
 class Website{
     private:
-        static DNSServer dnsServer;
         AsyncWebServer* website;
         static Storage* storage;
         static ELF_parser* elf_parser;
@@ -49,19 +55,14 @@ class Website{
         IPAddress local_IP;
         IPAddress gateway;
         IPAddress subnet;
+        static char localIPURL[MAX_IP_LEN+10];
         
 
         // Callback function pointer for handling WiFi events
         static void (*eventCallback)(ServerEvent event);
         static void (*sleepCallback)(TimerHandle_t xTimer);
         static void handleWiFiEvent(WiFiEvent_t event);
-
-        static TimerHandle_t processDNSRequestTimer;
-        static void onDNSTimerCallback(TimerHandle_t xTimer);
         
-        static void parseFirmwareData(void *parameter);
-        static void parseOneFirmwareData(void *parameter);
-        static void handleInitialDataRequest(AsyncWebServerRequest *request);
         static void handleFileUpload(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final);
         static void handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final);
     public:
@@ -75,13 +76,6 @@ class Website{
             local_IP = IPAddress(4, 3, 2, 1);
             gateway = IPAddress(4, 3, 2, 1);
             subnet = IPAddress(255, 255, 255, 0);
-
-            // Create the timer
-            processDNSRequestTimer = xTimerCreate("MyTimer",        // Timer name
-                        pdMS_TO_TICKS(500), // Timer period in ticks (1 second)
-                        pdTRUE,              // Auto-reload
-                        (void *) 0,          // Timer ID
-                        onDNSTimerCallback);    // Callback function
     };
 
         ~Website() {
