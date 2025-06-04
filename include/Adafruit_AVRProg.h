@@ -145,6 +145,7 @@ class Adafruit_AVRProg {
     uint32_t _baudrate;
     Storage* str;
     String fwName;
+    bool prog_mode = false;
 };
 
 #endif

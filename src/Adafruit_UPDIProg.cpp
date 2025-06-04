@@ -27,7 +27,6 @@ SOFTWARE.
 #include "Adafruit_UPDIProg.h"
 #include "Adafruit_AVRProg.h"
 
-
 DeviceIdentification g_updi_devices[] = {
     //	signature, short id, descriptive name, config
     {0x9123, "t202", "ATtiny202", AVR8X_TINY_2X},
@@ -436,7 +435,7 @@ void Adafruit_AVRProg::updi_serial_force_break(void) {
     uart->read();
 
   DEBUG_PHYSICAL("updi_serial baud 115200\n");
-  uart->begin(115200);
+  uart->begin(_baudrate);
 }
 
 bool Adafruit_AVRProg::updi_init(bool force) {
@@ -444,7 +443,7 @@ bool Adafruit_AVRProg::updi_init(bool force) {
     pinMode(_power, OUTPUT);
     // digitalWrite(_power, _invertpower);
     // delay(10);
-    digitalWrite(_power, !_invertpower);
+    digitalWrite(_power, HIGH);
     // delay(10);
   }
   updi_serial_init();
@@ -481,7 +480,7 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
   }
   DEBUG_TASK("Checking for UPDI chip\n");
 
-  updi_init(true);
+  // updi_init(true);
 
   do { // we use a do {} while (0); so we have easy branch control
 
@@ -509,7 +508,7 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
 
     // enter progmode & unlock if needed && write flash / erase set since
     // unlocking erases
-    if (!updi_enter_progmode()) {
+    if (!prog_mode && !updi_enter_progmode()) {
       DEBUG_TASK("Couldnt enter progmode\n");
 
       if ((tasks & UPDI_TASK_ERASE) || (tasks & UPDI_TASK_WRITE_FLASH)) {
@@ -540,11 +539,11 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
       g_updi.unlocked = true;
     }
 
-    if (!updi_get_device_info()) {
-      DEBUG_TASK("Unable to get chip information - may not be UPDI capable.");
-      success = false;
-      break;
-    };
+    // if (!updi_get_device_info()) {
+    //   DEBUG_TASK("Unable to get chip information - may not be UPDI capable.");
+    //   success = false;
+    //   break;
+    // };
 
     // TODO find out where we reset these because it was a mistake
     g_updi.initialized = true;
@@ -553,7 +552,7 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
     // do requested actions
     if (tasks & UPDI_TASK_GET_INFO) {
       DEBUG("\nGETTING / GOT DEVICE INFO\n");
-      // _updi_get_device_info(); // we dont actually need to do anything as the
+      updi_get_device_info(); // we dont actually need to do anything as the
       // info was previously fetched for all operations
     }
 
@@ -813,6 +812,7 @@ bool Adafruit_AVRProg::updi_enter_progmode() {
     return false;
   }
   g_updi.unlocked = true;
+  prog_mode = true;
   return true;
 }
 
@@ -833,28 +833,28 @@ void Adafruit_AVRProg::updi_leave_progmode() {
 */
 /**************************************************************************/
 bool Adafruit_AVRProg::UPDIunlock(void) {
-  if (!updi_init(true)) {
-    DEBUG_TASK("UPDI not initialised\n");
+  // if (!updi_init(true)) {
+  //   DEBUG_TASK("UPDI not initialised\n");
 
-    // updi_device_force_reset();
+  //   // updi_device_force_reset();
 
-    if (!updi_init(false)) {
-      DEBUG_PHYSICAL("Cannot initialise UPDI, aborting.\n");
-      // TODO find out why these are not already correct
-      g_updi.initialized = false;
-      g_updi.unlocked = false;
-      return false;
-    } else {
-      DEBUG_PHYSICAL("UPDI INITIALISED\n");
-      g_updi.initialized = true;
-    }
-  } else {
-    DEBUG_PHYSICAL("UPDI ALREADY INITIALISED\n");
-    g_updi.initialized = true;
-  }
+  //   if (!updi_init(false)) {
+  //     DEBUG_PHYSICAL("Cannot initialise UPDI, aborting.\n");
+  //     // TODO find out why these are not already correct
+  //     g_updi.initialized = false;
+  //     g_updi.unlocked = false;
+  //     return false;
+  //   } else {
+  //     DEBUG_PHYSICAL("UPDI INITIALISED\n");
+  //     g_updi.initialized = true;
+  //   }
+  // } else {
+  //   DEBUG_PHYSICAL("UPDI ALREADY INITIALISED\n");
+  //   g_updi.initialized = true;
+  // }
 
   if (updi_ldcs(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_LOCKSTATUS)) {
-    // Serial.println("We are in fact locked");
+    DEBUG_VERBOSE("We are in fact locked\n");
   }
 
   // enter key
@@ -1004,7 +1004,7 @@ bool Adafruit_AVRProg::updi_erase_chip() {
 uint8_t Adafruit_AVRProg::updi_read_fuse(uint8_t fuse) {
   DEBUG_VERBOSE("updi_read_fuse(%d)\n", fuse);
 
-  if (!updi_is_prog_mode()) {
+  if (!prog_mode && !updi_is_prog_mode()) {
     DEBUG_VERBOSE("in updi_read_fuse() error: not in prog mode\n");
     return 0;
   }
