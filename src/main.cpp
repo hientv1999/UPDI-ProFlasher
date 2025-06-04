@@ -101,7 +101,7 @@ void programming_task(void *arg){
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, selected_fw_name);
-  avrprog->setUPDI(&Serial2, 921600, UPDI_EN);
+  avrprog->setUPDI(&Serial2, 900000, UPDI_EN);
   last_programming_status = false;
   while(!last_programming_status){
     LOGLN("------------------------------");

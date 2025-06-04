@@ -127,7 +127,7 @@ class Adafruit_AVRProg {
     void updi_write_key(uint8_t size, uint8_t *key);
     bool updi_chip_data_init_info(uint16_t sig, char *shortname, bool format);
 
-    bool startProgramMode(uint32_t clockrate = 100000);
+    bool startProgramMode();
 
     bool flashPage(byte *pagebuff, uint16_t pageaddr, uint16_t pagesize);
     bool flashEEPROM(byte *pagebuff, uint16_t pageaddr, uint16_t pagesize);

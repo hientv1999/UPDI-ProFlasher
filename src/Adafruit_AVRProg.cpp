@@ -56,10 +56,10 @@ bool Adafruit_AVRProg::startUPDI() {
   }
 }
 
-bool Adafruit_AVRProg::startProgramMode(uint32_t clockspeed) {
+bool Adafruit_AVRProg::startProgramMode() {
   if (!updi_init(true)) {
     DEBUG_VERBOSE("%s", "UPDI not initialised");
-    // updi_device_force_reset();
+    updi_device_force_reset();
     // re-init the UPDI interface
     if (!updi_init(false)) {
       DEBUG_VERBOSE("%s", "Cannot initialise UPDI, aborting.");
@@ -135,7 +135,7 @@ bool Adafruit_AVRProg::readFuses(byte *fuses, uint8_t numbytes) {
 */
 /**************************************************************************/
 bool Adafruit_AVRProg::programFuses(const byte *fuses, uint8_t num_fuses) {
-  startProgramMode(FUSE_CLOCKSPEED);
+  startProgramMode();
 
   uint8_t old_fuses[10];
   if (!updi_run_tasks(UPDI_TASK_READ_FUSES, NULL)) {

@@ -442,10 +442,10 @@ void Adafruit_AVRProg::updi_serial_force_break(void) {
 bool Adafruit_AVRProg::updi_init(bool force) {
   if (force && (_power >= 0)) {
     pinMode(_power, OUTPUT);
-    digitalWrite(_power, _invertpower);
-    delay(10);
+    // digitalWrite(_power, _invertpower);
+    // delay(10);
     digitalWrite(_power, !_invertpower);
-    delay(10);
+    // delay(10);
   }
   updi_serial_init();
   updi_send_handshake();
@@ -485,10 +485,10 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
 
   do { // we use a do {} while (0); so we have easy branch control
 
-    if (!updi_check()) {
+    if (!updi_check()) { 
       DEBUG_TASK("UPDI not initialised\n");
 
-      // updi_device_force_reset();
+      updi_device_force_reset();
       updi_init(false); // re-init the UPDI interface
 
       if (!updi_check()) {
