@@ -439,13 +439,6 @@ void Adafruit_AVRProg::updi_serial_force_break(void) {
 }
 
 bool Adafruit_AVRProg::updi_init(bool force) {
-  if (force && (_power >= 0)) {
-    pinMode(_power, OUTPUT);
-    // digitalWrite(_power, _invertpower);
-    // delay(10);
-    digitalWrite(_power, HIGH);
-    // delay(10);
-  }
   updi_serial_init();
   updi_send_handshake();
   delay(3);
@@ -479,8 +472,6 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
       saved_fuses[i] = g_updi.fuses[i];
   }
   DEBUG_TASK("Checking for UPDI chip\n");
-
-  // updi_init(true);
 
   do { // we use a do {} while (0); so we have easy branch control
 

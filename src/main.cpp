@@ -98,6 +98,7 @@ void serverEvent(ServerEvent event){
 
 void programming_task(void *arg){
   LOGLN("start programming task");
+  ON_UPDI();
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, selected_fw_name);
@@ -234,7 +235,7 @@ void programming_task(void *arg){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::FAILED), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
   }
-  OFF_UPDI();
+  // OFF_UPDI();
   vTaskDelete(NULL);
 }
 
