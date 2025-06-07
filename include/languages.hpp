@@ -11,6 +11,7 @@ enum class Language {
 std::map<Language, const char**> translations; 
 
 char* status_short[] = {
+  "OK"
   "Error 1",
   "Error 2",
   "Error 3",
@@ -19,11 +20,11 @@ char* status_short[] = {
   "Error 6",
   "Error 7",
   "Error 8",
-  "Error 9",
-  "OK"
+  "Error 9"
 };
 
 char* status_full[] = {
+  "OK",
   "No UPDI response detected",
   "Reading signature failed",
   "Mismatched signature",
@@ -32,8 +33,7 @@ char* status_full[] = {
   "Writing hex failed",
   "Verifying hex failed",
   "Writing EEPROM failed",
-  "Verifying EEPROM failed",
-  "OK"
+  "Verifying EEPROM failed"
 };
 
 

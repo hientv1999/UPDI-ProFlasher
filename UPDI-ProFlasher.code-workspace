@@ -13,7 +13,12 @@
 			"new": "cpp",
 			"array": "cpp",
 			"string": "cpp",
-			"string_view": "cpp"
+			"string_view": "cpp",
+			"condition_variable": "cpp",
+			"bitset": "cpp",
+			"chrono": "cpp",
+			"algorithm": "cpp",
+			"cstddef": "cpp"
 		}
 	}
 }
