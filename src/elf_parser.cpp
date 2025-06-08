@@ -85,93 +85,96 @@ void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const 
     }
 }
 
-bool ELF_parser::generateHexAndEepFiles(fw_detail* fw, const ElfHeader* header){
-    uint32_t startAddressHex = 0x00000000; // Starting address for .hex
-    uint32_t startAddressEep = 0x00000000; // Starting address for .eep
-
-    // Reset global data sizes
-    fw->hexSize = 0;
-    fw->eepSize = 0;
+bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header) {
     size_t bufferSize = 0;
-    // Array for .hex sections
-    const char* hexSections[3] = { ".text", ".rodata", ".data" };
 
-    // First pass: Generate hex data for .text, .rodata, and .data sections
-    for (const char* sectionName : hexSections) {
-        for (size_t i = 0; i < header->e_shnum; ++i) {
-            esp_task_wdt_reset();
-            SectionHeader section;
-            if (!storage->readFileBuffer(currentFolderName, currentElfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), &bufferSize, current_fw_on_sd)) return false;
-
-            // Retrieve the section name from the string table
-            SectionHeader strtab;
-            if (!storage->readFileBuffer(currentFolderName, currentElfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), &bufferSize, current_fw_on_sd)) return false;
-            
-            char currentSectionName[MAX_SECTION_NAME];
-            if (!storage->readFileBuffer(currentFolderName, currentElfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), &bufferSize, current_fw_on_sd)) return false;
-        
-            if (strcmp(currentSectionName, sectionName) == 0) {
-                // Read the section data from the file
-                uint32_t read_amount = section.sh_size;
-                uint32_t read_idx = section.sh_offset;
-                while (read_amount > 0){
-                    esp_task_wdt_reset();
-                    uint32_t read_chunk = min(static_cast<uint32_t>(UPDI_BUFFER_SIZE), read_amount);
-                    if (!storage->readFileBuffer(currentFolderName, currentElfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize, current_fw_on_sd)) return false;
-                    read_amount -= read_chunk;
-                    read_idx += read_chunk;
-                    fw->hexSize += read_chunk;
-                    // write the chunk immediately to storage
-                    storage->writeChunkFirmwareFile(currentFirmwareName, HEX_FILE, updiBuffer, bufferSize, current_fw_on_sd);
-                }
-                break; // Move to the next section name after finding a match
-            }
-            
-        }
-    }
-
-    LOG("Generated .hex file with size: ");
-    LOG(fw->hexSize);
-    LOGLN(" bytes");
-    
-    // Second pass: Generate eep data for .eeprom section
     for (size_t i = 0; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
+
         SectionHeader section;
-        if (!storage->readFileBuffer(currentFolderName, currentElfFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), &bufferSize, current_fw_on_sd)) return false;
+        if (!storage->readFileBuffer(currentFolderName, currentElfFileName,
+            header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader),
+            reinterpret_cast<uint8_t*>(&section), &bufferSize, current_fw_on_sd)) return false;
 
-        // Read the string table section header dynamically
         SectionHeader strtab;
-        if (!storage->readFileBuffer(currentFolderName, currentElfFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), &bufferSize, current_fw_on_sd)) return false;
+        if (!storage->readFileBuffer(currentFolderName, currentElfFileName,
+            header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader),
+            reinterpret_cast<uint8_t*>(&strtab), &bufferSize, current_fw_on_sd)) return false;
 
-        // Read the section name from the string table dynamically
-        char currentSectionName[MAX_SECTION_NAME]; // Adjust this buffer size if needed
-        if (!storage->readFileBuffer(currentFolderName, currentElfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(currentSectionName), &bufferSize, current_fw_on_sd)) return false;
-        
-        if (strcmp(currentSectionName, ".eeprom") == 0) {
-            // Read the section data from the file
+        char currentSectionName[MAX_SECTION_NAME];
+        if (!storage->readFileBuffer(currentFolderName, currentElfFileName,
+            strtab.sh_offset + section.sh_name, MAX_SECTION_NAME,
+            reinterpret_cast<uint8_t*>(currentSectionName), &bufferSize, current_fw_on_sd)) return false;
+
+        if (strcmp(currentSectionName, targetSection) == 0) {
             uint32_t read_amount = section.sh_size;
             uint32_t read_idx = section.sh_offset;
-            while (read_amount > 0){
+
+            while (read_amount > 0) {
                 esp_task_wdt_reset();
                 uint32_t read_chunk = min(static_cast<uint32_t>(UPDI_BUFFER_SIZE), read_amount);
-                if (!storage->readFileBuffer(currentFolderName, currentElfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize, current_fw_on_sd)) return false;
+
+                if (!storage->readFileBuffer(currentFolderName, currentElfFileName,
+                    read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer),
+                    &bufferSize, current_fw_on_sd)) return false;
+
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
-                fw->eepSize += read_chunk;
-                // write the chunk immediately to storage
-                storage->writeChunkFirmwareFile(currentFirmwareName, EEP_FILE, updiBuffer, bufferSize, current_fw_on_sd);
+                *totalSize += read_chunk;
+
+                storage->writeChunkFirmwareFile(currentFirmwareName, fileType, updiBuffer, bufferSize, current_fw_on_sd);
             }
-            break; // Move to the next section name after finding a match
+            return true;  // Section found and processed
         }
     }
-        
+    return false;  // Section not found is not an error
+}
 
-    LOG("Generated .eep file with size: ");
-    LOG(fw->eepSize);
-    LOGLN(" bytes");
 
-    return true;
+bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header) {
+    fw->fuseSize = 0;
+    fw->lockSize = 0;
+    fw->hexSize = 0;
+    fw->eepSize = 0;
+
+    // Generate .hex file from multiple sections
+    const char* hexSections[] = { ".text", ".rodata", ".data" };
+    for (const char* sectionName : hexSections) {
+        if (!extractSectionAndWriteToFile(sectionName, HEX_FILE, &fw->hexSize, header)) {
+            fw->hexSize = 0;
+            storage->deleteBinaryFile(currentFirmwareName, HEX_FILE, current_fw_on_sd);
+            break;
+        }
+    }
+    if (fw->hexSize > 0) {
+        LOGF("Generated hex file with size: %zu B\n", fw->hexSize);
+    }
+
+    // Try generating .eep file
+    if (!extractSectionAndWriteToFile(".eeprom", EEP_FILE, &fw->eepSize, header)) {
+        fw->eepSize = 0;
+        storage->deleteBinaryFile(currentFirmwareName, EEP_FILE, current_fw_on_sd);
+    } else {
+        LOGF("Generated eep file with size: %zu B\n", fw->eepSize);
+    }
+
+    // Try generating .fuse file
+    if (!extractSectionAndWriteToFile(".fuse", FUSE_FILE, &fw->fuseSize, header)) {
+        fw->fuseSize = 0;
+        storage->deleteBinaryFile(currentFirmwareName, FUSE_FILE, current_fw_on_sd);
+    } else {
+        LOGF("Generated fuse file with size: %zu B\n", fw->fuseSize);
+    }
+
+    // Try generating .lock file
+    if (!extractSectionAndWriteToFile(".lock", LOCKBIT_FILE, &fw->lockSize, header)) {
+        fw->lockSize = 0;
+        storage->deleteBinaryFile(currentFirmwareName, LOCKBIT_FILE, current_fw_on_sd);
+    } else {
+        LOGF("Generated lock file with size: %zu B\n", fw->lockSize);
+    }
+
+    return fw->hexSize || fw->eepSize || fw->fuseSize || fw->lockSize;  // false if no file is generated
 }
 
 bool ELF_parser::parseELF(fw_detail* fw){
@@ -186,8 +189,8 @@ bool ELF_parser::parseELF(fw_detail* fw){
     ElfHeader header;
     size_t bufferSize = 0;
     if (!storage->readFileBuffer(currentFolderName, currentElfFileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), &bufferSize, current_fw_on_sd)) return false;
-    // Check if chip matches expected
+    // Get chip name
     if (!getSectionBodyUTF8(fw->chipName, &header, ".note.gnu.avr.deviceinfo")) return false;
     // Generate hex and eep files
-    return generateHexAndEepFiles(fw, &header);
+    return generateProgrammingFiles(fw, &header);
 }

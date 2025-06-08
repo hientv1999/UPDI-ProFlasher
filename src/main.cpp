@@ -712,7 +712,7 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
     if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
     if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
       if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
-      LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
+      LOGF("\nFirmware %s is not decoded\n", firmwareList[i].fwName);
       if (!elf->parseELF(&firmwareList[i])){
         if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         LOGLN("ELF file data is broken");
@@ -725,7 +725,7 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
       if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
         if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
-        LOGF("Firmware %s data corrupted\n", firmwareList[i]);
+        LOGF("Firmware %s data corrupted\n", firmwareList[i].fwName);
         storage->deleteFirmware(firmwareList[i]);
         LOGF("Deleted firmware %s\n", firmwareList[i]);
       }
@@ -768,10 +768,10 @@ void storage_task(void *arg){
       LOGLN(selected_fw_name);  
       storage->getFirmwareInfo(&firmwareList[selected_fw_id]);
       LOGF("This firmware is for %s\n", firmwareList[selected_fw_id].chipName);
-      if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d\n", firmwareList[selected_fw_id].fuseSize);
-      if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d\n", firmwareList[selected_fw_id].lockSize);
-      if (firmwareList[selected_fw_id].hexSize > 0) LOGF("Hex size: %d\n", firmwareList[selected_fw_id].hexSize);
-      if (firmwareList[selected_fw_id].eepSize > 0) LOGF("Eep size: %d\n\n", firmwareList[selected_fw_id].eepSize);
+      if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d B\n", firmwareList[selected_fw_id].fuseSize);
+      if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d B\n", firmwareList[selected_fw_id].lockSize);
+      if (firmwareList[selected_fw_id].hexSize > 0) LOGF("Hex size: %d B\n", firmwareList[selected_fw_id].hexSize);
+      if (firmwareList[selected_fw_id].eepSize > 0) LOGF("Eep size: %d B\n\n", firmwareList[selected_fw_id].eepSize);
       device_ready = true;
     }
   }
@@ -1164,7 +1164,7 @@ void setup() {
   xTaskCreate(battery_task, "battery_task", 2304, NULL, 2, &battery_taskTH);
 
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
-  xTaskCreate(storage_task, "storage_task", 3328, NULL, 2, &storage_taskTH);
+  xTaskCreate(storage_task, "storage_task", 4096, NULL, 2, &storage_taskTH);
   wifi_mode = false;
   skip = false;
   vTaskDelete(NULL);

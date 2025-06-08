@@ -81,7 +81,8 @@ class Storage {
         void updateString(const char* key, const char* val);
         
         void listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_count);
-        bool isFirmwareNameUnique(const char* fileName);
+        bool isFirmwareNameUnique(const char* fwName);
+        bool deleteBinaryFile(const char* fwName, const char* binFile, const bool file_on_sd);
         bool deleteFirmware(const fw_detail fw);
         bool isFirmwareExistAndDecoded(const fw_detail fw);
         bool isFirmwareExistAndNotDecoded(const fw_detail fw);

@@ -23,6 +23,9 @@ char* status_short[] = {
   "Error 9",
   "Error 10",
   "Error 11",
+  "Error 12",
+  "Error 13",
+  "Error 14",
 };
 
 char* status_full[] = {
@@ -30,27 +33,31 @@ char* status_full[] = {
   "No UPDI response detected",
   "Reading signature failed",
   "Mismatched signature",
-  "Reading fuses failed",
   "Erasing chip failed",
+  "Reading fuses failed",
+  "Writing fuses failed",
   "Writing hex failed",
   "Verifying hex failed",
   "Writing EEPROM failed",
   "Verifying EEPROM failed",
+  "Writing lockbit failed",
   "Pagesize too big",
   "Corrupted file"
 };
 
 
 char* progress_description[] = {
-  "Checking connection...",
-  "Reading signature...",
-  "Checking signature...",
-  "Reading fuses...",
-  "Erasing chip...",
-  "Writing hex to chip...",
-  "Verifying hex...",
-  "Writing eeprom to chip...",
-  "Verifying eeprom..."
+  "Checking connection",
+  "Reading signature",
+  "Checking signature",
+  "Erasing chip",
+  "Reading fuses",
+  "Writing fuses",
+  "Writing hex to chip",
+  "Verifying hex",
+  "Writing eeprom to chip",
+  "Verifying eeprom",
+  "Writing lock bit"
 };
 
 #endif

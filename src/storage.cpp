@@ -168,9 +168,9 @@ void Storage::listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_cou
 }
 
 
-bool Storage::isFirmwareNameUnique(const char* fileName) {
+bool Storage::isFirmwareNameUnique(const char* fwName) {
     char fullPath[MAX_FIRMWARE_NAME+5];
-    snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fileName);
+    snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fwName);
     if (LittleFS.exists(fullPath)) {
         LOGF("File %s already exists in LittleFS folder\n", fullPath);
         return false;
@@ -205,8 +205,28 @@ void Storage::updateChar(const char* key, const char val) {
 }
 
 void Storage::updateString(const char* key, const char* val){
-    LOGF("Update string %s to %c\n", key, val);
+    LOGF("Update string %s to %s\n", key, val);
     preferences.putString(SELECTED_FIRMWARE, val);
+}
+
+bool Storage::deleteBinaryFile(const char* fwName, const char* binFile, const bool file_on_sd) {
+    char deleteFile[MAX_FIRMWARE_NAME + 30];
+    snprintf(deleteFile, sizeof(deleteFile), "/%s/%s/%s", FIRMWARE_FOLDER, fwName, binFile);
+
+    fs::FS& fs = file_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+
+    if (!fs.exists(deleteFile)) {
+        LOGLN("File does not exist.");
+        return false;
+    }
+
+    if (fs.remove(deleteFile)) {
+        LOGLN("File deleted successfully.");
+        return true;
+    } else {
+        LOGLN("Failed to delete file.");
+        return false;
+    }
 }
 
 bool Storage::deleteFirmware(const fw_detail fw) {

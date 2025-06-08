@@ -44,7 +44,8 @@ class ELF_parser{
         static bool current_fw_on_sd;
         bool getSectionBodyUTF8(char* value, const ElfHeader* header, const char* targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
-        bool generateHexAndEepFiles(fw_detail* fw, const ElfHeader* header);
+        bool extractSectionAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header);
+        bool generateProgrammingFiles(fw_detail* fw, const ElfHeader* header);
         static Storage* storage;
     public:
         explicit ELF_parser(Storage* storagePtr){
