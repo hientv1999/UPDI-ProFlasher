@@ -20,7 +20,9 @@ char* status_short[] = {
   "Error 6",
   "Error 7",
   "Error 8",
-  "Error 9"
+  "Error 9",
+  "Error 10",
+  "Error 11",
 };
 
 char* status_full[] = {
@@ -33,7 +35,9 @@ char* status_full[] = {
   "Writing hex failed",
   "Verifying hex failed",
   "Writing EEPROM failed",
-  "Verifying EEPROM failed"
+  "Verifying EEPROM failed",
+  "Pagesize too big",
+  "Corrupted file"
 };
 
 

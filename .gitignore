@@ -3,8 +3,4 @@
 .vscode/c_cpp_properties.json
 .vscode/launch.json
 .vscode/ipch
-mock_server
-
-src/Adafruit_AVRProg.cpp
-
-logo.png
+mock_server/mode_modules

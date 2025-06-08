@@ -5,7 +5,7 @@
 #include <HardwareSerial.h>
 #include <FastLED.h>
 #include "SparkFun_LIS2DH12.h"
-#include "Adafruit_AVRProg.h"
+#include "UPDI.h"
 #include "Button.h"
 #include "screen.hpp"
 #include "config.hpp"
@@ -95,137 +95,16 @@ void serverEvent(ServerEvent event){
   }
 }
 
-
 void programming_task(void *arg){
   LOGLN("start programming task");
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
-  Adafruit_AVRProg *avrprog = new Adafruit_AVRProg(storage, selected_fw_name);
-  avrprog->setUPDI(&Serial2, 921600, UPDI_EN);
-  last_programming_status = false;
-  while(!last_programming_status){
-    LOGLN("------------------------------");
-    LOG("Firmware ");
-    LOGLN(selected_fw_name);
-    // check UPDI connection
-    ADD_PROGRAM_SCREEN(0);
-    LOG(" - Checking UPDI connection...");
-    uint32_t stamp = millis();
-    if (!avrprog->startUPDI()){
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(0);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(1);
-    // check device Signature
-    uint16_t signature = 0;
-    DeviceIdentification* device;
-    bool device_good = false;
-    for(;;) {
-      LOG(" - Reading signature...");
-      signature = avrprog->readSignature();
-      if (avrprog->g_updi.initialized && !avrprog->g_updi.unlocked) {
-        avrprog->UPDIunlock();
-        LOGLN("Unlocked chip");
-      } else if ((signature != 0) && signature != 0xFFFF) {
-        LOGLN("OK");
-        LOG("\t");
-        device = avrprog->updi_chip_lookup(signature, NULL);
-        LOGLN(device->longname);
-        device_good = true;
-        break;
-      } else {
-        LOGLN("Failed!");
-        ADD_FINISH_SCREEN(1);
-        break;
-      }
-      delay(10);
-    }
-    if (!device_good) break;
-    ADD_PROGRAM_SCREEN(2);
-    // Signature checking with image
-    LOG(" - Checking signature...");
-    if (strcmp(expectedChipName, device->longname) == 0) {
-      LOG("Failed!");
-      LOGF("This chip is %s. The firmware is for %s", device->longname, expectedChipName);
-      ADD_FINISH_SCREEN(2);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(3);
-    // check fuse
-    LOG(" - Reading fuses...");
-    uint8_t fuses[10];
-    if (! avrprog->readFuses(fuses, 10)) {
-      ADD_FINISH_SCREEN(3);
-      LOGLN("Failed!");
-      break;
-    }
-    LOGLN("OK!");
-    LOG("\t");
-    for (uint8_t i=0; i<10; i++) {
-      LOGHEX(fuses[i]);
-      if (i < 9){
-        LOG(", ");
-      } else {
-        LOG("\n");
-      }
-    }
-    ADD_PROGRAM_SCREEN(4);
-    // chip erase
-    LOG(" - Erasing chip...");
-    if (! avrprog->eraseChip()) {
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(4);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(5);
-    // write hex
-    LOG(" - Writing hex to chip...");
-    if (!avrprog->writeImage(hexUsage, cur_fw_on_external)) {
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(5);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(6);
-    // verify hex
-    LOG(" - Verifying hex...");
-    if (!avrprog->verifyImage(hexUsage, cur_fw_on_external)){
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(6);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(7);
-    // Write EEPROM
-    LOG(" - Writing eeprom to chip...");
-    
-    if (!avrprog->writeEEPROM(eepUsage, cur_fw_on_external)) {
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(7);
-      break;
-    }
-    LOGLN("OK!");
-    ADD_PROGRAM_SCREEN(8);
-    // Verify EEPROM
-    LOG(" - Verifying eeprom...");
-    if (!avrprog->verifyEEPROM(eepUsage, cur_fw_on_external)) {
-      LOGLN("Failed!");
-      ADD_FINISH_SCREEN(8);
-      break;
-    }
-    LOGLN("OK!");
-    
-    LOG("\nTook (ms): "); 
-    LOGLN(millis()-stamp);
-    POWER_CYCLE();
-    last_programming_status = true;
-    ADD_FINISH_SCREEN(9);
-  }
-  enter_prog = false;
+  UPDI updi(&Serial2, 225000, storage);
+  ON_UPDI();
+  vTaskDelay(pdMS_TO_TICKS(100));
+  UPDI_error error_code = updi.program([](const uint8_t stage) { ADD_PROGRAM_SCREEN(stage); });
+  last_programming_status = (error_code == UPDI_error::SUCCESS);
+  ADD_FINISH_SCREEN(static_cast<uint8_t>(error_code));
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
@@ -233,7 +112,8 @@ void programming_task(void *arg){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::FAILED), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
   }
-  OFF_UPDI();
+  // OFF_UPDI();
+  enter_prog = false;
   vTaskDelete(NULL);
 }
 
