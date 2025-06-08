@@ -957,19 +957,23 @@ void chargeStatusCb(void *button_handle, void *usr_data){
 }
 
 void sdcardPlugcb(void *button_handle, void *usr_data){
-  if (!ext_card_plug){
-    ext_card_plug = true;
-    LOGLN("sdcard plug");
-    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
-    xTaskNotifyFromISR(storage_taskTH, static_cast<uint32_t>(storageAction::INIT_SD), eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
-    if (!device_standby){
-      screenWindow holder = newest_screen;
-      ADD_SCREEN(screenWindow::SD_PLUG);
-      ADD_SCREEN(holder);
-    } else {
-      ADD_SCREEN(screenWindow::SD_PLUG);
+  if (ignore_sdcardPlug){
+    ignore_sdcardPlug = false;
+  } else {
+    if (!ext_card_plug){
+      ext_card_plug = true;
+      LOGLN("sdcard plug");
+      BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+      xTaskNotifyFromISR(storage_taskTH, static_cast<uint32_t>(storageAction::INIT_SD), eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
+      if (!device_standby){
+        screenWindow holder = newest_screen;
+        ADD_SCREEN(screenWindow::SD_PLUG);
+        ADD_SCREEN(holder);
+      } else {
+        ADD_SCREEN(screenWindow::SD_PLUG);
+      }
+      if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
     }
-    if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
   }
 }
 
@@ -1134,6 +1138,7 @@ void setup() {
   charge_detect->attachPressUpEventCb(&chargeStatusCb, NULL);
 
   Button* sdcard_detect = new Button(static_cast<gpio_num_t>(CARD_DETECT), false);
+  if (digitalRead(CARD_DETECT) == LOW) ignore_sdcardPlug = true;
   sdcard_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
   sdcard_detect->attachPressDownEventCb(&sdcardPlugcb, NULL);
   sdcard_detect->attachPressUpEventCb(&sdcardUnplugcb, NULL);

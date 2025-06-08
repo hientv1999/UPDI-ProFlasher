@@ -53,6 +53,7 @@ int32_t debounce_press_ms = 50;
 bool ignore_prog = false;
 bool ignore_progAuto = false;
 bool ignore_usbUnplug = false;
+bool ignore_sdcardPlug = false;
 
 TaskHandle_t programming_taskTH;
 TaskHandle_t led_taskTH;
