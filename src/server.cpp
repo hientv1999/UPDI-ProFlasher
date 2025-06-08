@@ -25,18 +25,20 @@ void Website::handleWiFiEvent(WiFiEvent_t event) {
 void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, size_t index, uint8_t *data, size_t len, bool final) {
     // Static variable to track whether we've already sent an error response
     static bool errorSent = false;
+    static fw_detail upload_fw = {};
+    upload_fw.on_ext_storage = false;
     static size_t file_size = 0;
-    static bool fw_on_sd = false;
+    static size_t bufferIdx = 0;
     // Handle file upload
-    String firmwareName = fileName.substring(0, fileName.lastIndexOf('.'));
+    String fwName = fileName.substring(0, fileName.lastIndexOf('.'));
     if (index == 0) {
         upload_perc = 0;
-        hexUsage = 0;
+        bufferIdx = 0;
         memset(updiBuffer, 0, UPDI_BUFFER_SIZE);
         String storageType = request->header("X-Storage-Type");
-        fw_on_sd = (storageType == "ext");
+        upload_fw.on_ext_storage = (storageType == "ext");
         file_size = request->contentLength();
-        if (fw_on_sd){
+        if (upload_fw.on_ext_storage){
             LOGF("Uploading file %s with total size %d to SD card\n", fileName.c_str(), file_size);
         } else {
             LOGF("Uploading file %s with total size %d to LittleFS\n", fileName.c_str(), file_size);
@@ -47,13 +49,14 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
-        if (firmwareName.length() > MAX_FIRMWARE_NAME){
+        if (fwName.length() > MAX_FIRMWARE_NAME){
             // If the file name is too long, send an error response
             request->send(400, "application/json", "{\"error\":\"Maximum file name is 32 characters\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         } 
-        bool isUnique = storage->isFirmwareNameUnique(firmwareName.c_str());
+        strcpy(upload_fw.fwName, fwName.c_str());
+        bool isUnique = storage->isFirmwareNameUnique(upload_fw.fwName);
         if (!isUnique) {
             // If the file already exists, send an error response
             request->send(400, "application/json", "{\"error\":\"File already existed\"}");
@@ -66,7 +69,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
-        if (fw_on_sd){
+        if (upload_fw.on_ext_storage){
             if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                 // If the file size is too big, send an error response
                 request->send(400, "application/json", "{\"error\":\"File size is too big for SD card\"}");
@@ -93,42 +96,40 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        if (hexUsage + len > UPDI_BUFFER_SIZE){
-            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, fw_on_sd);
-            hexUsage = 0;
+        if (bufferIdx + len > UPDI_BUFFER_SIZE){
+            storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage);
+            bufferIdx = 0;
             LOGF("%d / %d bytes\n", index+len, file_size);
         }
-        memcpy(updiBuffer + hexUsage, data, len);
-        hexUsage += len;
+        memcpy(updiBuffer + bufferIdx, data, len);
+        bufferIdx += len;
         upload_perc = uint8_t((uint32_t)(index+len)*100/file_size);
         
     }
     if (final) {
-        if (hexUsage > 0){
-            storage->writeChunkELFFile(firmwareName.c_str(), updiBuffer, hexUsage, fw_on_sd);
-            hexUsage = 0;
+        if (bufferIdx > 0){
+            storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage);
+            bufferIdx = 0;
         }
         upload_perc = 100;
-        LOGF("File %s uploaded successfully\n", firmwareName.c_str());
+        LOGF("File %s uploaded successfully\n", upload_fw.fwName);
         JsonDocument doc;
         // Interpret the ELF
         ADD_SCREEN(screenWindow::BUSY);
-        elf_parser->loadFile(FIRMWARE_FOLDER, firmwareName.c_str(), fw_on_sd);
-        if (!elf_parser->parseELF()){
-            hexUsage = 0;
-            eepUsage = 0;
-            doc["error"] = "Uploaded file data is broken";
-            storage->deleteFirmware(firmwareName.c_str(), fw_on_sd);
-        } else {
-            storage->cleanELF(firmwareName.c_str(), fw_on_sd);
-        }
         
-        storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
+        upload_fw.on_ext_storage = upload_fw.on_ext_storage;
+        if (!elf_parser->parseELF(&upload_fw)){
+            doc["error"] = "Uploaded file data is broken";
+            storage->deleteFirmware(upload_fw);
+        } else {
+            storage->cleanELF(upload_fw);
+        }
+        storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
-        doc["fileName"] = firmwareName;
-        doc["hexSize"] = hexUsage;           // .hex size
-        doc["eepSize"] = eepUsage;           // .eep size
-        doc["chipName"] = expectedChipName;          // Chip name
+        doc["fileName"] = fwName;
+        doc["hexSize"] = upload_fw.hexSize;           // .hex size
+        doc["eepSize"] = upload_fw.eepSize;           // .eep size
+        doc["chipName"] = upload_fw.on_ext_storage;          // Chip name
 
         
         storage->getUsage();
@@ -436,13 +437,13 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         JsonObject firmwareItem = firmware_list.add<JsonObject>();
 
                         char chipName[MAX_CHIP_NAME];
-                        size_t hexSize, eepSize;
-                        storage->getFirmwareInfo(firmwareList[i], &hexSize, &eepSize, chipName, isFwOnExternal[i]);
-                        firmwareItem["fileName"] = firmwareList[i];   // File name
-                        firmwareItem["hexSize"] = hexSize;            // .hex size
-                        firmwareItem["eepSize"] = eepSize;            // .eep size
-                        firmwareItem["chipName"] = chipName;           // Chip name
-                        firmwareItem["onExt"] = isFwOnExternal[i];
+                        size_t fuseSize, lockSize, hexSize, eepSize;
+                        storage->getFirmwareInfo(firmwareList);
+                        firmwareItem["fileName"] = firmwareList[i].fwName;   // File name
+                        firmwareItem["hexSize"] = firmwareList[i].hexSize;   // .hex size
+                        firmwareItem["eepSize"] = firmwareList[i].eepSize;   // .eep size
+                        firmwareItem["chipName"] = firmwareList[i].chipName; // Chip name
+                        firmwareItem["onExt"] = firmwareList[i].on_ext_storage;
                     }
 
                     storage->getUsage();
@@ -480,7 +481,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         // Get the parameters from the JSON
                         strcpy(selected_fw_name, doc[SELECTED_FIRMWARE]);
                         for (int i=0; i<firmwareCount; i++){
-                            if (strcmp(selected_fw_name, firmwareList[i]) == 0){
+                            if (strcmp(selected_fw_name, firmwareList[i].fwName) == 0){
                                 selected_fw_id = i;
                                 storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
                                 request->send(200);
@@ -498,13 +499,21 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                     // Check if the required parameters exist
                     if (doc["del"].is<String>() && doc[SELECTED_FIRMWARE].is<String>() && doc["onExt"].is<bool>()) {
                         // Get the parameters from the JSON
-                        char deletedFileName[MAX_FIRMWARE_NAME];
                         char selectedFileName[MAX_FIRMWARE_NAME];
                         // Extract the file names from the JSON document
-                        strcpy(deletedFileName, doc["del"]);
                         strcpy(selectedFileName, doc[SELECTED_FIRMWARE]);
-                        storage->deleteFirmware(deletedFileName, doc["onExt"]);
+                        fw_detail delete_fw = {};
+                        strncpy(delete_fw.fwName, doc["del"], MAX_FIRMWARE_NAME+1);
+                        delete_fw.on_ext_storage = doc["onExt"];
+                        storage->deleteFirmware(delete_fw);
+                        firmwareCount --;
                         storage->updateString(SELECTED_FIRMWARE, selectedFileName);
+                        for (int i=0; i<firmwareCount; i++){
+                            if (strcmp(selected_fw_name, firmwareList[i].fwName) == 0){
+                                selected_fw_id = i;
+                                break;
+                            }
+                        }
                         // Prepare the JSON response
                         storage->getUsage();
                         doc.clear();  // Clear the request JSON

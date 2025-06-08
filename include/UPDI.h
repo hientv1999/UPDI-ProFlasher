@@ -31,10 +31,6 @@ enum class UPDI_task {
     WRITE_EEP
 };
 
-extern char selected_fw_name[MAX_FIRMWARE_NAME+1];
-extern char expectedChipName[MAX_CHIP_NAME+1];
-extern size_t hexUsage, eepUsage;
-extern bool cur_fw_on_external;
 extern screenWindow newest_screen;
 extern QueueHandle_t screenQueue;
 
@@ -265,7 +261,7 @@ public:
         : uart(serial), max_baud(baud_rate), storage(storagePtr) {}
 
     
-    UPDI_error program(void (*progress_callback)(const uint8_t stage));
+    UPDI_error program(const fw_detail* fw, void (*progress_callback)(const uint8_t stage));
 };
 
 #endif // UPDI_H

@@ -481,7 +481,7 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
     return true;
 }
 
-UPDI_error UPDI::program(void (*progress_callback)(const uint8_t stage)){
+UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const uint8_t stage)){
     // prepare variables
     if (g_updi.config->flash_pagesize > UPDI_BUFFER_SIZE || g_updi.config->eeprom_pagesize > UPDI_BUFFER_SIZE) return UPDI_error::PAGESIZE_TOO_BIG;
     uint32_t updiDataPointer, pagesize, programmingSize;
@@ -490,7 +490,7 @@ UPDI_error UPDI::program(void (*progress_callback)(const uint8_t stage)){
 
     LOGLN("------------------------------");
     LOG("Firmware ");
-    LOGLN(selected_fw_name);
+    LOGLN(fw->fwName);
     // check UPDI connection
     if (progress_callback != NULL) progress_callback(0);
     LOG(" - Checking UPDI connection...");
@@ -530,9 +530,9 @@ UPDI_error UPDI::program(void (*progress_callback)(const uint8_t stage)){
 
     // check firmware with signature
     LOG(" - Checking signature...");
-    if (strcmp(expectedChipName, g_updi.device->longname) == 0) {
+    if (strcmp(fw->chipName, g_updi.device->longname) == 0) {
       LOG("Failed!");
-      LOGF("This chip is %s. The firmware is for %s", g_updi.device->longname, expectedChipName);
+      LOGF("This chip is %s. The firmware is for %s", g_updi.device->longname, fw->chipName);
       return UPDI_error::MISMATCHED_SIGNATURE;
     }
     LOGLN("OK!");
@@ -590,14 +590,14 @@ UPDI_error UPDI::program(void (*progress_callback)(const uint8_t stage)){
     // write hex
     pagesize = g_updi.config->flash_pagesize;
     bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
-    programmingSize = min(g_updi.config->flash_size, (uint32_t)hexUsage);
+    programmingSize = min(g_updi.config->flash_size, (uint32_t)fw->hexSize);
     updiDataPointer = 0;
     bufferSize = 0;
     bufferReadPointer = 0;
     LOG(" - Writing hex to chip...");
     while (updiDataPointer < programmingSize) {
         if (bufferReadPointer + pagesize > bufferSize){
-            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(selected_fw_name) + "/" + String(HEX_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, cur_fw_on_external)) return UPDI_error::CORRUPTED_FILE;
+            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)) return UPDI_error::CORRUPTED_FILE;
             bufferReadPointer = 0;
         }
         for (size_t i = 0; i < pagesize; i++) {
@@ -620,7 +620,7 @@ UPDI_error UPDI::program(void (*progress_callback)(const uint8_t stage)){
     bufferReadPointer = 0;
     while (updiDataPointer < programmingSize) {
         if (bufferSize - bufferReadPointer < pagesize){
-            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(selected_fw_name) + "/" + String(HEX_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, cur_fw_on_external)) return UPDI_error::CORRUPTED_FILE;
+            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)) return UPDI_error::CORRUPTED_FILE;
             bufferReadPointer = 0;
         }
         if (!updi_run_tasks(UPDI_task::READ_HEX, pageBuffer, g_updi.config->flash_start + updiDataPointer, pagesize)) return UPDI_error::VERIFY_HEX_FAIL;
@@ -640,14 +640,14 @@ UPDI_error UPDI::program(void (*progress_callback)(const uint8_t stage)){
     LOG(" - Writing eeprom to chip...");
     pagesize = g_updi.config->eeprom_pagesize;
     bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
-    programmingSize = min(g_updi.config->eeprom_size, (uint32_t)eepUsage);
+    programmingSize = min(g_updi.config->eeprom_size, (uint32_t)fw->eepSize);
     updiDataPointer = 0;
     bufferSize = 0;
     bufferReadPointer = 0;
     
     while (updiDataPointer < programmingSize) {
         if (bufferReadPointer + pagesize > bufferSize){
-            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(selected_fw_name) + "/" + String(EEP_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, cur_fw_on_external)) return UPDI_error::CORRUPTED_FILE;
+            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)) return UPDI_error::CORRUPTED_FILE;
             bufferReadPointer = 0;
         }
         for (size_t i = 0; i < pagesize; i++) {
@@ -670,7 +670,7 @@ UPDI_error UPDI::program(void (*progress_callback)(const uint8_t stage)){
     bufferReadPointer = 0;
     while (updiDataPointer < programmingSize) {
         if (bufferSize - bufferReadPointer < pagesize){
-            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(selected_fw_name) + "/" + String(EEP_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, cur_fw_on_external)) return UPDI_error::CORRUPTED_FILE;
+            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)) return UPDI_error::CORRUPTED_FILE;
             bufferReadPointer = 0;
         }
         if (!updi_run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_EEPROM_ADDR + updiDataPointer, pagesize)) return UPDI_error::VERIFY_EEP_FAIL;

@@ -85,13 +85,13 @@ void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const 
     }
 }
 
-bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
+bool ELF_parser::generateHexAndEepFiles(fw_detail* fw, const ElfHeader* header){
     uint32_t startAddressHex = 0x00000000; // Starting address for .hex
     uint32_t startAddressEep = 0x00000000; // Starting address for .eep
 
     // Reset global data sizes
-    hexUsage = 0;
-    eepUsage = 0;
+    fw->hexSize = 0;
+    fw->eepSize = 0;
     size_t bufferSize = 0;
     // Array for .hex sections
     const char* hexSections[3] = { ".text", ".rodata", ".data" };
@@ -120,7 +120,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
                     if (!storage->readFileBuffer(currentFolderName, currentElfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize, current_fw_on_sd)) return false;
                     read_amount -= read_chunk;
                     read_idx += read_chunk;
-                    hexUsage += read_chunk;
+                    fw->hexSize += read_chunk;
                     // write the chunk immediately to storage
                     storage->writeChunkFirmwareFile(currentFirmwareName, HEX_FILE, updiBuffer, bufferSize, current_fw_on_sd);
                 }
@@ -131,7 +131,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
     }
 
     LOG("Generated .hex file with size: ");
-    LOG(hexUsage);
+    LOG(fw->hexSize);
     LOGLN(" bytes");
     
     // Second pass: Generate eep data for .eeprom section
@@ -158,7 +158,7 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
                 if (!storage->readFileBuffer(currentFolderName, currentElfFileName, read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize, current_fw_on_sd)) return false;
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
-                eepUsage += read_chunk;
+                fw->eepSize += read_chunk;
                 // write the chunk immediately to storage
                 storage->writeChunkFirmwareFile(currentFirmwareName, EEP_FILE, updiBuffer, bufferSize, current_fw_on_sd);
             }
@@ -168,29 +168,26 @@ bool ELF_parser::generateHexAndEepFiles(const ElfHeader* header){
         
 
     LOG("Generated .eep file with size: ");
-    LOG(eepUsage);
+    LOG(fw->eepSize);
     LOGLN(" bytes");
 
     return true;
 }
 
-void ELF_parser::loadFile(const char* folder, const char* file, const bool fw_on_sd){
+bool ELF_parser::parseELF(fw_detail* fw){
     LOGLN("loading file ...");
     // Copy folder
-    strcpy(currentFolderName, folder);
+    strcpy(currentFolderName, FIRMWARE_FOLDER);
     // Copy firmware name
-    strlcpy(currentFirmwareName, file, sizeof(currentFirmwareName));
-
+    strlcpy(currentFirmwareName, fw->fwName, sizeof(currentFirmwareName));
     snprintf(currentElfFileName, sizeof(currentElfFileName), "%s.elf", currentFirmwareName);
-    current_fw_on_sd = fw_on_sd;
-}
+    current_fw_on_sd = fw->on_ext_storage;
 
-bool ELF_parser::parseELF(){
     ElfHeader header;
     size_t bufferSize = 0;
     if (!storage->readFileBuffer(currentFolderName, currentElfFileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), &bufferSize, current_fw_on_sd)) return false;
     // Check if chip matches expected
-    if (!getSectionBodyUTF8(expectedChipName, &header, ".note.gnu.avr.deviceinfo")) return false;
+    if (!getSectionBodyUTF8(fw->chipName, &header, ".note.gnu.avr.deviceinfo")) return false;
     // Generate hex and eep files
-    return generateHexAndEepFiles(&header);
+    return generateHexAndEepFiles(fw, &header);
 }

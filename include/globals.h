@@ -4,20 +4,16 @@
 #include "config.hpp"
 SPIClass spi = SPIClass(VSPI);
 
-char selected_fw_name[MAX_FIRMWARE_NAME+1] = "";
-byte updiBuffer[UPDI_BUFFER_SIZE];
-char expectedChipName[MAX_CHIP_NAME+1] = "";
 
-size_t hexUsage, eepUsage;
+byte updiBuffer[UPDI_BUFFER_SIZE];
+fw_detail firmwareList[MAX_FIRMWARE_COUNT];
+uint8_t firmwareCount;
+uint8_t selected_fw_id = 0;
+char selected_fw_name[MAX_FIRMWARE_NAME+1] = "";
+
 size_t usedInternal, totalInternal;
 uint64_t usedExternal, totalExternal;
 char external_card_type[10] = "";
-bool cur_fw_on_external = false;
-
-char firmwareList[MAX_FIRMWARE_COUNT][MAX_FIRMWARE_NAME+1];
-bool isFwOnExternal[MAX_FIRMWARE_COUNT];
-uint8_t firmwareCount;
-uint8_t selected_fw_id = 0;
 
 uint8_t upload_perc, update_perc;
 

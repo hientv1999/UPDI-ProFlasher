@@ -102,7 +102,7 @@ void programming_task(void *arg){
   UPDI updi(&Serial2, 225000, storage);
   ON_UPDI();
   vTaskDelay(pdMS_TO_TICKS(100));
-  UPDI_error error_code = updi.program([](const uint8_t stage) { ADD_PROGRAM_SCREEN(stage); });
+  UPDI_error error_code = updi.program(&firmwareList[selected_fw_id] ,[](const uint8_t stage) { ADD_PROGRAM_SCREEN(stage); });
   last_programming_status = (error_code == UPDI_error::SUCCESS);
   ADD_FINISH_SCREEN(static_cast<uint8_t>(error_code));
   if (last_programming_status){
@@ -347,8 +347,18 @@ void screen_task(void *arg){
           screen->showStatusBar();
           if (engineer_mode){
             screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
-            screen->printScrollHorizontalTextInRestrictedArea(expectedChipName , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
-            screen->printScrollHorizontalTextInRestrictedArea((".hex: " + formatWithColons(hexUsage) + " bytes | .epp: " + formatWithColons(eepUsage) + " bytes").c_str() , 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor3);
+            screen->printScrollHorizontalTextInRestrictedArea(firmwareList[selected_fw_id].chipName , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
+            String detailUsage = "";
+            std::vector<String> usageParts;
+            if (firmwareList[selected_fw_id].hexSize > 0) usageParts.push_back("hex: " + formatWithColons(firmwareList[selected_fw_id].hexSize) + " B");
+            if (firmwareList[selected_fw_id].eepSize > 0) usageParts.push_back("eep: " + formatWithColons(firmwareList[selected_fw_id].eepSize) + " B");
+            if (firmwareList[selected_fw_id].fuseSize > 0) usageParts.push_back("fuse: " + formatWithColons(firmwareList[selected_fw_id].fuseSize) + " B");
+            if (firmwareList[selected_fw_id].lockSize > 0) usageParts.push_back("lock: " + formatWithColons(firmwareList[selected_fw_id].lockSize) + " B");
+            for (size_t i = 0; i < usageParts.size(); ++i) {
+              if (i > 0) detailUsage += ", ";
+              detailUsage += usageParts[i];
+            }
+            screen->printScrollHorizontalTextInRestrictedArea(detailUsage.c_str() , 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor3);
           } else {
             screen->printScrollVerticalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           }
@@ -694,42 +704,41 @@ void audio_task(void *arg){
   vTaskDelete(NULL);
 }
 
-void prepareFirmwares(ELF_parser *elf){
+void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
   // read saved firmware files
-  storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
+  storage->listFirmware(firmwareList, &firmwareCount);
   // decode any firmware if they are not, remove any corrupted firmware
   for (int i=0; i<firmwareCount; i++){
-    if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
-    if (storage->isFirmwareExistAndNotDecoded(firmwareList[i], isFwOnExternal[i])){
-      if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+    if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+    if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
+      if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i]);
-      elf->loadFile(FIRMWARE_FOLDER, firmwareList[i], isFwOnExternal[i]);
-      if (!elf->parseELF()){
-        if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+      if (!elf->parseELF(&firmwareList[i])){
+        if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         LOGLN("ELF file data is broken");
-        storage->deleteFirmware(firmwareList[i],  isFwOnExternal[i]);
+        storage->deleteFirmware(firmwareList[i]);
       } else {
-        if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
-        storage->cleanELF(firmwareList[i], isFwOnExternal[i]);
+        if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+        storage->cleanELF(firmwareList[i]);
       }      
     } else {
-      if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
-      if (!storage->isFirmwareExistAndDecoded(firmwareList[i], isFwOnExternal[i])){
-        if (isFwOnExternal[i] && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+      if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+      if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
+        if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         LOGF("Firmware %s data corrupted\n", firmwareList[i]);
-        storage->deleteFirmware(firmwareList[i], isFwOnExternal[i]);
+        storage->deleteFirmware(firmwareList[i]);
         LOGF("Deleted firmware %s\n", firmwareList[i]);
       }
     }
   }
-  storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
+  storage->listFirmware(firmwareList, &firmwareCount);
 }
 
 void getSelectedFirmware(){
   bool fw_valid = false;
   if (storage->getSelectedFileName(selected_fw_name)){
     for (int i=0; i<firmwareCount; i++){
-      if (strcmp(selected_fw_name, firmwareList[i]) == 0){
+      if (strcmp(selected_fw_name, firmwareList[i].fwName) == 0){
         selected_fw_id = i;
         fw_valid = true;
         break;
@@ -739,7 +748,7 @@ void getSelectedFirmware(){
   if (!fw_valid){
     // no firmware hasn't been selected. Choose 1st of the list for now
     selected_fw_id = 0;
-    strcpy(selected_fw_name, firmwareList[0]);
+    strcpy(selected_fw_name, firmwareList[0].fwName);
     storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
   }
 }
@@ -750,17 +759,19 @@ void storage_task(void *arg){
   }
   ADD_SCREEN(screenWindow::BUSY);
   ELF_parser *elf = new ELF_parser(storage);
-  prepareFirmwares(elf);
+  prepareFirmwares(elf, firmwareList);
   // load selected firmware data
   if (firmwareCount > 0){
     getSelectedFirmware();
-    if (storage->isFirmwareExistAndDecoded(selected_fw_name, isFwOnExternal[selected_fw_id])){
+    if (storage->isFirmwareExistAndDecoded(firmwareList[selected_fw_id])){
       LOG("\nOpening file ");
       LOGLN(selected_fw_name);  
-      storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, isFwOnExternal[selected_fw_id]);
-      LOGF("This firmware is for %s\n", expectedChipName);
-      LOGF("Hex size: %d\n", hexUsage);
-      LOGF("Eep size: %d\n\n", eepUsage);
+      storage->getFirmwareInfo(&firmwareList[selected_fw_id]);
+      LOGF("This firmware is for %s\n", firmwareList[selected_fw_id].chipName);
+      if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d\n", firmwareList[selected_fw_id].fuseSize);
+      if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d\n", firmwareList[selected_fw_id].lockSize);
+      if (firmwareList[selected_fw_id].hexSize > 0) LOGF("Hex size: %d\n", firmwareList[selected_fw_id].hexSize);
+      if (firmwareList[selected_fw_id].eepSize > 0) LOGF("Eep size: %d\n\n", firmwareList[selected_fw_id].eepSize);
       device_ready = true;
     }
   }
@@ -792,21 +803,20 @@ void storage_task(void *arg){
     switch (static_cast<storageAction>(storage_notify_value)){
       case storageAction::LOAD_FW:
         storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
-        cur_fw_on_external = isFwOnExternal[selected_fw_id];
-        storage->getFirmwareInfo(selected_fw_name, &hexUsage, &eepUsage, expectedChipName, cur_fw_on_external);
+        storage->getFirmwareInfo(&firmwareList[selected_fw_id]);
       break;
 
       case storageAction::INIT_SD:       
         ADD_SCREEN(screenWindow::BUSY);
         ext_card_status =  storage->initSDcard(false);
-        prepareFirmwares(elf);
+        prepareFirmwares(elf, firmwareList);
         ADD_SCREEN(current_screen_holder);
       break;
 
       case storageAction::DEINIT_SD:
         ADD_SCREEN(screenWindow::BUSY);
         storage->deinitSDcard();
-        storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
+        storage->listFirmware(firmwareList, &firmwareCount);
         getSelectedFirmware();
         ADD_SCREEN(current_screen_holder);
       break;
@@ -815,7 +825,7 @@ void storage_task(void *arg){
         ADD_SCREEN(screenWindow::BUSY);
         storage->deinitSDcard();
         ext_card_status =  storage->initSDcard(true);
-        storage->listFirmware(firmwareList, &firmwareCount, isFwOnExternal);
+        storage->listFirmware(firmwareList, &firmwareCount);
         getSelectedFirmware();
         ADD_SCREEN(current_screen_holder);
       break;
@@ -866,7 +876,7 @@ void endProgCb(void *button_handle, void *usr_data){
           if (switch_fw){
             LOGLN("next firmware");
             selected_fw_id = (selected_fw_id + 1) % firmwareCount;
-            strcpy(selected_fw_name, firmwareList[selected_fw_id]);
+            strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
           } else {
             if (!enter_prog){
               if (current_screen.screen == screenWindow::FINISH_PROGRAM){

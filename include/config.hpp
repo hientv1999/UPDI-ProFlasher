@@ -23,9 +23,11 @@
 #define AUDIO_VOLUME            "Vol"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
-#define HEX_FILE                "hex.txt"
-#define EEP_FILE                "eep.txt"
-#define CHIP_FILE               "chip.txt"
+#define FUSE_FILE               "fuse.bin"
+#define LOCKBIT_FILE            "lock.bin"
+#define HEX_FILE                "hex.bin"
+#define EEP_FILE                "eep.bin"
+#define CHIP_FILE               "chip.bin"
 
 #define PROG_BTN          0
 #define UPDI_EN           2
@@ -156,6 +158,16 @@ enum class ledStatus
   WIFI,       // Yellow
   OFF,        // Black
 };
+
+typedef struct {
+  char fwName[MAX_FIRMWARE_NAME+1] = "";
+  bool on_ext_storage = false;
+  size_t fuseSize = 0;
+  size_t lockSize = 0;
+  size_t hexSize = 0;
+  size_t eepSize = 0;
+  char chipName[MAX_CHIP_NAME+1] = "";
+} fw_detail;
 
 typedef struct {
         screenWindow screen;

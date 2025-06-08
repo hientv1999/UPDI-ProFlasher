@@ -116,7 +116,7 @@ void Storage::deinitSDcard() {
     LOGLN("SD card deinitialized");
 }
 
-void Storage::listFirmware(char fw_list[][MAX_FIRMWARE_NAME + 1], uint8_t* fw_count, bool fw_on_sd[MAX_FIRMWARE_COUNT]) {
+void Storage::listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_count) {
     *fw_count = 0;
 
     auto scanFirmwareFolder = [&](fs::FS &fs, bool is_sd) {
@@ -137,18 +137,18 @@ void Storage::listFirmware(char fw_list[][MAX_FIRMWARE_NAME + 1], uint8_t* fw_co
             const char* name = file.name();
             if (file.isDirectory()) {
                 if (strcmp(name, FIRMWARE_FOLDER) != 0) {
-                    strncpy(fw_list[*fw_count], name, MAX_FIRMWARE_NAME);
-                    fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
-                    fw_on_sd[*fw_count] = is_sd;
+                    strncpy(fwList[*fw_count].fwName, name, MAX_FIRMWARE_NAME);
+                    fwList[*fw_count].fwName[MAX_FIRMWARE_NAME] = '\0';
+                    fwList[*fw_count].on_ext_storage = is_sd;
                     (*fw_count)++;
                 }
             } else {
                 String filename(name);
                 if (filename.endsWith(".elf")) {
                     filename = filename.substring(filename.lastIndexOf("/") + 1, filename.length() - 4); // strip path and ".elf"
-                    strncpy(fw_list[*fw_count], filename.c_str(), MAX_FIRMWARE_NAME);
-                    fw_list[*fw_count][MAX_FIRMWARE_NAME] = '\0';
-                    fw_on_sd[*fw_count] = is_sd;
+                    strncpy(fwList[*fw_count].fwName, filename.c_str(), MAX_FIRMWARE_NAME);
+                    fwList[*fw_count].fwName[MAX_FIRMWARE_NAME] = '\0';
+                    fwList[*fw_count].on_ext_storage = is_sd;
                     (*fw_count)++;
                 }
             }
@@ -209,13 +209,13 @@ void Storage::updateString(const char* key, const char* val){
     preferences.putString(SELECTED_FIRMWARE, val);
 }
 
-bool Storage::deleteFirmware(const char* fileName, const bool fw_on_sd) {
+bool Storage::deleteFirmware(const fw_detail fw) {
     char fullPath[MAX_FIRMWARE_NAME + 5];
-    snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fileName);
+    snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fw.fwName);
     char elfPath[MAX_FIRMWARE_NAME + 20];
-    snprintf(elfPath, sizeof(elfPath), "/%s/%s.elf", FIRMWARE_FOLDER, fileName);
+    snprintf(elfPath, sizeof(elfPath), "/%s/%s.elf", FIRMWARE_FOLDER, fw.fwName);
 
-    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+    fs::FS &fs = fw.on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
 
     fs.remove(elfPath);
     LOGF("Deleting file %s\n", elfPath);
@@ -246,9 +246,9 @@ bool Storage::deleteFirmware(const char* fileName, const bool fw_on_sd) {
     return true;
 }
 
-bool Storage::isFirmwareExistAndDecoded(const char* fileName, const bool fw_on_sd) {
+bool Storage::isFirmwareExistAndDecoded(const fw_detail fw) {
     char folderPath[MAX_FIRMWARE_NAME+20];
-    snprintf(folderPath, sizeof(folderPath), "/firmware/%s/", fileName);
+    snprintf(folderPath, sizeof(folderPath), "/firmware/%s/", fw.fwName);
 
     char hexFile[MAX_FIRMWARE_NAME+30];
     char eepFile[MAX_FIRMWARE_NAME+30];
@@ -258,53 +258,56 @@ bool Storage::isFirmwareExistAndDecoded(const char* fileName, const bool fw_on_s
     snprintf(eepFile, sizeof(eepFile), "%s%s", folderPath, EEP_FILE);
     snprintf(chipFile, sizeof(chipFile), "%s%s", folderPath, CHIP_FILE);
 
-    if (!fileExistsAndNonEmpty(hexFile, fw_on_sd)) {
+    if (!fileExistsAndNonEmpty(hexFile, fw.on_ext_storage)) {
         return false;
     }
 
-    if (!fileExistsAndNonEmpty(eepFile, fw_on_sd)) {
+    if (!fileExistsAndNonEmpty(eepFile, fw.on_ext_storage)) {
         return false;
     }
 
-    if (!fileExistsAndNonEmpty(chipFile, fw_on_sd)) {
+    if (!fileExistsAndNonEmpty(chipFile, fw.on_ext_storage)) {
         return false;
     }
 
     return true;
 }
 
-bool Storage::isFirmwareExistAndNotDecoded(const char* fileName, const bool fw_on_sd) {
+bool Storage::isFirmwareExistAndNotDecoded(const fw_detail fw) {
     char elfFile[MAX_FIRMWARE_NAME + 20];
-    snprintf(elfFile, sizeof(elfFile), "/firmware/%s.elf", fileName);
-    return fileExistsAndNonEmpty(elfFile, fw_on_sd);
+    snprintf(elfFile, sizeof(elfFile), "/firmware/%s.elf", fw.fwName);
+    return fileExistsAndNonEmpty(elfFile, fw.on_ext_storage);
 }
 
-void Storage::getFirmwareInfo(const char* fileName, size_t* hexSize, size_t* eepSize, char* chipName, const bool fw_on_sd) {
-    *hexSize = 0;
-    *eepSize = 0;
-    chipName[0] = '\0';
+void Storage::getFirmwareInfo(fw_detail* fw) {
+    fw->fuseSize = 0;
+    fw->lockSize = 0;
+    fw->hexSize = 0;
+    fw->eepSize = 0;
+    fw->chipName[0] = '\0';
 
-    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+    fs::FS &fs = fw->on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
     char path[MAX_FIRMWARE_NAME + 30];
 
     auto getFileSize = [&](const char* filename, size_t* sizeOut) {
-        snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, filename);
+        snprintf(path, sizeof(path), "/firmware/%s/%s", fw->fwName, filename);
         File f = fs.open(path, FILE_READ);
         if (f && f.available()) {
             *sizeOut = f.size();
         }
         f.close();
     };
+    getFileSize(FUSE_FILE, &(fw->fuseSize));
+    getFileSize(LOCKBIT_FILE, &(fw->lockSize));
+    getFileSize(HEX_FILE, &(fw->hexSize));
+    getFileSize(EEP_FILE, &(fw->eepSize));
 
-    getFileSize(HEX_FILE, hexSize);
-    getFileSize(EEP_FILE, eepSize);
-
-    // CHIP_FILE
-    snprintf(path, sizeof(path), "/firmware/%s/%s", fileName, CHIP_FILE);
+    // chip file
+    snprintf(path, sizeof(path), "/firmware/%s/%s", fw->fwName, CHIP_FILE);
     File chipFile = fs.open(path, FILE_READ);
     if (chipFile) {
-        size_t len = chipFile.readBytes(chipName, MAX_CHIP_NAME - 1);
-        chipName[len] = '\0'; // Ensure null-termination
+        size_t len = chipFile.readBytes(fw->chipName, MAX_CHIP_NAME - 1);
+        fw->chipName[len] = '\0'; // Ensure null-termination
         chipFile.close();
     }
 }
@@ -419,18 +422,18 @@ void Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, siz
     file.close();
 }
 
-void Storage::cleanELF(const char* firmwareName, const bool fw_on_sd) {
-    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+void Storage::cleanELF(const fw_detail fw) {
+    fs::FS &fs = fw.on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
 
     char chipPath[MAX_FIRMWARE_NAME + 30];
     char elfPath[MAX_FIRMWARE_NAME + 30];
 
-    snprintf(chipPath, sizeof(chipPath), "/%s/%s/%s", FIRMWARE_FOLDER, firmwareName, CHIP_FILE);
-    snprintf(elfPath, sizeof(elfPath), "/%s/%s.elf", FIRMWARE_FOLDER, firmwareName);
+    snprintf(chipPath, sizeof(chipPath), "/%s/%s/%s", FIRMWARE_FOLDER, fw.fwName, CHIP_FILE);
+    snprintf(elfPath, sizeof(elfPath), "/%s/%s.elf", FIRMWARE_FOLDER, fw.fwName);
 
     File chipFile = fs.open(chipPath, FILE_WRITE);
     if (chipFile) {
-        chipFile.print(expectedChipName);
+        chipFile.print(fw.chipName);
         chipFile.close();
     } else {
         LOGLN("Failed to open chip file for writing");

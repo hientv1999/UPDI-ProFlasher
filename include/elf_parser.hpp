@@ -5,9 +5,6 @@
 #include "storage.hpp"
 
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
-extern size_t hexUsage;
-extern size_t eepUsage;
-extern char expectedChipName[MAX_CHIP_NAME+1];
 
 struct ElfHeader {
     unsigned char e_ident[16];
@@ -47,14 +44,13 @@ class ELF_parser{
         static bool current_fw_on_sd;
         bool getSectionBodyUTF8(char* value, const ElfHeader* header, const char* targetSectionName);
         void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
-        bool generateHexAndEepFiles(const ElfHeader* header);
+        bool generateHexAndEepFiles(fw_detail* fw, const ElfHeader* header);
         static Storage* storage;
     public:
         explicit ELF_parser(Storage* storagePtr){
             ELF_parser::storage = storagePtr;
         };
-        void loadFile(const char* folder, const char* file, const bool fw_on_sd);
-        bool parseELF();
+        bool parseELF(fw_detail* fw);
 };
 
 #endif
