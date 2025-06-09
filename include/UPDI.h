@@ -174,7 +174,7 @@ extern QueueHandle_t screenQueue;
 /*! Detailed info about chip */
 typedef struct {
   uint16_t signature; ///< all signatures begin with 0x1E and then 2 bytes
-  char shortname[8];  ///< smol name
+  char shortname[8];  ///< short name
   char longname[16];  ///< long name
   uint8_t config;     ///< config byte
 } DeviceIdentification;

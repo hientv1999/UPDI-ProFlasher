@@ -704,12 +704,18 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
         if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(LOCKBIT_FILE)).c_str(), updiDataPointer, fw->lockSize, updiBuffer, &bufferSize, fw->on_ext_storage)) return UPDI_error::WRITE_LOCKBIT_FAIL;
         if (updiBuffer[0] != 0xC5){
             // lock device
-            
+            if (!updi_wait_flash_ready()) return UPDI_error::WRITE_LOCKBIT_FAIL;
+            uint8_t data = AVR_FUSE_LOCK & 0xff;
+            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRL, &data, 1)) return UPDI_error::WRITE_LOCKBIT_FAIL;
+            data = AVR_FUSE_LOCK >> 8;
+            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRH, &data, 1)) return UPDI_error::WRITE_LOCKBIT_FAIL;
+            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_DATAL, &updiBuffer[0], 1))
+            data = UPDI_NVMCTRL_CTRLA_UPDI_WRITE_FUSE;
+            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_CTRLA, &data, 1)) return UPDI_error::WRITE_LOCKBIT_FAIL;
         }
         LOGLN("OK!");
     }
     
-
     LOG("\nTook (ms): "); 
     LOGLN(xTaskGetTickCount()-stamp);
     return UPDI_error::SUCCESS;
