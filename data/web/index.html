@@ -17,7 +17,7 @@
     </script>
 </head>
 
-<body>
+<body style="visibility: hidden;">
 
   <header style="display: flex; justify-content: space-between; align-items: center;">
     <!-- Logo aligned to the left -->
@@ -260,13 +260,6 @@
     </div>
   </div>
 
-  <script>
-    // Delay JS load after CSS to avoid simultaneous requests
-    setTimeout(() => {
-      const script = document.createElement('script');
-      script.src = 'scripts.min.js';
-      document.body.appendChild(script);
-    }, 1000); // Load JS after 1 second
-  </script>
+  <script src="scripts.min.js"></script>
 </body>
 </html>

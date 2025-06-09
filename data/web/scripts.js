@@ -175,6 +175,7 @@ function fetchInitialData() {
     xhr.open('POST', '/action', true);
     xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
     xhr.onload = () => {
+        document.body.style.visibility = 'visible';
         if (xhr.status === 200) {
             const response = JSON.parse(xhr.responseText);
             const paramMap = {
@@ -968,16 +969,5 @@ let ext_storage_msg = [
 ];
 
 // Call the function to fetch initial data when the page loads
-function onReady(fn) {
-  if (document.readyState === "complete" || document.readyState === "interactive") {
-    // DOM is already ready
-    fn();
-  } else {
-    // Wait for DOM to load
-    document.addEventListener("DOMContentLoaded", fn);
-  }
-}
-
-onReady(fetchInitialData);
-
+window.addEventListener('load', fetchInitialData);
 
