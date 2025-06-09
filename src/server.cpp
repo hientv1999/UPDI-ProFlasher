@@ -56,6 +56,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             return;  // Exit immediately to stop further processing
         } 
         strcpy(upload_fw.fwName, fwName.c_str());
+        upload_fw.fwName[fwName.length()] = '\0';
         bool isUnique = storage->isFirmwareNameUnique(upload_fw.fwName);
         if (!isUnique) {
             // If the file already exists, send an error response
@@ -127,9 +128,11 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = fwName;
-        doc["hexSize"] = upload_fw.hexSize;           // .hex size
-        doc["eepSize"] = upload_fw.eepSize;           // .eep size
-        doc["chipName"] = upload_fw.on_ext_storage;          // Chip name
+        doc["hexSize"] = upload_fw.hexSize;           
+        doc["eepSize"] = upload_fw.eepSize;           
+        doc["fuseSize"] = upload_fw.fuseSize;
+        doc["lockSize"] = upload_fw.lockSize;
+        doc["chipName"] = upload_fw.chipName;          
 
         
         storage->getUsage();
@@ -437,11 +440,12 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         JsonObject firmwareItem = firmware_list.add<JsonObject>();
 
                         char chipName[MAX_CHIP_NAME];
-                        size_t fuseSize, lockSize, hexSize, eepSize;
                         storage->getFirmwareInfo(firmwareList);
                         firmwareItem["fileName"] = firmwareList[i].fwName;   // File name
                         firmwareItem["hexSize"] = firmwareList[i].hexSize;   // .hex size
                         firmwareItem["eepSize"] = firmwareList[i].eepSize;   // .eep size
+                        firmwareItem["fuseSize"] = firmwareList[i].fuseSize;
+                        firmwareItem["lockSize"] = firmwareList[i].lockSize;
                         firmwareItem["chipName"] = firmwareList[i].chipName; // Chip name
                         firmwareItem["onExt"] = firmwareList[i].on_ext_storage;
                     }
@@ -479,10 +483,10 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                     // Check if the required parameters exist
                     if (doc[SELECTED_FIRMWARE].is<String>()) {
                         // Get the parameters from the JSON
-                        strcpy(selected_fw_name, doc[SELECTED_FIRMWARE]);
                         for (int i=0; i<firmwareCount; i++){
-                            if (strcmp(selected_fw_name, firmwareList[i].fwName) == 0){
+                            if (strcmp(doc[SELECTED_FIRMWARE], firmwareList[i].fwName) == 0){
                                 selected_fw_id = i;
+                                strcpy(selected_fw_name, doc[SELECTED_FIRMWARE]);
                                 storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
                                 request->send(200);
                                 return;

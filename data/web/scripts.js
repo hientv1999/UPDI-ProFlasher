@@ -47,14 +47,7 @@ function updateTable(fileDataArray, selectedFile) {
 
     // Loop through the provided file data array to populate the table
     fileDataArray.forEach(fileData => {
-        addFileToTable(
-            fileData.fileName,  // File name
-            fileData.hexSize,   // .hex size
-            fileData.eepSize,   // .eep size
-            fileData.chipName,  // Chip name
-            fileData.onExt         // is in onExt card
-        );
-
+        addFileToTable(fileData);
         // Store the correct tbody for highlighting later
         if (fileData.fileName === selectedFile) {
             selectedRowParent = fileData.onExt ? fileListExternal : fileListInternal;
@@ -76,6 +69,8 @@ function updateTable(fileDataArray, selectedFile) {
                 selectFile(row);
             }
         });
+    } else {
+        document.querySelector('nav a[onclick*="internal-storage"]').click();
     }
 }
 
@@ -94,8 +89,8 @@ function removePendingRow(external_storage) {
     }
 }
 
-function addFileToTable(fileName, hexValue, eepValue, chipName, external_storage) {
-    const fileList = document.getElementById(external_storage ? 'fileListExternal' : 'fileListInternal');
+function addFileToTable(fileData) {
+    const fileList = document.getElementById(fileData.onExt ? 'fileListExternal' : 'fileListInternal');
     const newRow = document.createElement('tr');
     newRow.onclick = () => sendSelectFile(newRow);
 
@@ -104,20 +99,34 @@ function addFileToTable(fileName, hexValue, eepValue, chipName, external_storage
         cell.innerHTML = isLoading ? '<div class="spinner"></div>' : content;
         newRow.appendChild(cell);
     };
-    // File name
-    appendCell(fileName);
-    // Hex size
-    appendCell(hexValue === null ? '' : `${formatBytes(hexValue)} Bytes`, hexValue === null);
-    // EEP size
-    appendCell(eepValue === null ? '' : `${formatBytes(eepValue)} Bytes`, eepValue === null);
-    // Chip name
-    appendCell(chipName ?? '', chipName === null);
-    // Delete icon
+
+    appendCell(fileData.fileName);
+
+    const maybeAppendSizeCell = (size) => {
+        if (size === null) {
+            appendCell('', true);
+        } else {
+            if (size === 0){
+                appendCell('');
+            } else {
+                appendCell(`${formatBytes(size)} Bytes`);
+            }
+        }
+    };
+
+    maybeAppendSizeCell(fileData.hexSize);   // Flash
+    maybeAppendSizeCell(fileData.eepSize);   // EEPROM
+    maybeAppendSizeCell(fileData.fuseSize);  // Fuse
+    maybeAppendSizeCell(fileData.lockSize);  // Lockbit
+
+    appendCell(fileData.chipName ?? '', fileData.chipName === null);
+
     const deleteCell = document.createElement('td');
     deleteCell.className = "delete-icon";
     deleteCell.innerHTML = "🗑️";
-    deleteCell.onclick = event => deleteFile(event, fileName, external_storage);
+    deleteCell.onclick = event => deleteFile(event, fileData.fileName, fileData.onExt);
     newRow.appendChild(deleteCell);
+
     fileList.appendChild(newRow);
 }
 
@@ -245,7 +254,7 @@ function sendSelectFile(row) {
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
-        action: 2,
+        type: 2,
         sel: selectedFileName  // Use the selected file name from the row
     }));
 }
@@ -323,7 +332,7 @@ function deleteFile(event, fileName, external_storage) {
         };
 
         xhr.send(JSON.stringify({
-            action: 3,
+            type: 3,
             del: fileName,
             sel: selectedFileName,
             onExt: external_storage
@@ -476,7 +485,15 @@ function processFile(file, external_storage) {
     formData.append('file', file);
 
     // Add the file details to the table
-    addFileToTable(file.name, null, null, null, external_storage);
+    addFileToTable({
+        fileName: file.name,
+        hexSize: null, 
+        eepSize: null, 
+        fuseSize: null,
+        lockSize: null,
+        chipName: null,
+        onExt: external_storage
+    });
     // Proceed to upload the file
     uploadFile(formData, external_storage);
 }
@@ -492,7 +509,15 @@ function uploadFile(formData, external_storage) {
             const response = JSON.parse(xhr.responseText);
             removePendingRow(external_storage);
             if (response.error === undefined){
-                addFileToTable(response.fileName, response.hexSize, response.eepSize, response.chipName, external_storage);
+                addFileToTable({
+                    fileName: response.fileName,
+                    hexSize: response.hexSize,
+                    eepSize: response.eepSize,
+                    fuseSize: response.fuseSize,
+                    lockSize: response.lockSize,
+                    chipName: response.chipName,
+                    onExt: external_storage
+                });
                 // Update the storage usage bar based on the response
                 updateUsageBar('Internal', response.usedInt, response.totalInt);
                 if (extPlug && (extStorageStatus == 0)){

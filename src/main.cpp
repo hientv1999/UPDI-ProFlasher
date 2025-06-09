@@ -708,23 +708,18 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
   // read saved firmware files
   storage->listFirmware(firmwareList, &firmwareCount);
   // decode any firmware if they are not, remove any corrupted firmware
-  for (int i=0; i<firmwareCount; i++){
-    if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
+  for (uint8_t i=0; i<firmwareCount; i++){
+    if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) continue; // sd card is removed while reading data, can terminate now
     if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
-      if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i].fwName);
       if (!elf->parseELF(&firmwareList[i])){
-        if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         LOGLN("ELF file data is broken");
         storage->deleteFirmware(firmwareList[i]);
       } else {
-        if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         storage->cleanELF(firmwareList[i]);
       }      
     } else {
-      if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
-        if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) break; // sd card is removed while reading data, can terminate now
         LOGF("Firmware %s data corrupted\n", firmwareList[i].fwName);
         storage->deleteFirmware(firmwareList[i]);
         LOGF("Deleted firmware %s\n", firmwareList[i]);
@@ -732,6 +727,9 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
     }
   }
   storage->listFirmware(firmwareList, &firmwareCount);
+  for (uint8_t i=0; i<firmwareCount; i++){
+    storage->getFirmwareInfo(&firmwareList[i]);
+  }
 }
 
 void getSelectedFirmware(){
@@ -764,9 +762,7 @@ void storage_task(void *arg){
   if (firmwareCount > 0){
     getSelectedFirmware();
     if (storage->isFirmwareExistAndDecoded(firmwareList[selected_fw_id])){
-      LOG("\nOpening file ");
-      LOGLN(selected_fw_name);  
-      storage->getFirmwareInfo(&firmwareList[selected_fw_id]);
+      LOGF("\nOpening file %s\n", selected_fw_name);
       LOGF("This firmware is for %s\n", firmwareList[selected_fw_id].chipName);
       if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d B\n", firmwareList[selected_fw_id].fuseSize);
       if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d B\n", firmwareList[selected_fw_id].lockSize);
@@ -803,7 +799,6 @@ void storage_task(void *arg){
     switch (static_cast<storageAction>(storage_notify_value)){
       case storageAction::LOAD_FW:
         storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
-        storage->getFirmwareInfo(&firmwareList[selected_fw_id]);
       break;
 
       case storageAction::INIT_SD:       

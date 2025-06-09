@@ -23,15 +23,11 @@ bool ELF_parser::getSectionBodyUTF8(char* value, const ElfHeader* header, const 
         if (!storage->readFileBuffer(currentFolderName, currentElfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(sectionName), &bufferSize, current_fw_on_sd)) return false;
         
         if (strcmp(targetSectionName, sectionName) == 0) {
-            char data[MAX_CHIP_NAME+1];
-            size_t dataSize = (section.sh_size < MAX_CHIP_NAME) ? section.sh_size : MAX_CHIP_NAME;
-
-            if (!storage->readFileBuffer(currentFolderName, currentElfFileName, section.sh_offset, dataSize, reinterpret_cast<uint8_t*>(data), &bufferSize, current_fw_on_sd)) return false;
-
+            if (!storage->readFileBuffer(currentFolderName, currentElfFileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize, current_fw_on_sd)) return false;
             size_t len = 0;
             for (size_t j = 1; j < bufferSize - 1; ++j) {
-                unsigned char byte = data[j];
-                if (byte != 0 && (data[j - 1] != 0 || data[j + 1] != 0)) {
+                unsigned char byte = updiBuffer[j];
+                if (byte != 0 && (updiBuffer[j - 1] != 0 || updiBuffer[j + 1] != 0)) {
                     if (len < MAX_SECTION_NAME - 1) {
                         value[len++] = static_cast<char>(byte);
                     } else {
@@ -139,38 +135,23 @@ bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header
 
     // Generate .hex file from multiple sections
     const char* hexSections[] = { ".text", ".rodata", ".data" };
-    for (const char* sectionName : hexSections) {
-        if (!extractSectionAndWriteToFile(sectionName, HEX_FILE, &fw->hexSize, header)) {
-            fw->hexSize = 0;
-            storage->deleteBinaryFile(currentFirmwareName, HEX_FILE, current_fw_on_sd);
-            break;
-        }
-    }
+    for (const char* sectionName : hexSections) extractSectionAndWriteToFile(sectionName, HEX_FILE, &fw->hexSize, header);
     if (fw->hexSize > 0) {
         LOGF("Generated hex file with size: %zu B\n", fw->hexSize);
     }
 
     // Try generating .eep file
-    if (!extractSectionAndWriteToFile(".eeprom", EEP_FILE, &fw->eepSize, header)) {
-        fw->eepSize = 0;
-        storage->deleteBinaryFile(currentFirmwareName, EEP_FILE, current_fw_on_sd);
-    } else {
+    if (extractSectionAndWriteToFile(".eeprom", EEP_FILE, &fw->eepSize, header)) {
         LOGF("Generated eep file with size: %zu B\n", fw->eepSize);
-    }
+    } 
 
     // Try generating .fuse file
-    if (!extractSectionAndWriteToFile(".fuse", FUSE_FILE, &fw->fuseSize, header)) {
-        fw->fuseSize = 0;
-        storage->deleteBinaryFile(currentFirmwareName, FUSE_FILE, current_fw_on_sd);
-    } else {
+    if (extractSectionAndWriteToFile(".fuse", FUSE_FILE, &fw->fuseSize, header)) {
         LOGF("Generated fuse file with size: %zu B\n", fw->fuseSize);
     }
 
     // Try generating .lock file
-    if (!extractSectionAndWriteToFile(".lock", LOCKBIT_FILE, &fw->lockSize, header)) {
-        fw->lockSize = 0;
-        storage->deleteBinaryFile(currentFirmwareName, LOCKBIT_FILE, current_fw_on_sd);
-    } else {
+    if (extractSectionAndWriteToFile(".lock", LOCKBIT_FILE, &fw->lockSize, header)) {
         LOGF("Generated lock file with size: %zu B\n", fw->lockSize);
     }
 

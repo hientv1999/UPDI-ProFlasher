@@ -149,5 +149,6 @@ for root, dirs, files in os.walk(base_dir):
     for name in files:
         if name.lower().endswith('.elf'):
             basename, _ = os.path.splitext(name)
+            print("-" * 50)
             print("Processing ELF file:", basename)
             compress_ELF(basename)
