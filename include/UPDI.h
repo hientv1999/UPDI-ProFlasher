@@ -192,7 +192,7 @@ typedef struct {
 typedef struct {
   uint32_t flash_start;     ///< Flash mem offset start (e.g. 0x8000)
   uint32_t flash_size;      ///< Flash size in bytes
-  uint8_t flash_pagesize;   ///< Page size in bytes
+  uint16_t flash_pagesize;   ///< Page size in bytes
   uint32_t eeprom_size;     ///< EEPROM size in bytes
   uint32_t eeprom_pagesize; ///< EEPROM page in bytes
 } DeviceConfiguration;
@@ -249,7 +249,7 @@ private:
     bool updi_write_nvm(uint32_t address, uint8_t *data,uint32_t len, uint8_t command, bool use_word_acess);
 
     void updi_set_repeat(uint16_t repeats);
-    void updi_reset();
+    void updi_force_reset();
     bool updi_apply_reset();
     bool updi_init();
     bool updi_enter_NVMprogmode();

@@ -35,9 +35,12 @@ DeviceIdentification g_updi_devices[] = {
 
 DeviceConfiguration g_device_configs[] = {
     // flash address, flash size, flash page size, eeprom size, eeprom page size
-    {0x8000, 2 * 1024, 64, 64, 32},    {0x8000, 4 * 1024, 64, 128, 32},
-    {0x8000, 8 * 1024, 64, 128, 32},   {0x8000, 16 * 1024, 64, 256, 32},
-    {0x4000, 32 * 1024, 128, 256, 64}, {0x8000, 32 * 1024, 128, 256, 64},
+    {0x8000, 2 * 1024, 64, 64, 32},    
+    {0x8000, 4 * 1024, 64, 128, 32},
+    {0x8000, 8 * 1024, 64, 128, 32},   
+    {0x8000, 16 * 1024, 64, 256, 32},
+    {0x4000, 32 * 1024, 128, 256, 64}, 
+    {0x8000, 32 * 1024, 128, 256, 64},
     {0x4000, 48 * 1024, 128, 256, 64}};
 
 int UPDI::updi_serial_read_wait() {
@@ -242,7 +245,7 @@ bool UPDI::updi_write_nvm(uint32_t address, uint8_t *data, uint32_t len, uint8_t
     return updi_store_byte(AVR_NVM_ADDRESS + UPDI_NVMCTRL_CTRLA, command);
 }
 
-void UPDI::updi_reset(){
+void UPDI::updi_force_reset(){
     while (uart->available()) uart->read(); // flush anything
     // slow down baud
     if (max_baud > 450000){
@@ -274,7 +277,6 @@ void UPDI::updi_reset(){
     while (uart->available()) uart->read(); // flush anything
     // reset original baud
     uart->begin(max_baud, SERIAL_8E2);
-    LOGLN("UPDI device forced reset");
 }
 
 bool UPDI::updi_apply_reset(){
@@ -301,9 +303,10 @@ bool UPDI::updi_init() {
         udpi_store_ctrl_stat(UPDI_ASI_CTRLA, 0x1); // set 16mhz for 0.3-0.9Mbps
     } else if (max_baud > 225000){
         udpi_store_ctrl_stat(UPDI_ASI_CTRLA, 0x2); // set 16mhz for 0.15-0.45Mbps
-    } 
+    } else {
+        udpi_store_ctrl_stat(UPDI_ASI_CTRLA, 0x3); // set 16mhz for 0.075-0.225Mbps
+    }
     uart->begin(max_baud, SERIAL_8E2); // reset baud to max
-    if (!updi_check()) updi_reset();
     return updi_check();
 }
 
@@ -483,7 +486,10 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     if (progress_callback != NULL) progress_callback(0);
     LOG(" - Checking UPDI connection...");
     TickType_t stamp = xTaskGetTickCount();
-    if (!updi_init()) return UPDI_error::NO_RESPONSE; 
+    if (!updi_init()){
+        updi_force_reset();
+        if (!updi_init()) return UPDI_error::NO_RESPONSE; 
+    }
     // erase chip if it is locked
     if (is_locked()){
         chip_erase = true;
