@@ -249,13 +249,16 @@ private:
     bool updi_write_nvm(uint32_t address, uint8_t *data,uint32_t len, uint8_t command, bool use_word_acess);
 
     void updi_set_repeat(uint16_t repeats);
-    bool updi_check();
-    void updi_device_force_reset();
+    void updi_reset();
     bool updi_apply_reset();
     bool updi_init();
-    bool updi_enter_progmode();
+    bool updi_enter_NVMprogmode();
     bool updi_wait_flash_ready();
-    
+    #define updi_check() (updi_load_ctrl_stat(UPDI_CS_STATUSA) != 0)
+    #define is_in_NVMprogmode() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_NVMPROG))
+    #define is_in_UROWprogmode() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_UROWPROG))
+    #define is_in_reset() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_RSTSYS))
+    #define is_locked() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_LOCKSTATUS))
     bool updi_run_tasks(UPDI_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
 public:
     explicit UPDI(HardwareSerial *serial, uint32_t baud_rate, Storage* storagePtr)
