@@ -75,9 +75,13 @@ bool UPDI::updi_serial_send(uint8_t *data, uint16_t size) {
 
 bool UPDI::updi_serial_send_receive(uint8_t *data, uint16_t size, uint8_t *buff, uint32_t len) {
     int b;
-
-    if (updi_serial_send(data, size)) 
-    return false;
+    if (!updi_serial_send(data, size)) return false;
+    for (uint32_t count = 0; count < len; count++) {
+        b = updi_serial_read_wait(); // wait for data
+        buff[count] = b;
+        if (b == -1) return false;
+    }
+    return true;
 }
 
 bool UPDI::udpi_store_ctrl_stat(uint8_t address, uint8_t value) {
@@ -248,7 +252,6 @@ bool UPDI::updi_force_reset(){
         reduced_baud = 75000;
         delay_ms = 26;
     }
-    while (uart->available()) uart->read(); // flush anything
     // slow down baud
     uart->begin(reduced_baud, SERIAL_8E2);
     // double break
@@ -256,8 +259,8 @@ bool UPDI::updi_force_reset(){
     for (int i = 0; i < 2; ++i) {
         if (!updi_serial_send(&data, 1)) return false;
         vTaskDelay(pdMS_TO_TICKS(delay_ms));
-        while (uart->available()) uart->read(); // flush anything
     }
+    while (uart->available()) uart->read(); // flush anything
     // reset original baud
     uart->begin(max_baud, SERIAL_8E2);
 }

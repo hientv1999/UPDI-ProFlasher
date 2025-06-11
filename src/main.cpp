@@ -105,7 +105,7 @@ void programming_task(void *arg){
   UPDI_error error_code = updi.program(&firmwareList[selected_fw_id] ,[](const uint8_t stage){ADD_PROGRAM_SCREEN(stage);});
   last_programming_status = (error_code == UPDI_error::SUCCESS);
   ADD_FINISH_SCREEN(static_cast<uint8_t>(error_code));
-  enter_prog = false;
+  
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
@@ -115,7 +115,7 @@ void programming_task(void *arg){
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
   }
   // OFF_UPDI();
-  
+  enter_prog = false;
   vTaskDelete(NULL);
 }
 
