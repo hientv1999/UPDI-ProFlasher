@@ -215,7 +215,7 @@ typedef struct {
 
 typedef struct {
   DeviceIdentification *device; ///< Device info
-  DeviceConfiguration *config;  ///< devince config
+  DeviceConfiguration *config;  ///< device config
   DeviceDetails details;        ///< this is data read from device
   uint8_t fuses[AVR_NUM_FUSES]; ///< Fuse memory
 } UPDIData;
@@ -236,7 +236,7 @@ private:
     bool updi_store_byte(uint16_t address, uint8_t value);
     bool updi_set_pointer(uint16_t address);
     bool updi_store_byte_to_pointer_inc(uint8_t *data, uint32_t size);
-    void updi_store_word_to_pointer_inc(uint8_t *data, uint32_t size);
+    bool updi_store_word_to_pointer_inc(uint8_t *data, uint32_t size);
 
     uint8_t updi_load_ctrl_stat(uint8_t address);
     uint8_t updi_load_byte(uint16_t address);
@@ -248,8 +248,8 @@ private:
     bool updi_write_data_words(uint32_t address, uint8_t *data, uint32_t numwords);
     bool updi_write_nvm(uint32_t address, uint8_t *data,uint32_t len, uint8_t command, bool use_word_acess);
 
-    void updi_set_repeat(uint16_t repeats);
-    void updi_force_reset();
+    bool updi_set_repeat(uint16_t repeats);
+    bool updi_force_reset();
     bool updi_apply_reset();
     bool updi_init();
     bool updi_enter_NVMprogmode();

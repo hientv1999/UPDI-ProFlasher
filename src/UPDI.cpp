@@ -57,7 +57,6 @@ int UPDI::updi_serial_read_wait() {
 }
 
 bool UPDI::updi_serial_send(uint8_t *data, uint16_t size) {
-    int b;
     // flush output and input
     uart->flush();
     while (uart->available()) uart->read();
@@ -67,8 +66,7 @@ bool UPDI::updi_serial_send(uint8_t *data, uint16_t size) {
     // check echo
     uint16_t count = 0;
     for (uint16_t i = 0; i < size; i++) {
-        b = updi_serial_read_wait(); // wait for data
-        if (b != data[i]) return false;
+        if (updi_serial_read_wait() != data[i]) return false;
         count++;
     }
     if (count != size) return false;
@@ -76,17 +74,9 @@ bool UPDI::updi_serial_send(uint8_t *data, uint16_t size) {
 }
 
 bool UPDI::updi_serial_send_receive(uint8_t *data, uint16_t size, uint8_t *buff, uint32_t len) {
-    uint32_t count = 0;
     int b;
-    if (updi_serial_send(data, size)) {
-        for (uint32_t i = 0; i < len; i++) {
-            b = updi_serial_read_wait(); // wait for data
-            buff[count++] = b;
-            if (b == -1) return false;
-        }
-        if (count != len) return false;
-        return true;
-    }
+
+    if (updi_serial_send(data, size)) 
     return false;
 }
 
@@ -126,16 +116,16 @@ bool UPDI::updi_store_byte_to_pointer_inc(uint8_t *data, uint32_t size) {
     return true;
 }
 
-void UPDI::updi_store_word_to_pointer_inc(uint8_t *data, uint32_t size) {
+bool UPDI::updi_store_word_to_pointer_inc(uint8_t *data, uint32_t size) {
     uint8_t buf[2] = {UPDI_PHY_SYNC, UPDI_ST | UPDI_PTR_INC | UPDI_DATA_16};
     uint8_t ctrla_ackon = 1 << UPDI_CTRLA_IBDLY_BIT;
     uint8_t ctrla_ackoff = ctrla_ackon | (1 << UPDI_CTRLA_RSD_BIT);
     // disable acks
-    udpi_store_ctrl_stat(UPDI_CS_CTRLA, ctrla_ackoff);
-    updi_serial_send(buf, 2); // no response expected
-    updi_serial_send(data, size << 1);
+    if (!udpi_store_ctrl_stat(UPDI_CS_CTRLA, ctrla_ackoff)) return false;
+    if (!updi_serial_send(buf, 2)) return false;
+    if (!updi_serial_send(data, size << 1)) return false;
     // reenable acks
-    udpi_store_ctrl_stat(UPDI_CS_CTRLA, ctrla_ackon);
+    return udpi_store_ctrl_stat(UPDI_CS_CTRLA, ctrla_ackon);
 }
 
 uint8_t UPDI::updi_load_ctrl_stat(uint8_t address) {
@@ -178,19 +168,19 @@ bool UPDI::updi_write_key(uint8_t size, uint8_t *key){
     return updi_serial_send(key_reversed, 8 << size);
 }
 
-void UPDI::updi_set_repeat(uint16_t repeats) {
+bool UPDI::updi_set_repeat(uint16_t repeats) {
     repeats -= 1;
     uint8_t buf[4] = {UPDI_PHY_SYNC, UPDI_REPEAT | UPDI_REPEAT_WORD,
                         (uint8_t)(repeats & 0xFF),
                         (uint8_t)((repeats >> 8) & 0xFF)};
-    updi_serial_send(buf, 4);
+    return updi_serial_send(buf, 4);
 }
 
 bool UPDI::updi_read_data(uint32_t address, uint8_t *buf, uint32_t size){
     // Range updi_check
     if (size > UPDI_MAX_REPEAT_SIZE + 1) return false;
     if (!updi_set_pointer(address)) return false;
-    if (size > 1) updi_set_repeat(size); // Set repeat
+    if (size > 1) if (!updi_set_repeat(size)) return false; // Set repeat
     return updi_load_pointer_inc(buf, size);
 }
 
@@ -206,7 +196,7 @@ bool UPDI::updi_write_data(uint32_t address, uint8_t *data, uint32_t len){
         // store address
         if (!updi_set_pointer(address)) return false;
         // set up repeat
-        updi_set_repeat(len);
+        if (!updi_set_repeat(len)) return false;
         if (!updi_store_byte_to_pointer_inc(data, len)) return false;
     }
     return true;
@@ -221,10 +211,9 @@ bool UPDI::updi_write_data_words(uint32_t address, uint8_t *data, uint32_t numwo
         // Store address
         if (!updi_set_pointer(address)) return false;
         // Set up repeat
-        updi_set_repeat(numwords);
-        updi_store_word_to_pointer_inc(data, numwords);
+        if (!updi_set_repeat(numwords)) return false;
+        return updi_store_word_to_pointer_inc(data, numwords);
     }
-    return true;
 }
 
 bool UPDI::updi_write_nvm(uint32_t address, uint8_t *data, uint32_t len, uint8_t command, bool use_word_acess){
@@ -245,45 +234,39 @@ bool UPDI::updi_write_nvm(uint32_t address, uint8_t *data, uint32_t len, uint8_t
     return updi_store_byte(AVR_NVM_ADDRESS + UPDI_NVMCTRL_CTRLA, command);
 }
 
-void UPDI::updi_force_reset(){
+bool UPDI::updi_force_reset(){
+    // Determine reduced baud and delay time based on max_baud
+    uint32_t reduced_baud;
+    uint32_t delay_ms;
+    if (max_baud > 450000) {
+        reduced_baud = 300000;
+        delay_ms = 8;
+    } else if (max_baud > 225000) {
+        reduced_baud = 150000;
+        delay_ms = 14;
+    } else {
+        reduced_baud = 75000;
+        delay_ms = 26;
+    }
     while (uart->available()) uart->read(); // flush anything
     // slow down baud
-    if (max_baud > 450000){
-        uart->begin(300000, SERIAL_8E2);
-    } else if (max_baud > 225000){
-        uart->begin(150000, SERIAL_8E2);
-    } else {
-        uart->begin(75000, SERIAL_8E2);
+    uart->begin(reduced_baud, SERIAL_8E2);
+    // double break
+    uint8_t data = UPDI_BREAK;
+    for (int i = 0; i < 2; ++i) {
+        if (!updi_serial_send(&data, 1)) return false;
+        vTaskDelay(pdMS_TO_TICKS(delay_ms));
+        while (uart->available()) uart->read(); // flush anything
     }
-    // break 1
-    uart->write(UPDI_BREAK);
-    if (max_baud > 450000){
-        vTaskDelay(pdMS_TO_TICKS(8));
-    } else if (max_baud > 225000){
-        vTaskDelay(pdMS_TO_TICKS(14));
-    } else {
-        vTaskDelay(pdMS_TO_TICKS(26));
-    }
-    while (uart->available()) uart->read(); // flush anything
-    // break 2
-    uart->write(UPDI_BREAK);
-    if (max_baud > 450000){
-        vTaskDelay(pdMS_TO_TICKS(8));
-    } else if (max_baud > 225000){
-        vTaskDelay(pdMS_TO_TICKS(14));
-    } else {
-        vTaskDelay(pdMS_TO_TICKS(26));
-    }
-    while (uart->available()) uart->read(); // flush anything
     // reset original baud
     uart->begin(max_baud, SERIAL_8E2);
 }
 
 bool UPDI::updi_apply_reset(){
-    udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, UPDI_RESET_REQ_VALUE);
+    if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, UPDI_RESET_REQ_VALUE)) return false;
     vTaskDelay(pdMS_TO_TICKS(1));
     if (!is_in_reset()) return false;
-    udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, 0x00);
+    if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, 0x00)) return false;
     for (uint8_t i=0 ;i<10; i++){
         vTaskDelay(pdMS_TO_TICKS(1));
         if (!is_in_reset()) return true;
@@ -296,16 +279,20 @@ bool UPDI::updi_init() {
     uart->begin(min((uint32_t)max_baud, (uint32_t)225000), SERIAL_8E2);
     uart->setTimeout(10);
     // send handshake
-    uart->write(UPDI_BREAK);
-    udpi_store_ctrl_stat(UPDI_CS_CTRLB, 1 << UPDI_CTRLB_CCDETDIS_BIT);  // collision and contention detection disable
-    udpi_store_ctrl_stat(UPDI_CS_CTRLA, 1 << UPDI_CTRLA_IBDLY_BIT);     // inter-byte delay enable
+    uint8_t data = UPDI_BREAK;
+    if (!updi_serial_send(&data, 1)) return false;
+    if (!udpi_store_ctrl_stat(UPDI_CS_CTRLB, 1 << UPDI_CTRLB_CCDETDIS_BIT)) return false;  // collision and contention detection disable
+    if (!udpi_store_ctrl_stat(UPDI_CS_CTRLA, 1 << UPDI_CTRLA_IBDLY_BIT)) return false;     // inter-byte delay enable
+
+    uint8_t config;
     if (max_baud > 450000) {
-        udpi_store_ctrl_stat(UPDI_ASI_CTRLA, 0x1); // set 16mhz for 0.3-0.9Mbps
+        config = 0x01; // set 16mhz for 0.3-0.9Mbps
     } else if (max_baud > 225000){
-        udpi_store_ctrl_stat(UPDI_ASI_CTRLA, 0x2); // set 16mhz for 0.15-0.45Mbps
+        config = 0x02; // set 16mhz for 0.15-0.45Mbps
     } else {
-        udpi_store_ctrl_stat(UPDI_ASI_CTRLA, 0x3); // set 16mhz for 0.075-0.225Mbps
+        config = 0x03; // set 16mhz for 0.075-0.225Mbps
     }
+    if (!udpi_store_ctrl_stat(UPDI_ASI_CTRLA, config)) return false;
     uart->begin(max_baud, SERIAL_8E2); // reset baud to max
     return updi_check();
 }
@@ -487,17 +474,17 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     LOG(" - Checking UPDI connection...");
     TickType_t stamp = xTaskGetTickCount();
     if (!updi_init()){
-        updi_force_reset();
+        if (!updi_force_reset()) return UPDI_error::NO_RESPONSE;
         if (!updi_init()) return UPDI_error::NO_RESPONSE; 
     }
     // erase chip if it is locked
-    if (is_locked()){
+    if (!updi_enter_NVMprogmode()){
         chip_erase = true;
         updi_run_tasks(UPDI_task::ERASE, NULL);
-    } 
-    if (!updi_enter_NVMprogmode()){
-        LOGLN("Failed to enter prog mode!");
-        return UPDI_error::NO_RESPONSE;
+        if (!updi_enter_NVMprogmode()){
+            LOGLN("Failed to enter prog mode!");
+            return UPDI_error::NO_RESPONSE;
+        }
     }
     LOGLN("OK!");
 
@@ -712,6 +699,5 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     
     LOG("\nTook (ms): "); 
     LOGLN(xTaskGetTickCount()-stamp);
-    uart->end();
     return UPDI_error::SUCCESS;
 }

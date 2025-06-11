@@ -99,12 +99,13 @@ void programming_task(void *arg){
   LOGLN("start programming task");
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
-  UPDI updi(&Serial2, 225000, storage);
+  UPDI updi(&Serial2, 900000, storage);
   ON_UPDI();
   vTaskDelay(pdMS_TO_TICKS(100));
-  UPDI_error error_code = updi.program(&firmwareList[selected_fw_id] ,[](const uint8_t stage) { ADD_PROGRAM_SCREEN(stage); });
+  UPDI_error error_code = updi.program(&firmwareList[selected_fw_id] ,[](const uint8_t stage){ADD_PROGRAM_SCREEN(stage);});
   last_programming_status = (error_code == UPDI_error::SUCCESS);
   ADD_FINISH_SCREEN(static_cast<uint8_t>(error_code));
+  enter_prog = false;
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
@@ -114,7 +115,7 @@ void programming_task(void *arg){
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
   }
   // OFF_UPDI();
-  enter_prog = false;
+  
   vTaskDelete(NULL);
 }
 
