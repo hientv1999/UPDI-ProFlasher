@@ -58,7 +58,7 @@ bool Adafruit_AVRProg::startUPDI() {
 
 bool Adafruit_AVRProg::startProgramMode() {
   if (!updi_init(true)) {
-    DEBUG_VERBOSE("%s", "UPDI not initialised");
+    Serial.printf("%s\n", "UPDI not initialised");
     updi_device_force_reset();
     // re-init the UPDI interface
     if (!updi_init(false)) {
@@ -71,6 +71,22 @@ bool Adafruit_AVRProg::startProgramMode() {
       DEBUG_VERBOSE("%s", "UPDI INITIALISED");
       g_updi.initialized = true;
     }
+  }
+  if (!updi_enter_progmode()) {
+    DEBUG_TASK("Couldnt enter progmode\n");
+
+    updi_unlock_device();
+    updi_enter_progmode();
+    if (updi_is_prog_mode()) {
+      DEBUG_PHYSICAL("IN PROG MODE HARD\n");
+      g_updi.unlocked = true;
+    } else {
+      Serial.printf("Could not enter programming mode, aborting.\n");
+      g_updi.unlocked = false;
+    }
+  } else {
+    DEBUG_PHYSICAL("IN PROG MODE EASY\n");
+    g_updi.unlocked = true;
   }
   return true;
 }

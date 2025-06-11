@@ -72,7 +72,7 @@ uint8_t _updi_flash_page_buffer[AVR_PAGESIZE_MAX];
 
 void Adafruit_AVRProg::updi_serial_init() {
   // start slow
-  uart->begin(min((uint32_t)_baudrate, (uint32_t)57600), SERIAL_8E2);
+  uart->begin(225000, SERIAL_8E2);
   uart->setTimeout(10);
   DEBUG_PHYSICAL("updi serial init set\n");
 }
@@ -418,7 +418,7 @@ void Adafruit_AVRProg::updi_serial_force_break(void) {
     uart->read();
 
   DEBUG_PHYSICAL("updi_serial baud 110\n");
-  uart->begin(110);
+  uart->begin(225000);
   delay(50);
 
   DEBUG_PHYSICAL("updi_serial BREAK 1\n");
@@ -440,8 +440,7 @@ void Adafruit_AVRProg::updi_serial_force_break(void) {
 
 bool Adafruit_AVRProg::updi_init(bool force) {
   updi_serial_init();
-  updi_send_handshake();
-  delay(3);
+  uart->write(UPDI_BREAK);
 
   udpi_stcs(UPDI_CS_CTRLB, 1 << UPDI_CTRLB_CCDETDIS_BIT);
   udpi_stcs(UPDI_CS_CTRLA, 1 << UPDI_CTRLA_IBDLY_BIT);
@@ -474,61 +473,9 @@ bool Adafruit_AVRProg::updi_run_tasks(uint16_t tasks, uint8_t *data,
   DEBUG_TASK("Checking for UPDI chip\n");
 
   do { // we use a do {} while (0); so we have easy branch control
-
-    if (!updi_check()) { 
-      DEBUG_TASK("UPDI not initialised\n");
-
-      updi_device_force_reset();
-      updi_init(false); // re-init the UPDI interface
-
-      if (!updi_check()) {
-        DEBUG_PHYSICAL("Cannot initialise UPDI, aborting.\n");
-        // TODO find out why these are not already correct
-        g_updi.initialized = false;
-        g_updi.unlocked = false;
-        success = false;
-        break;
-      } else {
-        DEBUG_PHYSICAL("UPDI INITIALISED\n");
-        g_updi.initialized = true;
-      }
-    } else {
-      DEBUG_PHYSICAL("UPDI ALREADY INITIALISED\n");
-      g_updi.initialized = true;
-    }
-
     // enter progmode & unlock if needed && write flash / erase set since
     // unlocking erases
-    if (!prog_mode && !updi_enter_progmode()) {
-      DEBUG_TASK("Couldnt enter progmode\n");
-
-      if ((tasks & UPDI_TASK_ERASE) || (tasks & UPDI_TASK_WRITE_FLASH)) {
-        DEBUG_TASK("erasing and unlocking device\n");
-
-        updi_unlock_device();
-
-        if (updi_is_prog_mode()) {
-          DEBUG_PHYSICAL("IN PROG MODE HARD\n");
-          g_updi.unlocked = true;
-        } else {
-          Serial.printf("Could not enter programming mode, aborting.\n");
-          g_updi.unlocked = false;
-          success = false;
-          break;
-        }
-
-      } else {
-        // Serial.printf("Need to erase device to unlock progmode. Need process
-        // args UPDI_TASK_ERASE or UPDI_TASK_WRITE_FLASH set\n");
-        Serial.printf("UPDI chip is locked\n");
-        g_updi.unlocked = false;
-        success = false;
-        break;
-      }
-    } else {
-      DEBUG_PHYSICAL("IN PROG MODE EASY\n");
-      g_updi.unlocked = true;
-    }
+    
 
     // if (!updi_get_device_info()) {
     //   DEBUG_TASK("Unable to get chip information - may not be UPDI capable.");
