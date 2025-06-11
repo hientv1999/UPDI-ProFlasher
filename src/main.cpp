@@ -110,7 +110,6 @@ void programming_task(void *arg){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
   } else {
-    LOGLN("Failed!");
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::FAILED), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
   }
