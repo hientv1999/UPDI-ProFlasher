@@ -24,8 +24,7 @@ char* status_short[] = {
   "Error 10",
   "Error 11",
   "Error 12",
-  "Error 13",
-  "Error 14",
+  "Error 13"
 };
 
 char* status_full[] = {
@@ -34,13 +33,12 @@ char* status_full[] = {
   "Reading signature failed",
   "Mismatched signature",
   "Erasing chip failed",
-  "Reading fuses failed",
-  "Writing fuses failed",
   "Writing hex failed",
   "Verifying hex failed",
   "Writing EEPROM failed",
   "Verifying EEPROM failed",
-  "Writing lockbit failed",
+  "Reading fuses failed",
+  "Writing fuses failed",
   "Pagesize too big",
   "Corrupted file"
 };
@@ -51,13 +49,12 @@ char* progress_description[] = {
   "Reading signature",
   "Checking signature",
   "Erasing chip",
-  "Reading fuses",
-  "Writing fuses",
   "Writing hex to chip",
   "Verifying hex",
   "Writing eeprom to chip",
   "Verifying eeprom",
-  "Writing lock bit"
+  "Reading fuses",
+  "Writing fuses"
 };
 
 #endif

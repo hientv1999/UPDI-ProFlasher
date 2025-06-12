@@ -16,20 +16,19 @@ enum class UPDI_error{
     VERIFY_HEX_FAIL,
     WRITE_EEP_FAIL,
     VERIFY_EEP_FAIL,
-    WRITE_LOCKBIT_FAIL,
     PAGESIZE_TOO_BIG,
     CORRUPTED_FILE,
 };
 
 enum class UPDI_task {
-    GET_INFO,
-    ERASE,
-    READ_FUSES,
-    WRITE_FUSES,
+    GET_SIGNATURE,
+    CHIP_ERASE,
     READ_HEX,
     WRITE_HEX,
     READ_EEP,
-    WRITE_EEP
+    WRITE_EEP,
+    READ_FUSES,
+    WRITE_FUSES
 };
 
 extern screenWindow newest_screen;
@@ -249,7 +248,6 @@ private:
     bool updi_write_nvm(uint32_t address, uint8_t *data,uint32_t len, uint8_t command, bool use_word_acess);
 
     bool updi_set_repeat(uint16_t repeats);
-    bool updi_force_reset();
     bool updi_apply_reset();
     bool updi_init();
     bool updi_enter_NVMprogmode();

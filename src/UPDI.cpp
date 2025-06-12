@@ -238,33 +238,6 @@ bool UPDI::updi_write_nvm(uint32_t address, uint8_t *data, uint32_t len, uint8_t
     return updi_store_byte(AVR_NVM_ADDRESS + UPDI_NVMCTRL_CTRLA, command);
 }
 
-bool UPDI::updi_force_reset(){
-    // Determine reduced baud and delay time based on max_baud
-    uint32_t reduced_baud;
-    uint32_t delay_ms;
-    if (max_baud > 450000) {
-        reduced_baud = 300000;
-        delay_ms = 8;
-    } else if (max_baud > 225000) {
-        reduced_baud = 150000;
-        delay_ms = 14;
-    } else {
-        reduced_baud = 75000;
-        delay_ms = 26;
-    }
-    // slow down baud
-    uart->begin(reduced_baud, SERIAL_8E2);
-    // double break
-    uint8_t data = UPDI_BREAK;
-    for (int i = 0; i < 2; ++i) {
-        if (!updi_serial_send(&data, 1)) return false;
-        vTaskDelay(pdMS_TO_TICKS(delay_ms));
-    }
-    while (uart->available()) uart->read(); // flush anything
-    // reset original baud
-    uart->begin(max_baud, SERIAL_8E2);
-}
-
 bool UPDI::updi_apply_reset(){
     if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, UPDI_RESET_REQ_VALUE)) return false;
     vTaskDelay(pdMS_TO_TICKS(1));
@@ -278,15 +251,16 @@ bool UPDI::updi_apply_reset(){
 }
 
 bool UPDI::updi_init() {
-    // init serial
-    uart->begin(min((uint32_t)max_baud, (uint32_t)225000), SERIAL_8E2);
     uart->setTimeout(10);
-    // send handshake
-    uint8_t data = UPDI_BREAK;
-    if (!updi_serial_send(&data, 1)) return false;
+    // go very slow to double break
+    uart->begin(min((uint32_t)max_baud, (uint32_t)400), SERIAL_8E2);    // ensure BREAK character duration is longer than 24.6ms
+    uint8_t data[2] = {UPDI_BREAK, UPDI_BREAK};
+    if (!updi_serial_send(data, 2)) return false;
+    // we can go a bit faster now
+    uart->begin(min((uint32_t)max_baud, (uint32_t)225000), SERIAL_8E2);
     if (!udpi_store_ctrl_stat(UPDI_CS_CTRLB, 1 << UPDI_CTRLB_CCDETDIS_BIT)) return false;  // collision and contention detection disable
     if (!udpi_store_ctrl_stat(UPDI_CS_CTRLA, 1 << UPDI_CTRLA_IBDLY_BIT)) return false;     // inter-byte delay enable
-
+    // we are on Autobahn now
     uint8_t config;
     if (max_baud > 450000) {
         config = 0x01; // set 16mhz for 0.3-0.9Mbps
@@ -332,7 +306,7 @@ bool UPDI::updi_wait_flash_ready(){
 
 bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t size){
     switch (tasks){
-        case UPDI_task::GET_INFO:
+        case UPDI_task::GET_SIGNATURE:
         {    
             memset(&g_updi, 0, sizeof(UPDIData)); // clear out any prior data
             uint8_t buf[2] = {UPDI_PHY_SYNC, UPDI_KEY | UPDI_KEY_SIB | UPDI_SIB_16BYTES};
@@ -378,39 +352,8 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
             }
         }
             break;
-
-        case UPDI_task::READ_FUSES:
-            for (uint8_t i = 0; i < AVR_NUM_FUSES; i++) {
-                g_updi.fuses[i] = updi_load_byte(AVR_FUSE_BASE + i);
-            }
-            break;
-
-        case UPDI_task::WRITE_FUSES:
-        {    
-            uint8_t new_fuses[AVR_NUM_FUSES];
-            for (uint8_t i = 0; i < AVR_NUM_FUSES; i++) {
-                new_fuses[i] = g_updi.fuses[i];
-                g_updi.fuses[i] = updi_load_byte(AVR_FUSE_BASE + i);
-            }
-            // Only write fuses whose value needs to be changed
-            // Especially important for lockbits, as writing any value
-            // to lockbits (including 'valid key' 0xC5) seems to lock the device
-            for (uint8_t i = 0; i < AVR_NUM_FUSES; i++) {
-                if (new_fuses[i] != g_updi.fuses[i]) {
-                    if (!updi_wait_flash_ready()) return false;
-                    uint8_t data = (AVR_FUSE_BASE + i) & 0xff;
-                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRL, &data, 1)) return false;
-                    data = (AVR_FUSE_BASE + i) >> 8;
-                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRH, &data, 1)) return false;
-                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_DATAL, &new_fuses[i], 1))
-                    data = UPDI_NVMCTRL_CTRLA_UPDI_WRITE_FUSE;
-                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_CTRLA, &data, 1)) return false;
-                }
-            }
-        }
-            break;
             
-        case UPDI_task::ERASE:
+        case UPDI_task::CHIP_ERASE:
             // Wait until NVM CTRL is ready to erase
             if (!updi_wait_flash_ready()) return false;
             // Erase
@@ -455,6 +398,30 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
             if (!updi_write_nvm(address, data, size, UPDI_NVMCTRL_CTRLA_updi_write_PAGE, false)) return false;
             break;
 
+        case UPDI_task::READ_FUSES:
+            for (uint8_t i = 0; i < size; i++) {
+                data[i] = updi_load_byte(AVR_FUSE_BASE + i);
+            }
+            break;
+
+        case UPDI_task::WRITE_FUSES:
+            // Only write fuses whose value needs to be changed
+            // Especially important for lockbits, as writing any value
+            // to lockbits (including 'valid key' 0xC5) seems to lock the device
+            for (uint8_t i = 0; i < size; i++) {
+                if (data[i] != g_updi.fuses[i]) {
+                    if (!updi_wait_flash_ready()) return false;
+                    uint8_t updi_data = (AVR_FUSE_BASE + i) & 0xff;
+                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRL, &updi_data, 1)) return false;
+                    updi_data = (AVR_FUSE_BASE + i) >> 8;
+                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRH, &updi_data, 1)) return false;
+                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_DATAL, &data[i], 1)) return false;
+                    updi_data = UPDI_NVMCTRL_CTRLA_UPDI_WRITE_FUSE;
+                    if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_CTRLA, &updi_data, 1)) return false;
+                }
+            }
+            break;
+
         default:
             return false;
             break;
@@ -476,20 +443,18 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     if (progress_callback != NULL) progress_callback(0);
     LOG(" - Checking UPDI connection...");
     TickType_t stamp = xTaskGetTickCount();
+    // initialize UPDI
     if (!updi_init()){
-        if (!updi_force_reset()){
-            LOGLN("Failed!");
-            return UPDI_error::NO_RESPONSE;
-        } 
-        if (!updi_init()){
-            LOGLN("Failed!");
-            return UPDI_error::NO_RESPONSE;
-        }  
+        LOGLN("Failed!");
+        return UPDI_error::NO_RESPONSE;
     }
     // erase chip if it is locked
     if (!updi_enter_NVMprogmode()){
+        LOG("Chip is locked, trying to erase...");
         chip_erase = true;
-        updi_run_tasks(UPDI_task::ERASE, NULL);
+        if (updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_CHIPERASE)) return UPDI_error::NO_RESPONSE;
+        if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_CHIPERASE))) return UPDI_error::NO_RESPONSE;
+        updi_enter_NVMprogmode();
         if (!updi_enter_NVMprogmode()){
             LOGLN("Failed!");
             return UPDI_error::NO_RESPONSE;
@@ -501,17 +466,9 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     if (progress_callback != NULL) progress_callback(1);
     uint16_t signature = 0;
     LOG(" - Reading signature...");
-    if (!updi_run_tasks(UPDI_task::GET_INFO)){
-        // attempt erase flash
-        if (!updi_run_tasks(UPDI_task::ERASE)){
-            LOGLN("Failed!");
-            return UPDI_error::SIGNATURE_FAIL;
-        } else {
-            if (!updi_run_tasks(UPDI_task::GET_INFO)){
-                LOGLN("Failed!");
-                return UPDI_error::SIGNATURE_FAIL;
-            }
-        }
+    if (!updi_run_tasks(UPDI_task::GET_SIGNATURE)){
+        LOGLN("Failed!");
+        return UPDI_error::SIGNATURE_FAIL;
     }
     LOGLN("OK!");
     
@@ -527,62 +484,16 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     
     if (g_updi.config->flash_pagesize > UPDI_BUFFER_SIZE || g_updi.config->eeprom_pagesize > UPDI_BUFFER_SIZE) return UPDI_error::PAGESIZE_TOO_BIG;
     // chip erase
-    if (progress_callback != NULL) progress_callback(3);
+    
     if (!chip_erase){
+        if (progress_callback != NULL) progress_callback(3);
         LOG(" - Erasing chip...");
-        if (!updi_run_tasks(UPDI_task::ERASE, NULL)){
+        if (!updi_run_tasks(UPDI_task::CHIP_ERASE)){
             LOGLN("Failed!");
             return UPDI_error::ERASE_FAIL;
         }
         LOGLN("OK!");
     }
-
-    // read fuse
-    if (progress_callback != NULL) progress_callback(4);
-    LOG(" - Reading fuses...");
-    if (!updi_run_tasks(UPDI_task::READ_FUSES, NULL)){
-        LOGLN("Failed!");
-        return UPDI_error::READ_FUSE_FAIL;
-    }
-    LOGLN("OK!");
-    LOG("\t");
-    for (uint8_t i=0; i<10; i++) {
-      LOGHEX(g_updi.fuses[i]);
-      if (i < 9){
-        LOG(", ");
-      } else {
-        LOG("\n");
-      }
-    }
-
-    // write fuse
-    if (progress_callback != NULL) progress_callback(5);
-    if (fw->fuseSize > 0 && fw->fuseSize < AVR_NUM_FUSES){
-        LOG(" - Writing fuses...");
-        updiDataPointer = 0;
-        bufferSize = 0;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(FUSE_FILE)).c_str(), updiDataPointer, fw->fuseSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
-                LOGLN("Failed!");
-                return UPDI_error::CORRUPTED_FILE;
-            }  
-        if (memcmp(g_updi.fuses, updiBuffer, fw->fuseSize) != 0){
-            memcpy(g_updi.fuses, updiBuffer, fw->fuseSize);
-            if (!updi_run_tasks(UPDI_task::WRITE_FUSES, NULL)){
-                LOGLN("Failed!");
-                return UPDI_error::WRITE_FUSE_FAIL;
-            }
-            // verify fuse
-            if (!updi_run_tasks(UPDI_task::READ_FUSES, NULL)){
-                LOGLN("Failed!");
-                return UPDI_error::READ_FUSE_FAIL;
-            }
-            if (memcmp(g_updi.fuses, updiBuffer, fw->fuseSize) != 0){
-                LOGLN("Failed!");
-                return UPDI_error::WRITE_FUSE_FAIL;
-            }
-        }
-        LOGLN("OK!");
-    }    
     
     if (fw->hexSize > 0){
         // write hex
@@ -592,7 +503,7 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
         updiDataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
-        if (progress_callback != NULL) progress_callback(6);
+        if (progress_callback != NULL) progress_callback(4);
         LOG(" - Writing hex to chip...");
         while (updiDataPointer < programmingSize) {
             if (bufferReadPointer + pagesize > bufferSize){
@@ -616,10 +527,9 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
             bufferReadPointer += pagesize;
         }
         LOGLN("OK!");
-        
 
         // verify hex
-        if (progress_callback != NULL) progress_callback(7);
+        if (progress_callback != NULL) progress_callback(5);
         LOG(" - Verifying hex...");
         updiDataPointer = 0;
         bufferSize = 0;
@@ -651,7 +561,7 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     
     if (fw->eepSize > 0){
         // Write eeprom
-        if (progress_callback != NULL) progress_callback(8);
+        if (progress_callback != NULL) progress_callback(6);
         LOG(" - Writing eeprom to chip...");
         pagesize = g_updi.config->eeprom_pagesize;
         bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
@@ -683,10 +593,9 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
         }
         LOGLN("OK!");
         
-
         // Verify EEPROM
         LOG(" - Verifying eeprom...");
-        if (progress_callback != NULL) progress_callback(9);
+        if (progress_callback != NULL) progress_callback(7);
         updiDataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
@@ -715,42 +624,58 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
         LOGLN("OK!");
     }
 
-    if (fw->lockSize > 0){
-        if (progress_callback != NULL) progress_callback(10);
-        LOG(" - Writing lock bit...");
-        updiDataPointer = 0;
-        bufferSize = 0;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(LOCKBIT_FILE)).c_str(), updiDataPointer, fw->lockSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+    if (fw->fuseSize > 0 && fw->fuseSize <= AVR_NUM_FUSES || fw->lockSize > 0){
+        // read fuse
+        if (progress_callback != NULL) progress_callback(8);
+        LOG(" - Reading fuses...");
+        if (!updi_run_tasks(UPDI_task::READ_FUSES, g_updi.fuses, 0, AVR_NUM_FUSES)){
+            LOGLN("Failed!");
+            return UPDI_error::READ_FUSE_FAIL;
+        }
+        LOG("\t");
+        for (uint8_t i=0; i<AVR_NUM_FUSES; i++) {
+            LOGHEX(g_updi.fuses[i]);
+            if (i < AVR_NUM_FUSES-1){
+                LOG(", ");
+            } else {
+                LOG("\t");
+            }
+        }
+        LOGLN("OK!");
+
+        // write fuse
+        if (progress_callback != NULL) progress_callback(9);
+        LOG(" - Writing fuses...");
+        memcpy(updiBuffer, g_updi.fuses, AVR_NUM_FUSES);
+        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(FUSE_FILE)).c_str(), 0, fw->fuseSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
             LOGLN("Failed!");
             return UPDI_error::CORRUPTED_FILE;
         }  
-        if (updiBuffer[0] != 0xC5){
-            // lock device
-            if (!updi_wait_flash_ready()){
+        if (fw->lockSize > 0){
+            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(LOCKBIT_FILE)).c_str(), 0, fw->lockSize, updiBuffer+AVR_NUM_FUSES-1, &bufferSize, fw->on_ext_storage)){
                 LOGLN("Failed!");
-                return UPDI_error::WRITE_LOCKBIT_FAIL;
-            }  
-            uint8_t data = AVR_FUSE_LOCK & 0xff;
-            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRL, &data, 1)){
-                LOGLN("Failed!");
-                return UPDI_error::WRITE_LOCKBIT_FAIL;
-            }  
-            data = AVR_FUSE_LOCK >> 8;
-            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_ADDRH, &data, 1)){
-                LOGLN("Failed!");
-                return UPDI_error::WRITE_LOCKBIT_FAIL;
-            }  
-            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_DATAL, &updiBuffer[0], 1))
-            data = UPDI_NVMCTRL_CTRLA_UPDI_WRITE_FUSE;
-            if (!updi_write_data(AVR_NVM_ADDRESS + UPDI_NVMCTRL_CTRLA, &data, 1)){
-                LOGLN("Failed!");
-                return UPDI_error::WRITE_LOCKBIT_FAIL;
+                return UPDI_error::CORRUPTED_FILE;
             }  
         }
+        LOG("\t");
+        for (uint8_t i=0; i<AVR_NUM_FUSES; i++) {
+            LOGHEX(updiBuffer[i]);
+            if (i < AVR_NUM_FUSES-1){
+                LOG(", ");
+            } else {
+                LOG("\t");
+            }
+        }
+        
+        if (!updi_run_tasks(UPDI_task::WRITE_FUSES, updiBuffer, 0, AVR_NUM_FUSES)){
+            LOGLN("Failed!");
+            return UPDI_error::WRITE_FUSE_FAIL;
+        }
         LOGLN("OK!");
-    }
-    
+    }    
+
     LOG("\nTook (ms): "); 
     LOGLN(xTaskGetTickCount()-stamp);
+    updi_apply_reset();
     return UPDI_error::SUCCESS;
 }

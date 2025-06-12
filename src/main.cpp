@@ -1047,7 +1047,7 @@ void setup() {
   pinMode(ACC_INT, INPUT);
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
   digitalWrite(EN_5V, LOW);       // start at low voltage
-  OFF_UPDI();
+  ON_UPDI();
   LOGLN("--------------");
   ext_card_plug = (digitalRead(CARD_DETECT) == LOW);
   ext_card_status = SDStatus::NO_CARD;
