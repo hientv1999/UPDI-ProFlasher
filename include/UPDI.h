@@ -27,6 +27,8 @@ enum class UPDI_task {
     WRITE_HEX,
     READ_EEP,
     WRITE_EEP,
+    READ_USR,
+    WRITE_USR,
     READ_FUSES,
     WRITE_FUSES
 };
@@ -137,7 +139,6 @@ extern QueueHandle_t screenQueue;
 #define UPDI_NVM_STATUS_EEPROM_BUSY 1
 #define UPDI_NVM_STATUS_FLASH_BUSY 0
 
-#define UPDI_MAX_FILENAME_LEN 256
 #define AVR_SYSCFG_ADDRESS 0x0F00
 #define AVR_OCD_ADDRESS 0x0F80
 #define AVR_NVM_ADDRESS 0x1000
@@ -145,8 +146,6 @@ extern QueueHandle_t screenQueue;
 #define AVR_FUSES_ADDRESS 0x1280
 #define AVR_USERSIG_ADDRESS 0x1300
 #define AVR_EEPROM_ADDR 0x1400
-#define AVR_FLASH_ADDR // varies with chip size
-#define AVR_UID_LENGTH 10
 
 
 // FUSE definitions
@@ -198,18 +197,22 @@ typedef struct {
 
 /*! data read from chip */
 typedef struct {
-  char family[8];             ///< Family name
-  char nvm_version[4];        ///< NVM version
-  char ocd_version[4];        ///< OCD version
+  uint8_t family[7];             ///< Family name
+  uint8_t reserve1;              ///< Reserved 
+  uint8_t nvm_version[3];        ///< NVM version
+  uint8_t ocd_version[3];        ///< OCD version
+  uint8_t reserve2;              ///< Reserved
+  uint8_t dbg_osc_freq;          ///< Debug freq
   uint8_t signature_bytes[3]; ///< Chip signature bytes
-  char dbg_osc_freq;          ///< Debug freq
-  uint8_t pdi_rev;            ///< PDI rev
-  uint8_t dev_rev;            ///< Devices rev
+  uint8_t uid[10];            ///< UID
+  int8_t temp_sense0;         ///< Temperature sensor calibration 0
+  int8_t temp_sense1;         ///< Temperature sensor calibration 1
   int8_t error_16v3;          ///< Errors
   int8_t error_16v5;          ///< Errors
   int8_t error_20v3;          ///< Errors
   int8_t error_20v5;          ///< Errors
-  uint8_t uid[10];            ///< UID
+  uint8_t dev_rev;            ///< Devices rev
+  uint8_t updi_rev;            ///< UPDI rev
 } DeviceDetails;
 
 typedef struct {
@@ -249,10 +252,10 @@ private:
 
     bool updi_set_repeat(uint16_t repeats);
     bool updi_apply_reset();
+    bool updi_unlock();
     bool updi_init();
     bool updi_enter_NVMprogmode();
     bool updi_wait_flash_ready();
-    #define updi_check() (updi_load_ctrl_stat(UPDI_CS_STATUSA) != 0)
     #define is_in_NVMprogmode() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_NVMPROG))
     #define is_in_UROWprogmode() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_UROWPROG))
     #define is_in_reset() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_RSTSYS))

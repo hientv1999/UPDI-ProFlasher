@@ -240,14 +240,19 @@ bool UPDI::updi_write_nvm(uint32_t address, uint8_t *data, uint32_t len, uint8_t
 
 bool UPDI::updi_apply_reset(){
     if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, UPDI_RESET_REQ_VALUE)) return false;
-    vTaskDelay(pdMS_TO_TICKS(1));
-    if (!is_in_reset()) return false;
-    if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, 0x00)) return false;
-    for (uint8_t i=0 ;i<10; i++){
+    return udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, 0x00);
+}
+
+bool UPDI::updi_unlock() {
+    if (!updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_CHIPERASE)) return false;
+    if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_CHIPERASE))) return false;
+    if (!updi_apply_reset()) return false;
+    // check if we are unlocked now
+    for (uint8_t i=0 ;i<1000; i++){
         vTaskDelay(pdMS_TO_TICKS(1));
-        if (!is_in_reset()) return true;
+        if (!is_locked()) return true;
     }
-    return false;   // max 10 retries
+    return false;
 }
 
 bool UPDI::updi_init() {
@@ -271,27 +276,22 @@ bool UPDI::updi_init() {
     }
     if (!udpi_store_ctrl_stat(UPDI_ASI_CTRLA, config)) return false;
     uart->begin(max_baud, SERIAL_8E2); // reset baud to max
-    return updi_check();
+    g_updi.details.updi_rev = (updi_load_ctrl_stat(UPDI_CS_STATUSA) >> 4);
+    return g_updi.details.updi_rev;
 }
 
 bool UPDI::updi_enter_NVMprogmode(){
-    // check if we are not in prog mode
-    if (is_in_NVMprogmode()) return true;
     // Enter NVMProg key
     if (!updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_NVM)) return false;
     // check if the key is accepted
     if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_NVMPROG))) return false;
     if (!updi_apply_reset()) return false;
-
-    // wait for unlock (max 100ms)
-    TickType_t end = xTaskGetTickCount() + pdMS_TO_TICKS(100);
-    while (xTaskGetTickCount() < end){
-        if (!(updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_LOCKSTATUS))) break;
-        vTaskDelay(pdMS_TO_TICKS(1));
-    }
-    if (xTaskGetTickCount() > end) return false;
     // check if we are in prog mode now
-    return is_in_NVMprogmode();
+    for (uint8_t i=0 ;i<100; i++){
+        vTaskDelay(pdMS_TO_TICKS(1));
+        if (is_in_NVMprogmode()) return true;
+    }
+    return false;
 }
 
 bool UPDI::updi_wait_flash_ready(){
@@ -310,46 +310,22 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
         {    
             memset(&g_updi, 0, sizeof(UPDIData)); // clear out any prior data
             uint8_t buf[2] = {UPDI_PHY_SYNC, UPDI_KEY | UPDI_KEY_SIB | UPDI_SIB_16BYTES};
-            uint8_t recv[16]; // buffer for received data; reused multiple times
-            if (!updi_serial_send_receive(buf, 2, recv, 16)) {
-                return false;
-            } else {
-                memcpy(g_updi.details.family,       recv,       7);
-                memcpy(g_updi.details.nvm_version,  recv + 8,   3);
-                memcpy(g_updi.details.ocd_version,  recv + 11,  3);
-                g_updi.details.dbg_osc_freq = recv[15];
-
-                // if we are in program mode we can get additional details
-                // the SIGROW address starts with 3 bytes which hold the chip type (always
-                // starts with 0x1E the next 10 bytes are the chip unique id
-                updi_read_data(AVR_SIG_ADDRESS, recv, 3 + 10);
-                memcpy(g_updi.details.signature_bytes, recv,      3);
-                memcpy(g_updi.details.uid,             recv + 3, 10);
-
-                // our data lookup uses the 16 bit value of the chip type (ignoring the
-                // leading 0x1E)
-                uint16_t signature = ((recv[1] << 8) + recv[2]);
-                uint8_t max_LUT = sizeof(g_updi_devices) / sizeof(DeviceIdentification);
-                uint8_t device_idx;
-                for (device_idx = 0; device_idx < max_LUT; device_idx++) {
-                    if (g_updi_devices[device_idx].signature == signature) {
-                        g_updi.device = &g_updi_devices[device_idx];
-                        g_updi.config = &g_device_configs[g_updi.device->config];
-                        break;
-                    }
+            if (!updi_serial_send_receive(buf, 2, g_updi.details.family, 16)) return false;
+            if (!updi_read_data(AVR_SIG_ADDRESS, g_updi.details.signature_bytes, 13)) return false;
+            if (!updi_read_data(AVR_SIG_ADDRESS + 0x20, (uint8_t *)&(g_updi.details.temp_sense0), 6)) return false;
+            if (!updi_read_data(AVR_SYSCFG_ADDRESS, &g_updi.details.dev_rev, 1)) return false;
+            // our data lookup uses the 16 bit value of the chip type (ignoring the leading 0x1E)
+            uint16_t signature = ((g_updi.details.signature_bytes[1] << 8) + g_updi.details.signature_bytes[2]);
+            uint8_t max_LUT = sizeof(g_updi_devices) / sizeof(DeviceIdentification);
+            uint8_t device_idx;
+            for (device_idx = 0; device_idx < max_LUT; device_idx++) {
+                if (g_updi_devices[device_idx].signature == signature) {
+                    g_updi.device = &g_updi_devices[device_idx];
+                    g_updi.config = &g_device_configs[g_updi.device->config];
+                    break;
                 }
-                if (device_idx >= max_LUT) return false;    // cannot find in LUT
-
-                updi_read_data(AVR_SYSCFG_ADDRESS, recv, 1);
-                g_updi.details.dev_rev = recv[0];
-                g_updi.details.pdi_rev = (updi_load_ctrl_stat(UPDI_CS_STATUSA) >> 4);
-
-                // mostly for geeky interest, we also grab the oscillator error correction data
-                updi_read_data(AVR_SIG_ADDRESS + 0x20, recv, 6);
-                // the error data consists of 2 bytes of temperature sensors, 2 bytes of
-                // oscillator at 3v and 2 bytes of oscillator at 5 bytes
-                memcpy(&g_updi.details.error_16v3, recv + 2, 4);
             }
+            if (device_idx >= max_LUT) return false;    // cannot find in LUT            
         }
             break;
             
@@ -435,7 +411,7 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     uint32_t updiDataPointer, pagesize, programmingSize;
     uint16_t bufferChunkSize;
     size_t bufferSize, bufferReadPointer;
-    bool chip_erase = false;
+    bool is_erased = false;
     LOGLN("------------------------------");
     LOG("Firmware ");
     LOGLN(fw->fwName);
@@ -448,16 +424,19 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
         LOGLN("Failed!");
         return UPDI_error::NO_RESPONSE;
     }
-    // erase chip if it is locked
-    if (!updi_enter_NVMprogmode()){
+    if (is_locked()){
         LOG("Chip is locked, trying to erase...");
-        chip_erase = true;
-        if (updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_CHIPERASE)) return UPDI_error::NO_RESPONSE;
-        if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_CHIPERASE))) return UPDI_error::NO_RESPONSE;
-        updi_enter_NVMprogmode();
-        if (!updi_enter_NVMprogmode()){
+        if (!updi_unlock()){
             LOGLN("Failed!");
             return UPDI_error::NO_RESPONSE;
+        }
+        is_erased = true;
+    }
+    // check if we are not in prog mode
+    if (!is_in_NVMprogmode()){
+        if (!updi_enter_NVMprogmode()){
+            LOGLN("Failed!");
+            return UPDI_error::NO_RESPONSE;        
         }
     }
     LOGLN("OK!");
@@ -483,17 +462,18 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     LOGLN("OK!");
     
     if (g_updi.config->flash_pagesize > UPDI_BUFFER_SIZE || g_updi.config->eeprom_pagesize > UPDI_BUFFER_SIZE) return UPDI_error::PAGESIZE_TOO_BIG;
-    // chip erase
     
-    if (!chip_erase){
-        if (progress_callback != NULL) progress_callback(3);
-        LOG(" - Erasing chip...");
-        if (!updi_run_tasks(UPDI_task::CHIP_ERASE)){
-            LOGLN("Failed!");
-            return UPDI_error::ERASE_FAIL;
-        }
-        LOGLN("OK!");
-    }
+    // chip erase
+    // if (!is_erased){
+    //     if (progress_callback != NULL) progress_callback(3);
+    //     LOG(" - Erasing chip...");
+    //     if (!updi_run_tasks(UPDI_task::CHIP_ERASE)){
+    //         LOGLN("Failed!");
+    //         return UPDI_error::ERASE_FAIL;
+    //     }
+    //     LOGLN("OK!");
+    // }
+    
     
     if (fw->hexSize > 0){
         // write hex
