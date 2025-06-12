@@ -170,28 +170,28 @@ typedef struct {
 } fw_detail;
 
 typedef struct {
-        screenWindow screen;
-        uint8_t programming_stage;
+  screenWindow screen;
+  uint8_t programming_stage;
 } screen_t;
 
 #define ADD_SCREEN(window) do { \
-    LOG("next screen: "); \
-    LOGLN(static_cast<int>(window)); \
-    screen_t event = {(window), 0};\
-    newest_screen = (window);\
-    xQueueSend(screenQueue, &event, portMAX_DELAY);\
+  LOG("next screen: "); \
+  LOGLN(static_cast<int>(window)); \
+  screen_t event = {(window), 0};\
+  newest_screen = (window);\
+  xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
 
 #define ADD_PROGRAM_SCREEN(stage) do { \
-    screen_t event = {screenWindow::PROGRAM, (stage)};\
-    newest_screen = screenWindow::PROGRAM;\
-    xQueueSend(screenQueue, &event, portMAX_DELAY);\
+  screen_t event = {screenWindow::PROGRAM, (stage)};\
+  newest_screen = screenWindow::PROGRAM;\
+  xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
 
 #define ADD_FINISH_SCREEN(status) do { \
-    screen_t event = {screenWindow::FINISH_PROGRAM, (status)};\
-    newest_screen = screenWindow::FINISH_PROGRAM;\
-    xQueueSend(screenQueue, &event, portMAX_DELAY);\
+  screen_t event = {screenWindow::FINISH_PROGRAM, (status)};\
+  newest_screen = screenWindow::FINISH_PROGRAM;\
+  xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
 
 #define get_next_screen() (xQueueReceive(screenQueue, &current_screen, 0) == pdTRUE)

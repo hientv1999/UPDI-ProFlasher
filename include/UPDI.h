@@ -27,8 +27,6 @@ enum class UPDI_task {
     WRITE_HEX,
     READ_EEP,
     WRITE_EEP,
-    READ_USR,
-    WRITE_USR,
     READ_FUSES,
     WRITE_FUSES
 };
@@ -231,24 +229,24 @@ private:
     byte pageBuffer[256];
     UPDIData g_updi;
     int updi_serial_read_wait();
-    bool updi_serial_send(uint8_t *data, uint16_t size);
-    bool updi_serial_send_receive(uint8_t *data, uint16_t size, uint8_t *buff, uint32_t len);
+    bool updi_serial_send(const uint8_t *data, const uint16_t size);
+    bool updi_serial_send_receive(const uint8_t *data, const uint16_t size, uint8_t *buff, const uint32_t len);
     
-    bool udpi_store_ctrl_stat(uint8_t address, uint8_t value);
-    bool updi_store_byte(uint16_t address, uint8_t value);
-    bool updi_set_pointer(uint16_t address);
-    bool updi_store_byte_to_pointer_inc(uint8_t *data, uint32_t size);
-    bool updi_store_word_to_pointer_inc(uint8_t *data, uint32_t size);
+    bool udpi_store_ctrl_stat(const uint8_t address, const uint8_t value);
+    bool updi_store_byte(const uint16_t address, const uint8_t value);
+    bool updi_set_pointer(const uint16_t address);
+    bool updi_store_byte_to_pointer_inc(const uint8_t *data, const uint32_t size);
+    bool updi_store_word_to_pointer_inc(const uint8_t *data, const uint32_t size);
 
-    uint8_t updi_load_ctrl_stat(uint8_t address);
-    uint8_t updi_load_byte(uint16_t address);
-    bool updi_load_pointer_inc(uint8_t *buffer, uint16_t size);
+    uint8_t updi_load_ctrl_stat(const uint8_t address);
+    uint8_t updi_load_byte(const uint16_t address);
+    bool updi_load_pointer_inc(uint8_t *buffer, const uint16_t size);
 
-    bool updi_write_key(uint8_t size, uint8_t *key);
-    bool updi_read_data(uint32_t address, uint8_t *buf, uint32_t size);
-    bool updi_write_data(uint32_t address, uint8_t *data, uint32_t len);
-    bool updi_write_data_words(uint32_t address, uint8_t *data, uint32_t numwords);
-    bool updi_write_nvm(uint32_t address, uint8_t *data,uint32_t len, uint8_t command, bool use_word_acess);
+    bool updi_write_key(const uint8_t size, const uint8_t *key);
+    bool updi_read_data(const uint32_t address, uint8_t *buf, const uint32_t size);
+    bool updi_write_data(const uint32_t address, uint8_t *data, const uint32_t len);
+    bool updi_write_data_words(const uint32_t address, uint8_t *data, const uint32_t numwords);
+    bool updi_write_nvm(const uint32_t address, uint8_t *data, const uint32_t len, const bool use_word_acess);
 
     bool updi_set_repeat(uint16_t repeats);
     bool updi_apply_reset();
@@ -265,7 +263,6 @@ public:
     explicit UPDI(HardwareSerial *serial, uint32_t baud_rate, Storage* storagePtr)
         : uart(serial), max_baud(baud_rate), storage(storagePtr) {}
 
-    
     UPDI_error program(const fw_detail* fw, void (*progress_callback)(const uint8_t stage));
 };
 
