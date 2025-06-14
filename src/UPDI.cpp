@@ -405,7 +405,7 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
     return true;
 }
 
-UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const uint8_t stage)){
+UPDI_error UPDI::program(const fw_detail* fw){
     // prepare variables
     uint32_t updiDataPointer, pagesize, programmingSize;
     uint16_t bufferChunkSize;
@@ -415,7 +415,8 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     LOG("Firmware ");
     LOGLN(fw->fwName);
     // check UPDI connection
-    if (progress_callback != NULL) progress_callback(0);
+    prog_text_idx = static_cast<uint8_t>(UPDI_error::NO_RESPONSE);
+    prog_perc = 0;
     LOG(" - Checking UPDI connection...");
     TickType_t stamp = xTaskGetTickCount();
     // initialize UPDI
@@ -423,26 +424,33 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
         LOGLN("Failed!");
         return UPDI_error::NO_RESPONSE;
     }
+    LOGLN("OK!");
+    // ensure chip is unlock
+    prog_text_idx = static_cast<uint8_t>(UPDI_error::UNLOCK_FAIL);
+    prog_perc = 3;
     if (is_locked()){
         LOG("Chip is locked, trying to erase...");
         if (!updi_unlock()){
             LOGLN("Failed!");
-            return UPDI_error::NO_RESPONSE;
+            return UPDI_error::UNLOCK_FAIL;
         }
         is_erased = true;
+        LOGLN("OK!");
     }
-    // check if we are not in prog mode
+    // ensure chip is in NVM progmode
+    prog_text_idx = static_cast<uint8_t>(UPDI_error::ENTER_PROG_FAIL);
+    prog_perc = 6;
     if (!is_in_NVMprogmode()){
         if (!updi_enter_NVMprogmode()){
             LOGLN("Failed!");
-            return UPDI_error::NO_RESPONSE;        
+            return UPDI_error::ENTER_PROG_FAIL;        
         }
+        LOGLN("OK!");
     }
-    LOGLN("OK!");
 
     // check signature
-    if (progress_callback != NULL) progress_callback(1);
-    uint16_t signature = 0;
+    prog_text_idx = static_cast<uint8_t>(UPDI_error::SIGNATURE_FAIL);
+    prog_perc = 9;
     LOG(" - Reading signature...");
     if (!updi_run_tasks(UPDI_task::GET_SIGNATURE)){
         LOGLN("Failed!");
@@ -451,7 +459,8 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     LOGLN("OK!");
     
     // check firmware with signature
-    if (progress_callback != NULL) progress_callback(2);
+    prog_text_idx = static_cast<uint8_t>(UPDI_error::MISMATCHED_SIGNATURE);
+    prog_perc = 12;
     LOG(" - Checking signature...");
     if (strcmp(fw->chipName, g_updi.device->longname) == 0) {
       LOGLN("Failed!");
@@ -463,8 +472,9 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     if (g_updi.config->flash_pagesize > UPDI_BUFFER_SIZE || g_updi.config->eeprom_pagesize > UPDI_BUFFER_SIZE) return UPDI_error::PAGESIZE_TOO_BIG;
     
     // chip erase
+    prog_perc = 15;
     if (!is_erased){
-        if (progress_callback != NULL) progress_callback(3);
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::ERASE_FAIL);
         LOG(" - Erasing chip...");
         if (!updi_run_tasks(UPDI_task::CHIP_ERASE)){
             LOGLN("Failed!");
@@ -476,14 +486,16 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
     
     if (fw->hexSize > 0){
         // write hex
+        LOG(" - Writing hex to chip...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::WRITE_HEX_FAIL);
+        prog_perc = 20;
         pagesize = g_updi.config->flash_pagesize;
         bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
         programmingSize = min(g_updi.config->flash_size, (uint32_t)fw->hexSize);
         updiDataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
-        if (progress_callback != NULL) progress_callback(4);
-        LOG(" - Writing hex to chip...");
+        
         while (updiDataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - updiDataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
@@ -506,12 +518,14 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
             }
             updiDataPointer += chunkSize;
             bufferReadPointer += chunkSize;
+            prog_perc = 20 + (uint8_t)(((uint64_t)30 * updiDataPointer) / programmingSize);
         }
         LOGLN("OK!");
 
         // verify hex
-        if (progress_callback != NULL) progress_callback(5);
         LOG(" - Verifying hex...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::VERIFY_HEX_FAIL);
+        prog_perc = 50;
         updiDataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
@@ -537,21 +551,22 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
             }
             updiDataPointer += chunkSize;
             bufferReadPointer += chunkSize;
+            prog_perc = 50 + (uint8_t)(((uint64_t)30 * updiDataPointer) / programmingSize);
         }
         LOGLN("OK!");
     }
     
     if (fw->eepSize > 0){
         // Write eeprom
-        if (progress_callback != NULL) progress_callback(6);
         LOG(" - Writing eeprom to chip...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::WRITE_EEP_FAIL);
+        prog_perc = 80;
         pagesize = g_updi.config->eeprom_pagesize;
         bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
         programmingSize = min(g_updi.config->eeprom_size, (uint32_t)fw->eepSize);
         updiDataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
-        
         while (updiDataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - updiDataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
@@ -574,12 +589,15 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
             }
             updiDataPointer += chunkSize;
             bufferReadPointer += chunkSize;
+            prog_perc = 80 + (uint8_t)(((uint64_t)4 * updiDataPointer) / programmingSize);
         }
         LOGLN("OK!");
         
         // Verify EEPROM
+        
         LOG(" - Verifying eeprom...");
-        if (progress_callback != NULL) progress_callback(7);
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::VERIFY_EEP_FAIL);
+        prog_perc = 84;
         updiDataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
@@ -605,17 +623,88 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
             }
             updiDataPointer += chunkSize;
             bufferReadPointer += chunkSize;
+            prog_perc = 84 + (uint8_t)(((uint64_t)4 * updiDataPointer) / programmingSize);
         }
         LOGLN("OK!");
     }
 
-    // updi_run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_USERSIG_ADDRESS + updiDataPointer, chunkSize)
-    // updi_run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_USERSIG_ADDRESS + updiDataPointer, chunkSize)
+     if (fw->usrSize > 0){
+        // Write userrow
+        LOG(" - Writing userrow to chip...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::WRITE_USR_FAIL);
+        prog_perc = 88;
+        pagesize = g_updi.config->eeprom_pagesize;
+        bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
+        programmingSize = min(g_updi.config->eeprom_pagesize, (uint32_t)fw->usrSize);       // userrow size = 1 EEPROM page
+        updiDataPointer = 0;
+        bufferSize = 0;
+        bufferReadPointer = 0;
+        
+        while (updiDataPointer < programmingSize) {
+            uint32_t chunkSize = min(pagesize, programmingSize - updiDataPointer);
+            if (bufferReadPointer + chunkSize > bufferSize){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                    LOGLN("Failed!");
+                    return UPDI_error::CORRUPTED_FILE;
+                }  
+                bufferReadPointer = 0;
+            }
+            uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+            for (size_t i = 0; i < chunkSize; i++) {
+                if (pagePtr[i] != 0xFF){
+                    // this is not a blank page, so you can write it
+                    if (!updi_run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_USERSIG_ADDRESS + updiDataPointer, chunkSize)){
+                        LOGLN("Failed!");
+                        return UPDI_error::WRITE_USR_FAIL;
+                    }  
+                    break;
+                }
+            }
+            updiDataPointer += chunkSize;
+            bufferReadPointer += chunkSize;
+            prog_perc = 88 + (uint8_t)(((uint64_t)2 * updiDataPointer) / programmingSize);
+        }
+        LOGLN("OK!");
+        
+        // Verify userrow
+        LOG(" - Verifying userrow...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::VERIFY_USR_FAIL);
+        prog_perc = 90;
+        updiDataPointer = 0;
+        bufferSize = 0;
+        bufferReadPointer = 0;
+        while (updiDataPointer < programmingSize) {
+            if (bufferReadPointer == bufferSize){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), updiDataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                    LOGLN("Failed!");
+                    return UPDI_error::CORRUPTED_FILE;
+                }  
+                bufferReadPointer = 0;
+            }
+            uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
+            if (!updi_run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_USERSIG_ADDRESS + updiDataPointer, chunkSize)){
+                    LOGLN("Failed!");
+                    return UPDI_error::VERIFY_USR_FAIL;
+                }  
+            
+            for (size_t i = 0; i < chunkSize; i++) {
+                if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]){
+                    LOGLN("Failed!");
+                    return UPDI_error::VERIFY_USR_FAIL;
+                }  
+            }
+            updiDataPointer += chunkSize;
+            bufferReadPointer += chunkSize;
+            prog_perc = 90 + (uint8_t)(((uint64_t)2 * updiDataPointer) / programmingSize);
+        }
+        LOGLN("OK!");
+    }
 
     if (fw->fuseSize > 0 && fw->fuseSize <= AVR_NUM_FUSES || fw->lockSize > 0){
         // read fuse
-        if (progress_callback != NULL) progress_callback(8);
         LOG(" - Reading fuses...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_FUSE_FAIL);
+        prog_perc = 92;
         if (!updi_run_tasks(UPDI_task::READ_FUSES, g_updi.fuses, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::READ_FUSE_FAIL;
@@ -632,8 +721,9 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
         LOGLN("OK!");
 
         // write fuse
-        if (progress_callback != NULL) progress_callback(9);
         LOG(" - Writing fuses...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::WRITE_FUSE_FAIL);
+        prog_perc = 95;
         memcpy(updiBuffer, g_updi.fuses, AVR_NUM_FUSES);
         if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(FUSE_FILE)).c_str(), 0, fw->fuseSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
             LOGLN("Failed!");
@@ -654,14 +744,27 @@ UPDI_error UPDI::program(const fw_detail* fw, void (*progress_callback)(const ui
                 LOG("\t");
             }
         }
-        
         if (!updi_run_tasks(UPDI_task::WRITE_FUSES, updiBuffer, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::WRITE_FUSE_FAIL;
         }
         LOGLN("OK!");
-    }    
 
+        //verify fuses
+        LOG(" - Verifying fuses...");
+        prog_text_idx = static_cast<uint8_t>(UPDI_error::VERIFY_FUSE_FAIL);
+        prog_perc = 98;
+        if (!updi_run_tasks(UPDI_task::READ_FUSES, g_updi.fuses, 0, AVR_NUM_FUSES)){
+            LOGLN("Failed!");
+            return UPDI_error::READ_FUSE_FAIL;
+        }
+        if (memcmp(updiBuffer, g_updi.fuses, AVR_NUM_FUSES) != 0){
+            LOGLN("Failed!");
+            return UPDI_error::VERIFY_FUSE_FAIL;
+        }
+        LOGLN("OK!");
+    }    
+    prog_perc = 100;
     LOG("\nTook (ms): "); 
     LOGLN(xTaskGetTickCount()-stamp);
     updi_apply_reset();

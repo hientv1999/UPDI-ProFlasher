@@ -5,19 +5,24 @@
 #include "storage.hpp"
 
 enum class UPDI_error{
-    SUCCESS,
     NO_RESPONSE,
+    UNLOCK_FAIL,
+    ENTER_PROG_FAIL,
     SIGNATURE_FAIL,
     MISMATCHED_SIGNATURE,
     ERASE_FAIL,
-    READ_FUSE_FAIL,
-    WRITE_FUSE_FAIL,
     WRITE_HEX_FAIL,
     VERIFY_HEX_FAIL,
     WRITE_EEP_FAIL,
     VERIFY_EEP_FAIL,
+    WRITE_USR_FAIL,
+    VERIFY_USR_FAIL,
+    READ_FUSE_FAIL,
+    WRITE_FUSE_FAIL,
+    VERIFY_FUSE_FAIL,
     PAGESIZE_TOO_BIG,
     CORRUPTED_FILE,
+    SUCCESS,
 };
 
 enum class UPDI_task {
@@ -28,11 +33,11 @@ enum class UPDI_task {
     READ_EEP,
     WRITE_EEP,
     READ_FUSES,
-    WRITE_FUSES
+    WRITE_FUSES,
 };
 
-extern screenWindow newest_screen;
-extern QueueHandle_t screenQueue;
+extern uint8_t prog_text_idx;
+extern uint8_t prog_perc;
 
 #define UPDI_BREAK 0x00
 
@@ -263,7 +268,7 @@ public:
     explicit UPDI(HardwareSerial *serial, uint32_t baud_rate, Storage* storagePtr)
         : uart(serial), max_baud(baud_rate), storage(storagePtr) {}
 
-    UPDI_error program(const fw_detail* fw, void (*progress_callback)(const uint8_t stage));
+    UPDI_error program(const fw_detail* fw);
 };
 
 #endif // UPDI_H

@@ -265,7 +265,7 @@ void Screen::turnOffScreen(){
     Wire.endTransmission();
 }
 
-void Screen::setOrientation(bool flipped){
+void Screen::setOrientation(const bool flipped){
     if (flipped){
         display->setRotation(2);
     } else {
@@ -282,7 +282,7 @@ void Screen::clearDisplay(){
     display->clearDisplay();
 }
 
-void Screen::setContrast(uint8_t val){
+void Screen::setContrast(const uint8_t val){
     display->setContrast(val*2.55);
 }
 
@@ -365,7 +365,7 @@ void Screen::showStatusBar(){
     display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
 }
 
-void Screen::displayFinishProgramIcon(bool success){
+void Screen::displayFinishProgramIcon(const bool success){
     if (success){
         display->drawBitmap(0, 16, ok_icon, 48, 48, SH110X_WHITE);
     } else {
@@ -378,6 +378,12 @@ void Screen::displayLoading(uint8_t &frame){
     frame %= sizeof(loading)/sizeof(loading[0]);
     display->drawBitmap(0, 16, loading[frame], 48, 48, SH110X_WHITE);
     frame++;    
+}
+
+void Screen::displayProgrammingProgress(const uint8_t perc, uint16_t &cursor){
+    printScrollHorizontalTextInRestrictedArea((String(perc) + "%").c_str(), SCREEN_WIDTH/2, SCREEN_WIDTH, SCREEN_HEIGHT/2-CHAR_HEIGHT, cursor);
+    display->drawRoundRect(SCREEN_WIDTH/2, SCREEN_HEIGHT/2+CHAR_HEIGHT, SCREEN_WIDTH/2, 8, 3, SH110X_WHITE);
+    display->fillRoundRect(SCREEN_WIDTH/2, SCREEN_HEIGHT/2+CHAR_HEIGHT, SCREEN_WIDTH/2*perc/100, 8, 3, SH110X_WHITE);
 }
 
 void Screen::displayWiFi(uint8_t &frame){
@@ -493,7 +499,7 @@ void Screen::displayUnPlugSD(uint8_t &frame){
 }
 
 
-void Screen::displayChargingStandby(bool show_next_bar){
+void Screen::displayChargingStandby(const bool show_next_bar){
     display->clearDisplay();
     display->drawRoundRect(0, 0, 114, SCREEN_HEIGHT, 4, SH110X_WHITE);
     display->fillRoundRect(114, SCREEN_HEIGHT/2 - 14, 3, 28, 1, SH110X_WHITE);

@@ -128,11 +128,12 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = fwName;
+        doc["chipName"] = upload_fw.chipName; 
         doc["hexSize"] = upload_fw.hexSize;           
-        doc["eepSize"] = upload_fw.eepSize;           
+        doc["eepSize"] = upload_fw.eepSize;
+        doc["usrSize"] = upload_fw.usrSize;           
         doc["fuseSize"] = upload_fw.fuseSize;
-        doc["lockSize"] = upload_fw.lockSize;
-        doc["chipName"] = upload_fw.chipName;          
+        doc["lockSize"] = upload_fw.lockSize;         
 
         
         storage->getUsage();
@@ -332,9 +333,9 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             if (num > 100) num = 100;
             screen_brightness = num;
             storage->updateChar(SCREEN_BRIGHTNESS, screen_brightness);
-            if (current_screen.screen != screenWindow::UPDATE_ORIENTATION &&
-                current_screen.screen != screenWindow::UPDATE_BRIGHTNESS) {
-                screenWindow holder = current_screen.screen;
+            if (current_screen != screenWindow::UPDATE_ORIENTATION &&
+                current_screen != screenWindow::UPDATE_BRIGHTNESS) {
+                screenWindow holder = current_screen;
                 ADD_SCREEN(screenWindow::UPDATE_BRIGHTNESS);
                 ADD_SCREEN(holder);
             }
@@ -441,12 +442,13 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
 
                         char chipName[MAX_CHIP_NAME];
                         storage->getFirmwareInfo(firmwareList);
-                        firmwareItem["fileName"] = firmwareList[i].fwName;   // File name
-                        firmwareItem["hexSize"] = firmwareList[i].hexSize;   // .hex size
-                        firmwareItem["eepSize"] = firmwareList[i].eepSize;   // .eep size
+                        firmwareItem["fileName"] = firmwareList[i].fwName;   
+                        firmwareItem["chipName"] = firmwareList[i].chipName; 
+                        firmwareItem["hexSize"] = firmwareList[i].hexSize;   
+                        firmwareItem["eepSize"] = firmwareList[i].eepSize;   
+                        firmwareItem["usrSize"] = firmwareList[i].usrSize; 
                         firmwareItem["fuseSize"] = firmwareList[i].fuseSize;
                         firmwareItem["lockSize"] = firmwareList[i].lockSize;
-                        firmwareItem["chipName"] = firmwareList[i].chipName; // Chip name
                         firmwareItem["onExt"] = firmwareList[i].on_ext_storage;
                     }
 

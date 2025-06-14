@@ -94,7 +94,6 @@ def extractBinaryData(fw_name, output_name, selected_sections, header, elf_file,
             section_name_offset = strtab.sh_offset + section.sh_name
             name_data = read_file_buffer(elf_file, section_name_offset, MAX_SECTION_NAME)
             current_section_name = name_data.split(b'\x00', 1)[0].decode('utf-8')
-
             if current_section_name == section_name:
                 section_found = True
                 # Read the section data from the file
@@ -137,11 +136,11 @@ def compress_ELF(fw_name):
 
     # Array for .hex sections
     extractBinaryData(short_fw_name, "chip", [".note.gnu.avr.deviceinfo"], header, elf_file, process_name)
-    extractBinaryData(short_fw_name, "fuse", [".fuse"], header, elf_file)
-    extractBinaryData(short_fw_name, "lock", [".lock"], header, elf_file)
     extractBinaryData(short_fw_name, "hex", [".text", ".rodata", ".data"], header, elf_file)
     extractBinaryData(short_fw_name, "eep", [".eeprom"], header, elf_file)
-    
+    extractBinaryData(short_fw_name, "usr", [".user_signatures"], header, elf_file)
+    extractBinaryData(short_fw_name, "fuse", [".fuse"], header, elf_file)
+    extractBinaryData(short_fw_name, "lock", [".lock"], header, elf_file)
     elf_file.close()   
     os.remove(elf_file_path)
 

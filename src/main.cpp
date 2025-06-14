@@ -102,9 +102,10 @@ void programming_task(void *arg){
   UPDI updi(&Serial2, 900000, storage);
   ON_UPDI();
   vTaskDelay(pdMS_TO_TICKS(100));
-  UPDI_error error_code = updi.program(&firmwareList[selected_fw_id] ,[](const uint8_t stage){ADD_PROGRAM_SCREEN(stage);});
-  last_programming_status = (error_code == UPDI_error::SUCCESS);
-  ADD_FINISH_SCREEN(static_cast<uint8_t>(error_code));
+  ADD_SCREEN(screenWindow::PROGRAM);
+  prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+  last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+  ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
@@ -164,7 +165,7 @@ void screen_task(void *arg){
   get_next_screen();
   for (;;){
     screen->clearDisplay();  
-    switch (current_screen.screen){   
+    switch (current_screen){   
       case screenWindow::WELCOME:
         skip = false;
         screen->setOrientation(screen_flipped);
@@ -202,7 +203,7 @@ void screen_task(void *arg){
         } 
         xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::USB_PLUG), eSetValueWithOverwrite);
         bool next_screen_pending = get_next_screen();
-        while (frame_usb > 0 && !(next_screen_pending && (current_screen.screen == screenWindow::USB_UNPLUG))){
+        while (frame_usb > 0 && !(next_screen_pending && (current_screen == screenWindow::USB_UNPLUG))){
           if (!next_screen_pending){
             next_screen_pending = get_next_screen();
           }
@@ -236,7 +237,7 @@ void screen_task(void *arg){
         }
         xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::USB_UNPLUG), eSetValueWithOverwrite);
         bool next_screen_pending = get_next_screen();
-        while (frame_usb < 128 && !(next_screen_pending && (current_screen.screen == screenWindow::USB_PLUG))){
+        while (frame_usb < 128 && !(next_screen_pending && (current_screen == screenWindow::USB_PLUG))){
           if (!next_screen_pending){
             next_screen_pending = get_next_screen();
           }
@@ -258,7 +259,7 @@ void screen_task(void *arg){
           frame_sd = 0;
         }
         bool next_screen_pending = get_next_screen();
-        while (frame_sd < 64 && !(next_screen_pending && (current_screen.screen == screenWindow::SD_UNPLUG))){
+        while (frame_sd < 64 && !(next_screen_pending && (current_screen == screenWindow::SD_UNPLUG))){
           if (!next_screen_pending){
             next_screen_pending = get_next_screen();
           }
@@ -293,7 +294,7 @@ void screen_task(void *arg){
           frame_sd = 64;
         }
         bool next_screen_pending = get_next_screen();
-        while (frame_sd > 0 && !(next_screen_pending && (current_screen.screen == screenWindow::SD_PLUG))){
+        while (frame_sd > 0 && !(next_screen_pending && (current_screen == screenWindow::SD_PLUG))){
           if (!next_screen_pending){
             next_screen_pending = get_next_screen();
           }
@@ -353,6 +354,7 @@ void screen_task(void *arg){
             std::vector<String> usageParts;
             if (firmwareList[selected_fw_id].hexSize > 0) usageParts.push_back("hex: " + formatWithColons(firmwareList[selected_fw_id].hexSize) + " B");
             if (firmwareList[selected_fw_id].eepSize > 0) usageParts.push_back("eep: " + formatWithColons(firmwareList[selected_fw_id].eepSize) + " B");
+            if (firmwareList[selected_fw_id].usrSize > 0) usageParts.push_back("usr: " + formatWithColons(firmwareList[selected_fw_id].usrSize) + " B");
             if (firmwareList[selected_fw_id].fuseSize > 0) usageParts.push_back("fuse: " + formatWithColons(firmwareList[selected_fw_id].fuseSize) + " B");
             if (firmwareList[selected_fw_id].lockSize > 0) usageParts.push_back("lock: " + formatWithColons(firmwareList[selected_fw_id].lockSize) + " B");
             for (size_t i = 0; i < usageParts.size(); ++i) {
@@ -382,7 +384,7 @@ void screen_task(void *arg){
         if (engineer_mode){
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(progress_description[current_screen.programming_stage] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(prog_desc[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -390,7 +392,7 @@ void screen_task(void *arg){
           while(!get_next_screen()){
             screen->showStatusBar();
             screen->displayLoading(frame);
-            screen->printScrollVerticalTextInRestrictedArea((String(current_screen.programming_stage*10+10) + "%").c_str(), 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->displayProgrammingProgress(prog_perc, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -406,21 +408,21 @@ void screen_task(void *arg){
           // wait until next screen
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(status_full[current_screen.programming_stage] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(status_full[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
-          
         } else {
           screen->displayFinishProgramIcon(last_programming_status);
           // wait until next screen
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(status_short[current_screen.programming_stage] , 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(status_short[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
         }
+        
       break;
 
       case screenWindow::WIFI_UNCONNECTED:
@@ -765,10 +767,11 @@ void storage_task(void *arg){
     if (storage->isFirmwareExistAndDecoded(firmwareList[selected_fw_id])){
       LOGF("\nOpening file %s\n", selected_fw_name);
       LOGF("This firmware is for %s\n", firmwareList[selected_fw_id].chipName);
-      if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d B\n", firmwareList[selected_fw_id].fuseSize);
-      if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d B\n", firmwareList[selected_fw_id].lockSize);
       if (firmwareList[selected_fw_id].hexSize > 0) LOGF("Hex size: %d B\n", firmwareList[selected_fw_id].hexSize);
       if (firmwareList[selected_fw_id].eepSize > 0) LOGF("Eep size: %d B\n\n", firmwareList[selected_fw_id].eepSize);
+      if (firmwareList[selected_fw_id].usrSize > 0) LOGF("Usr size: %d B\n\n", firmwareList[selected_fw_id].usrSize);
+      if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d B\n", firmwareList[selected_fw_id].fuseSize);
+      if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d B\n", firmwareList[selected_fw_id].lockSize);
       device_ready = true;
     }
   }
@@ -776,7 +779,7 @@ void storage_task(void *arg){
   if (!device_ready){
     wifi_mode = true;
   }
-  while (current_screen.screen == screenWindow::WELCOME && !skip){
+  while (current_screen == screenWindow::WELCOME && !skip){
     vTaskDelay(pdMS_TO_TICKS(50));
   }
   // device ready
@@ -831,7 +834,7 @@ void storage_task(void *arg){
 }
 
 void autoProgTimerCallback(TimerHandle_t xTimer){
-  if(current_screen.screen != screenWindow::WELCOME){
+  if(current_screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
       // start programming
       enter_prog = true;
@@ -868,14 +871,14 @@ void endProgCb(void *button_handle, void *usr_data){
         device_standby = false;
       } else {
         skip = true;
-        if(current_screen.screen != screenWindow::WELCOME){
+        if(current_screen != screenWindow::WELCOME){
           if (switch_fw){
             LOGLN("next firmware");
             selected_fw_id = (selected_fw_id + 1) % firmwareCount;
             strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
           } else {
             if (!enter_prog){
-              if (current_screen.screen == screenWindow::FINISH_PROGRAM){
+              if (current_screen == screenWindow::FINISH_PROGRAM){
                 ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
               } else {
                 // start programming
@@ -1022,7 +1025,7 @@ void tiltCb(void *button_handle, void *usr_data){
     }
     if (trigger_flip){
       // update screen orientation
-      if (current_screen.screen != screenWindow::UPDATE_ORIENTATION && current_screen.screen != screenWindow::UPDATE_BRIGHTNESS){
+      if (current_screen != screenWindow::UPDATE_ORIENTATION && current_screen != screenWindow::UPDATE_BRIGHTNESS){
         screenWindow holder = newest_screen;
         ADD_SCREEN(screenWindow::UPDATE_ORIENTATION);
         ADD_SCREEN(holder);
@@ -1062,7 +1065,7 @@ void setup() {
   autoProgTimer = xTimerCreate("Auto Prog Timer", pdMS_TO_TICKS(auto_prog_delay_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);
-  screenQueue = xQueueCreate(10, sizeof(screen_t));
+  screenQueue = xQueueCreate(10, sizeof(screenWindow));
    
   Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
   // start gyro

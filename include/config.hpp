@@ -23,12 +23,12 @@
 #define AUDIO_VOLUME            "Vol"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
-#define FUSE_FILE               "fuse.bin"
-#define LOCKBIT_FILE            "lock.bin"
+#define CHIP_FILE               "chip.bin"
 #define HEX_FILE                "hex.bin"
 #define EEP_FILE                "eep.bin"
-#define CHIP_FILE               "chip.bin"
-
+#define USR_FILE                "usr.bin"
+#define FUSE_FILE               "fuse.bin"
+#define LOCKBIT_FILE            "lock.bin"
 #define PROG_BTN          0
 #define UPDI_EN           2
 #define EN_5V             4
@@ -162,37 +162,23 @@ enum class ledStatus
 typedef struct {
   char fwName[MAX_FIRMWARE_NAME+1] = "";
   bool on_ext_storage = false;
-  size_t fuseSize = 0;
-  size_t lockSize = 0;
   size_t hexSize = 0;
   size_t eepSize = 0;
+  size_t usrSize = 0;
+  size_t fuseSize = 0;
+  size_t lockSize = 0;
   char chipName[MAX_CHIP_NAME+1] = "";
 } fw_detail;
 
-typedef struct {
-  screenWindow screen;
-  uint8_t programming_stage;
-} screen_t;
 
 #define ADD_SCREEN(window) do { \
   LOG("next screen: "); \
   LOGLN(static_cast<int>(window)); \
-  screen_t event = {(window), 0};\
+  screenWindow event = (window);\
   newest_screen = (window);\
   xQueueSend(screenQueue, &event, portMAX_DELAY);\
 } while (0)
 
-#define ADD_PROGRAM_SCREEN(stage) do { \
-  screen_t event = {screenWindow::PROGRAM, (stage)};\
-  newest_screen = screenWindow::PROGRAM;\
-  xQueueSend(screenQueue, &event, portMAX_DELAY);\
-} while (0)
-
-#define ADD_FINISH_SCREEN(status) do { \
-  screen_t event = {screenWindow::FINISH_PROGRAM, (status)};\
-  newest_screen = screenWindow::FINISH_PROGRAM;\
-  xQueueSend(screenQueue, &event, portMAX_DELAY);\
-} while (0)
 
 #define get_next_screen() (xQueueReceive(screenQueue, &current_screen, 0) == pdTRUE)
 #define check_next_screen() (xQueuePeek(screenQueue, &current_screen, 0) == pdTRUE)

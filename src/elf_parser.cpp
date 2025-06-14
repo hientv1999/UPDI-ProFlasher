@@ -128,10 +128,11 @@ bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const c
 
 
 bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header) {
-    fw->fuseSize = 0;
-    fw->lockSize = 0;
     fw->hexSize = 0;
     fw->eepSize = 0;
+    fw->usrSize = 0;
+    fw->fuseSize = 0;
+    fw->lockSize = 0;
 
     // Generate .hex file from multiple sections
     const char* hexSections[] = { ".text", ".rodata", ".data" };
@@ -145,6 +146,11 @@ bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header
         LOGF("Generated eep file with size: %zu B\n", fw->eepSize);
     } 
 
+    // Try generating .userrow file
+    if (extractSectionAndWriteToFile(".userrow", USR_FILE, &fw->usrSize, header)) {
+        LOGF("Generated userrow file with size: %zu B\n", fw->usrSize);
+    } 
+
     // Try generating .fuse file
     if (extractSectionAndWriteToFile(".fuse", FUSE_FILE, &fw->fuseSize, header)) {
         LOGF("Generated fuse file with size: %zu B\n", fw->fuseSize);
@@ -155,7 +161,7 @@ bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header
         LOGF("Generated lock file with size: %zu B\n", fw->lockSize);
     }
 
-    return fw->hexSize || fw->eepSize || fw->fuseSize || fw->lockSize;  // false if no file is generated
+    return fw->hexSize || fw->eepSize || fw->usrSize || fw->fuseSize || fw->lockSize;  // false if no file is generated
 }
 
 bool ELF_parser::parseELF(fw_detail* fw){

@@ -15,7 +15,8 @@ size_t usedInternal, totalInternal;
 uint64_t usedExternal, totalExternal;
 char external_card_type[10] = "";
 
-uint8_t upload_perc, update_perc;
+uint8_t prog_text_idx;
+uint8_t prog_perc, upload_perc, update_perc;
 
 QueueHandle_t screenQueue;
 
@@ -59,7 +60,7 @@ TaskHandle_t battery_taskTH;
 TaskHandle_t storage_taskTH;
 
 bool long_press = false;
-screen_t current_screen;
+screenWindow current_screen;
 screenWindow newest_screen;
 
 TimerHandle_t sleepTimer;

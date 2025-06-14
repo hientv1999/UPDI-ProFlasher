@@ -57,10 +57,10 @@ class Screen {
                 LOGLN("Screen is FAILED");
             }
         }
-        void setOrientation(bool flipped);
+        void setOrientation(const bool flipped);
         void refresh();
         void clearDisplay();
-        void setContrast(uint8_t val);
+        void setContrast(const uint8_t val);
         void displayProcessingFile(uint8_t &frame);
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
@@ -68,8 +68,9 @@ class Screen {
         void displayLineToRect(uint16_t &frame);
         void turnOffScreen();
         void showStatusBar();
-        void displayFinishProgramIcon(bool success);
+        void displayFinishProgramIcon(const bool success);
         void displayLoading(uint8_t &frame);
+        void displayProgrammingProgress(const uint8_t perc, uint16_t &cursor);
         void displayWiFi(uint8_t &frame);
         void displayAccessed(uint8_t &frame);
         void displayUpload(uint8_t &frame);
@@ -78,7 +79,7 @@ class Screen {
         void displayUnPlugUSB(uint8_t &frame);
         void displayPlugInSD(uint8_t &frame);
         void displayUnPlugSD(uint8_t &frame);
-        void displayChargingStandby(bool show_next_bar);
+        void displayChargingStandby(const bool show_next_bar);
 };
 
 #endif

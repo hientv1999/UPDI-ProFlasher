@@ -11,7 +11,6 @@ enum class Language {
 std::map<Language, const char**> translations; 
 
 char* status_short[] = {
-  "OK"
   "Error 1",
   "Error 2",
   "Error 3",
@@ -24,37 +23,52 @@ char* status_short[] = {
   "Error 10",
   "Error 11",
   "Error 12",
-  "Error 13"
+  "Error 13",
+  "Error 14",
+  "Error 15",
+  "Error 16",
+  "Error 17",
+  "OK"
 };
 
 char* status_full[] = {
-  "OK",
-  "No UPDI response detected",
-  "Reading signature failed",
-  "Mismatched signature",
-  "Erasing chip failed",
-  "Writing hex failed",
-  "Verifying hex failed",
-  "Writing EEPROM failed",
-  "Verifying EEPROM failed",
-  "Reading fuses failed",
-  "Writing fuses failed",
+  "No response",
+  "Unlock failed",
+  "Enter NVM failed",
+  "Get chip failed",
+  "Wrong chip",
+  "Erase chip failed",
+  "Write hex failed",
+  "Verify hex failed",
+  "Write eep failed",
+  "Verify eep failed",
+  "Write usr failed",
+  "Verify usr failed",
+  "Get fuses failed",
+  "Write fuses failed",
+  "Verify fuses failed",
   "Pagesize too big",
-  "Corrupted file"
+  "Corrupted file",
+  "OK",
 };
 
 
-char* progress_description[] = {
-  "Checking connection",
+char* prog_desc[] = {
+  "Waiting response",
+  "Unlocking chip",
+  "Entering NVM",
   "Reading signature",
   "Checking signature",
   "Erasing chip",
-  "Writing hex to chip",
+  "Writing hex",
   "Verifying hex",
-  "Writing eeprom to chip",
+  "Writing eeprom",
   "Verifying eeprom",
+  "Writing userrow",
+  "Verifying userrow",
   "Reading fuses",
-  "Writing fuses"
+  "Writing fuses",
+  "Verifying fuses",
 };
 
 #endif

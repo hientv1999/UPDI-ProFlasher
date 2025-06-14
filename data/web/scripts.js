@@ -114,10 +114,11 @@ function addFileToTable(fileData) {
         }
     };
 
-    maybeAppendSizeCell(fileData.hexSize);   // Flash
-    maybeAppendSizeCell(fileData.eepSize);   // EEPROM
-    maybeAppendSizeCell(fileData.fuseSize);  // Fuse
-    maybeAppendSizeCell(fileData.lockSize);  // Lockbit
+    maybeAppendSizeCell(fileData.hexSize);   
+    maybeAppendSizeCell(fileData.eepSize);   
+    maybeAppendSizeCell(fileData.usrSize);   
+    maybeAppendSizeCell(fileData.fuseSize);  
+    maybeAppendSizeCell(fileData.lockSize);  
 
     appendCell(fileData.chipName ?? '', fileData.chipName === null);
 
@@ -490,6 +491,7 @@ function processFile(file, external_storage) {
         fileName: file.name,
         hexSize: null, 
         eepSize: null, 
+        usrSize: null, 
         fuseSize: null,
         lockSize: null,
         chipName: null,
@@ -514,6 +516,7 @@ function uploadFile(formData, external_storage) {
                     fileName: response.fileName,
                     hexSize: response.hexSize,
                     eepSize: response.eepSize,
+                    usrSize: response.usrSize,
                     fuseSize: response.fuseSize,
                     lockSize: response.lockSize,
                     chipName: response.chipName,

@@ -27,7 +27,7 @@ extern uint8_t updiBuffer[UPDI_BUFFER_SIZE];
 extern TimerHandle_t sleepTimer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern char localIP[MAX_IP_LEN+1];
-extern screen_t current_screen;
+extern screenWindow current_screen;
 extern TaskHandle_t led_taskTH, audio_taskTH, storage_taskTH;
 
 enum class ServerEvent {
