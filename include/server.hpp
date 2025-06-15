@@ -14,9 +14,10 @@ extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];
 extern char selected_fw_name[MAX_FIRMWARE_NAME+1];
 extern uint8_t firmwareCount, selected_fw_id;
 
-extern bool engineer_mode, HV_mode;
-extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume; 
-extern uint16_t auto_prog_delay_ms;
+extern bool engineer_mode;
+extern float cusVolt;
+extern uint8_t progVoltSelect, led_brightness, screen_brightness, sleep_timer, audio_volume; 
+extern uint16_t UPDI_clk, auto_prog_delay_ms;
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
 extern uint8_t upload_perc, update_perc;

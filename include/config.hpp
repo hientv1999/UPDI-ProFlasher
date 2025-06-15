@@ -15,7 +15,9 @@
 
 #define SELECTED_FIRMWARE       "sel"
 #define ENGINEER_MODE           "engr"
-#define HV_MODE                 "HV"
+#define PROG_VOLT_SELECT        "ProgVolt"
+#define CUS_VOLT                "CusVolt"
+#define UPDI_CLK                "UPDIClk"
 #define LED_BRIGHTNESS          "LEDBrgt"
 #define SCREEN_BRIGHTNESS       "ScnBrgt"
 #define SLEEP_TIMER             "SlpTmr"
@@ -31,7 +33,7 @@
 #define LOCKBIT_FILE            "lock.bin"
 #define PROG_BTN          0
 #define UPDI_EN           2
-#define EN_5V             4
+// #define EN_5V             4
 #define CS                5
 #define SHAE_INT          12
 #define PROG_AUTO         13
@@ -77,9 +79,12 @@
 
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
+const float presetVolt[3] = {1.2, 3.3, 5.0};
 
 #define DEFAULT_ENGR_MODE             false
-#define DEFAULT_HV_MODE               false
+#define DEFAULT_PROG_VOLT_SELECT      0
+#define DEFAULT_CUS_VOLT              3.3
+#define DEFAULT_UPDI_CLK              900
 #define DEFAULT_BRIGHTNESS            50
 #define DEFAULT_SLEEP_TIMER           5
 #define DEFAULT_AUTO_PROG_DELAY       500

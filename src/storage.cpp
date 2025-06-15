@@ -204,6 +204,11 @@ void Storage::updateChar(const char* key, const char val) {
     preferences.putChar(key, val);
 }
 
+void Storage::updateFloat(const char* key, const float val) {
+    LOGF("Update float %s to %.2f\n", key, val);
+    preferences.putFloat(key, val);
+}
+
 void Storage::updateString(const char* key, const char* val){
     LOGF("Update string %s to %s\n", key, val);
     preferences.putString(SELECTED_FIRMWARE, val);

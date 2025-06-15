@@ -2,16 +2,16 @@
   "firmwareList": [
     {
       "fileName": "firmwareA",
+      "chipName": "ATmega328P",
       "hexSize": 12000,
       "eepSize": 1024,
-      "chipName": "ATmega328P",
       "SD": false
     },
     {
       "fileName": "firmwareB",
+      "chipName": "ATmega4809",
       "hexSize": 22000,
       "eepSize": 2048,
-      "chipName": "ATmega4809",
       "SD": true
     }
   ],

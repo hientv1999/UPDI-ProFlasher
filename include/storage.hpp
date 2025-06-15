@@ -10,10 +10,11 @@
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
-extern bool engineer_mode, HV_mode, ext_card_plug;
+extern bool engineer_mode, ext_card_plug;
 extern SDStatus ext_card_status;
-extern uint8_t led_brightness, screen_brightness, sleep_timer, audio_volume;
-extern uint16_t auto_prog_delay_ms;
+extern uint8_t progVoltSelect, led_brightness, screen_brightness, sleep_timer, audio_volume;
+extern float cusVolt;
+extern uint16_t UPDI_clk, auto_prog_delay_ms;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern SPIClass spi;
 extern char external_card_type[10];
@@ -47,7 +48,9 @@ class Storage {
             preferences.begin(DEVICE_NAME, false);
 
             engineer_mode = preferences.getBool(ENGINEER_MODE, DEFAULT_ENGR_MODE);
-            HV_mode = preferences.getBool(HV_MODE, DEFAULT_HV_MODE);
+            progVoltSelect = preferences.getChar(PROG_VOLT_SELECT, DEFAULT_PROG_VOLT_SELECT);
+            cusVolt = preferences.getFloat(CUS_VOLT, DEFAULT_CUS_VOLT);
+            UPDI_clk = preferences.getInt(UPDI_CLK, DEFAULT_UPDI_CLK);
             led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             sleep_timer = preferences.getChar(SLEEP_TIMER, DEFAULT_SLEEP_TIMER);
@@ -60,7 +63,8 @@ class Storage {
             }
             LOGLN("Loaded settings");
             LOGF("Engineer Mode: %d\n", engineer_mode);
-            LOGF("HV Mode: %d\n", HV_mode);
+            LOGF("Prog Volt Select: %d\n", progVoltSelect);
+            LOGF("Custom Volt: %.2fV\n", cusVolt);
             LOGF("LED brightness : %d %%\n", led_brightness);
             LOGF("Screen brightness: %d %%\n", screen_brightness);
             LOGF("Sleep timer: %d minute(s)\n", sleep_timer);
@@ -78,6 +82,7 @@ class Storage {
         void updateBool(const char* key, const bool val);
         void updateChar(const char* key, const char val);
         void updateInt(const char* key, const int val);
+        void updateFloat(const char* key, const float val);
         void updateString(const char* key, const char* val);
         
         void listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_count);

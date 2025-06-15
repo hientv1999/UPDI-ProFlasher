@@ -37,9 +37,12 @@ app.post('/action', (req, res) => {
       const response = {
         firmwareArray: firmwareData.firmwareList.map(fw => ({
           fileName: fw.fileName,
+          chipName: fw.chipName,
           hexSize: fw.hexSize,
           eepSize: fw.eepSize,
-          chipName: fw.chipName,
+          // usrSize: fw.usrSize,
+          // fuseSize: fw.fuseSize,
+          // lockSize: fw.lockSize,
           SD: fw.SD
         })),
         selectedFirmware: firmwareData.selectedFirmware || 'None',

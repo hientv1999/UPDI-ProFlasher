@@ -101,7 +101,7 @@ function addFileToTable(fileData) {
     };
 
     appendCell(fileData.fileName);
-
+    appendCell(fileData.chipName ?? '', fileData.chipName === null);
     const maybeAppendSizeCell = (size) => {
         if (size === null) {
             appendCell('', true);
@@ -120,7 +120,7 @@ function addFileToTable(fileData) {
     maybeAppendSizeCell(fileData.fuseSize);  
     maybeAppendSizeCell(fileData.lockSize);  
 
-    appendCell(fileData.chipName ?? '', fileData.chipName === null);
+    
 
     const deleteCell = document.createElement('td');
     deleteCell.className = "delete-icon";
@@ -180,7 +180,8 @@ function fetchInitialData() {
         if (xhr.status === 200) {
             const response = JSON.parse(xhr.responseText);
             const paramMap = {
-                engr: { type: 'checkbox' }, HV: { type: 'checkbox' },
+                engr: { type: 'checkbox' }, ProgVolt: {type: 'select'}, 
+                CusVolt: { suffix: 'V'}, UPDIClk: { suffix: 'KHz'},
                 LEDBrgt: { suffix: '%' }, ScnBrgt: { suffix: '%' },
                 SlpTmr: { suffix: 'm' }, AutoProg: { suffix: 'ms' },
                 Vol: { suffix: '%' }
@@ -192,8 +193,10 @@ function fetchInitialData() {
                 else {
                     currentParamValues[key] = response[key];
                     el.value = currentParamValues[key];
-                    const valueEl = document.getElementById(key + 'Value');
-                    if (valueEl) valueEl.textContent = currentParamValues[key] + (options.suffix || '');
+                    if (options.type !== 'select'){
+                        const valueEl = document.getElementById(key + 'Value');
+                        if (valueEl) valueEl.textContent = currentParamValues[key] + (options.suffix || '');
+                    }
                 }
             }
             currentDeviceName = response.name;
@@ -489,12 +492,12 @@ function processFile(file, external_storage) {
     // Add the file details to the table
     addFileToTable({
         fileName: file.name,
+        chipName: null,
         hexSize: null, 
         eepSize: null, 
         usrSize: null, 
         fuseSize: null,
         lockSize: null,
-        chipName: null,
         onExt: external_storage
     });
     // Proceed to upload the file
@@ -513,13 +516,13 @@ function uploadFile(formData, external_storage) {
             removePendingRow(external_storage);
             if (response.error === undefined){
                 addFileToTable({
-                    fileName: response.fileName,
-                    hexSize: response.hexSize,
-                    eepSize: response.eepSize,
-                    usrSize: response.usrSize,
-                    fuseSize: response.fuseSize,
-                    lockSize: response.lockSize,
-                    chipName: response.chipName,
+                    fileName: response.fileName ?? null,
+                    chipName: response.chipName ?? null,
+                    hexSize: response.hexSize ?? null,
+                    eepSize: response.eepSize ?? null,
+                    usrSize: response.usrSize ?? null,
+                    fuseSize: response.fuseSize ?? null,
+                    lockSize: response.lockSize ?? null,
                     onExt: external_storage
                 });
                 // Update the storage usage bar based on the response
@@ -736,10 +739,8 @@ function updateSwitch(element) {
     const originalState = !value; // revert on failure
     const switchNames = {
         engr: 'Engineer Mode',
-        HV: '5V mode',
-        // add more mappings if needed
     };
-    const thisSwitchName = switchNames[elementId] || 'Unknown Mode';
+    const thisSwitchName = switchNames[elementId] || 'Unknown Switch';
     pageBusy(true);
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/updateParam', true);
@@ -767,11 +768,48 @@ function updateSwitch(element) {
     }));
 }
 
+function updateSelect(element){
+    const value = element.value;
+    const elementId = element.id;
+    const originalState = currentParamValues[elementId]; // revert on failure
+    const selectName = {
+        ProgVolt: 'Custom Voltage',
+    };
+    const thisSelectName = selectName[elementId] || 'Unknown Select';
+    pageBusy(true);
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', '/updateParam', true);
+    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+    xhr.onload = function () {
+        if (xhr.status !== 200) {
+            let errorMsg = 'Unknown Error';
+            try {
+                const response = JSON.parse(xhr.responseText);
+                if (response.error) errorMsg = response.error;
+            } catch (e) {}
+
+            showAlert(`Failed to select ${thisSelectName}`, errorMsg);
+            element.value = originalState; // revert
+        }
+        pageBusy(false);
+    };
+    xhr.onerror = function () {
+        showAlert(`Failed to select ${thisSelectName}`, 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+        element.value = originalState; // revert
+        pageBusy(false);
+    };
+    xhr.send(JSON.stringify({ 
+        [elementId]: parseInt(value, 10) 
+    }))
+}
+
 function updateSlider(element, min, max, unit) {
-    const value = parseInt(element.value, 10);
+    const value = parseFloat(element.value);
     const elementId = element.id;
     const originalValue = currentParamValues[elementId] ?? 0;
     const sliderNames = {
+        CusVolt: 'Custom Voltage',
+        UPDIClk: 'UPDI Clock',
         LEDBrgt: 'LED Brightness',
         ScnBrgt: 'Screen Brightness',
         SlpTmr: 'Sleep Tiner',
@@ -779,7 +817,7 @@ function updateSlider(element, min, max, unit) {
         Vol: "Audio Volume",
         // add more mappings if needed
     };
-    const thisSliderName = sliderNames[elementId] || 'Unknown Mode';
+    const thisSliderName = sliderNames[elementId] || 'Unknown Slider';
     // Validation: Example for 0-100 range sliders (adjust as needed)
     if (isNaN(value) || value < min || value > max) {
         showAlert('Invalid value', `${elementId} value must be between ${min}${unit} and ${max}${unit}.`);
@@ -956,11 +994,13 @@ let extStorageStatus = 1;
 let usedExt = 0;
 let totalExt = 0;
 let currentParamValues = {
-  LEDBrgt: 0,
-  ScnBrgt: 0,
-  SlpTmr: 0,
-  AutoProg: 0,
-  Vol: 0,
+    CusVolt: 1.2,
+    UPDIClk: 900,
+    LEDBrgt: 0,
+    ScnBrgt: 0,
+    SlpTmr: 0,
+    AutoProg: 0,
+    Vol: 0,
   // add other sliders here with their current values if needed
 };
 let currentDeviceName = "UPDI ProFlasher"; 
@@ -974,3 +1014,17 @@ let ext_storage_msg = [
 // Call the function to fetch initial data when the page loads
 window.addEventListener('load', fetchInitialData);
 
+document.addEventListener('click', (e) => {
+    // close all tooltips first
+    document.querySelectorAll('.info-icon.active').forEach(el => el.classList.remove('active'));
+
+    if (e.target.classList.contains('info-icon')) {
+      e.target.classList.add('active'); // activate this one
+      e.stopPropagation();
+    }
+});
+
+// clicking anywhere else will close
+document.addEventListener('click', () => {
+    document.querySelectorAll('.info-icon.active').forEach(el => el.classList.remove('active'));
+});

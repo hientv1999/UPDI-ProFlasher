@@ -309,11 +309,44 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             valid = true;
         }
 
-        // HV mode
-        if (doc[HV_MODE].is<bool>()) {
-            HV_mode = doc[HV_MODE];
-            storage->updateBool(HV_MODE, HV_mode);
-            digitalWrite(EN_5V, HV_mode ? HIGH : LOW);
+        // Prog Volt select
+        if (doc[PROG_VOLT_SELECT].is<int>()) {
+            uint8_t num = doc[PROG_VOLT_SELECT];
+            if (num > 4) num = 0;
+            progVoltSelect = num;
+            storage->updateChar(PROG_VOLT_SELECT, progVoltSelect);
+            
+            valid = true;
+        }
+
+        // Custom Volt select
+        if (doc[CUS_VOLT].is<float>()) {
+            float num = doc[CUS_VOLT];
+            if (num < 1.2) num = 1.2;
+            if (num > 5.5) num = 5.5;
+            cusVolt = num;
+            storage->updateFloat(CUS_VOLT, cusVolt);
+            
+            valid = true;
+        }
+
+        // UDPI Clock
+        if (doc[UPDI_CLK].is<int>()) {
+            uint16_t num = doc[UPDI_CLK];
+            if (num > 900) num = 900;
+            if (num < 50) num = 50;
+            UPDI_clk = num;
+            storage->updateInt(UPDI_CLK, UPDI_clk);
+            valid = true;
+        }
+
+        // LED Brightness
+        if (doc[LED_BRIGHTNESS].is<int>()) {
+            uint8_t num = doc[LED_BRIGHTNESS];
+            if (num > 100) num = 100;
+            led_brightness = num;
+            storage->updateChar(LED_BRIGHTNESS, led_brightness);
+            xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::WIFI), eSetValueWithOverwrite);
             valid = true;
         }
 
@@ -467,7 +500,9 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         doc["totalExt"] = totalExternal;
                     }
                     doc[ENGINEER_MODE] = engineer_mode;
-                    doc[HV_MODE] = HV_mode;
+                    doc[PROG_VOLT_SELECT] = progVoltSelect;
+                    doc[CUS_VOLT] = cusVolt;
+                    doc[UPDI_CLK] = UPDI_clk;
                     doc[LED_BRIGHTNESS] = led_brightness;
                     doc[SCREEN_BRIGHTNESS] = screen_brightness;
                     doc[SLEEP_TIMER] = sleep_timer;

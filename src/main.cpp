@@ -99,7 +99,7 @@ void programming_task(void *arg){
   LOGLN("start programming task");
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
-  UPDI updi(&Serial2, 900000, storage);
+  UPDI updi(&Serial2, UPDI_clk, storage);
   ON_UPDI();
   vTaskDelay(pdMS_TO_TICKS(100));
   ADD_SCREEN(screenWindow::PROGRAM);
@@ -534,7 +534,6 @@ void screen_task(void *arg){
         screen->turnOffScreen();
         xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::OFF), eSetValueWithOverwrite);
         if (accel_connection) accel.setDataRate(LIS2DH12_POWER_DOWN);
-        digitalWrite(EN_5V, LOW);
         digitalWrite(EN_PERI, LOW);
         esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
         if (usb_connected){
@@ -793,7 +792,7 @@ void storage_task(void *arg){
   } else {
     // programmer mode
     LOGLN("ready to program");
-    if (HV_mode) digitalWrite(EN_5V, HIGH);      // HV mode
+    
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   }
   uint32_t storage_notify_value;
@@ -1040,7 +1039,6 @@ void setup() {
   Serial.begin(115200);
   pinMode(UPDI_EN, OUTPUT);
   pinMode(EN_PERI, OUTPUT);
-  pinMode(EN_5V, OUTPUT);
   pinMode(BUZZER, OUTPUT);
   pinMode(BATT_FULL, INPUT);
   pinMode(BATT_ADC, INPUT);
@@ -1049,7 +1047,6 @@ void setup() {
   pinMode(CARD_DETECT, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT);
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
-  digitalWrite(EN_5V, LOW);       // start at low voltage
   ON_UPDI();
   LOGLN("--------------");
   ext_card_plug = (digitalRead(CARD_DETECT) == LOW);

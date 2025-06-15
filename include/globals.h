@@ -22,7 +22,9 @@ QueueHandle_t screenQueue;
 
 char deviceName[MAX_DEVICE_NAME_LEN+1] = "";
 bool engineer_mode;
-bool HV_mode;
+uint8_t progVoltSelect;
+float cusVolt;
+uint16_t UPDI_clk;
 uint8_t led_brightness;
 uint8_t screen_brightness;
 uint8_t sleep_timer;
