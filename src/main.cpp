@@ -99,7 +99,7 @@ void programming_task(void *arg){
   LOGLN("start programming task");
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
-  UPDI updi(&Serial2, UPDI_clk, storage);
+  UPDI updi(&Serial2, UPDI_clk*1000, storage);
   ON_UPDI();
   vTaskDelay(pdMS_TO_TICKS(100));
   ADD_SCREEN(screenWindow::PROGRAM);
@@ -417,7 +417,7 @@ void screen_task(void *arg){
           // wait until next screen
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(status_short[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(status_short[prog_text_idx] , 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }

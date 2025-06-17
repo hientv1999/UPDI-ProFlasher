@@ -65,6 +65,7 @@ class Storage {
             LOGF("Engineer Mode: %d\n", engineer_mode);
             LOGF("Prog Volt Select: %d\n", progVoltSelect);
             LOGF("Custom Volt: %.2fV\n", cusVolt);
+            LOGF("UPDI Clock: %dKHz\n", UPDI_clk);
             LOGF("LED brightness : %d %%\n", led_brightness);
             LOGF("Screen brightness: %d %%\n", screen_brightness);
             LOGF("Sleep timer: %d minute(s)\n", sleep_timer);
