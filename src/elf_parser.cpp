@@ -6,7 +6,7 @@ char ELF_parser::currentFirmwareName[MAX_FIRMWARE_NAME+1];
 char ELF_parser::currentElfFileName[MAX_ELF_FILE_NAME];
 bool ELF_parser::current_fw_on_sd;
 
-bool ELF_parser::getSectionBodyUTF8(char* value, const ElfHeader* header, const char* targetSectionName){
+bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, char* value, const ElfHeader* header){
     if (!value || !targetSectionName) return false;
     value[0] = '\0'; // Start with empty string
     size_t bufferSize = 0;
@@ -36,52 +36,14 @@ bool ELF_parser::getSectionBodyUTF8(char* value, const ElfHeader* header, const 
                 }
             }
             value[len] = '\0'; // null terminate
+            storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(value), len, current_fw_on_sd);
         }
     }
     return true;
 }
 
-void ELF_parser::appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress){
-    // Generate Intel HEX for the provided section and append it to targetData
-    uint32_t size = section.sh_size;
 
-    for (uint32_t i = 0; i < size; i += 16) {
-        uint32_t chunkSize = (size - i < 16) ? (size - i) : 16;
-
-        // Calculate checksum
-        uint8_t checksum = 0;
-        checksum += chunkSize;
-        checksum += (startAddress >> 8) & 0xFF;  // high byte of address
-        checksum += startAddress & 0xFF;         // low byte of address
-        checksum += 0x00;                         // type 00 for data
-
-        // Data line header
-        // if (targetDataSize + 12 >= sizeof(hexFile)) return; // Prevent overflow
-        targetData[targetDataSize++] = ':'; // Start of the line
-        sprintf(targetData + targetDataSize, "%02X", chunkSize);  // Hex size
-        targetDataSize += 2; 
-        sprintf(targetData + targetDataSize, "%04X", startAddress);  // Address
-        targetDataSize += 4; 
-        sprintf(targetData + targetDataSize, "%02X", 0);   // Data type 00
-        targetDataSize += 2; 
-
-        for (uint32_t j = 0; j < chunkSize; ++j) {
-            sprintf(targetData + targetDataSize, "%02X", data[i + j]);  // Data bytes
-            targetDataSize += 2; 
-            checksum += data[i + j]; // Update checksum
-        }
-
-        // Append checksum
-        checksum = (~checksum + 1) & 0xFF; // 2's complement
-        sprintf(targetData + targetDataSize, "%02X", checksum);  // Checksum
-        targetDataSize += 2; 
-        targetData[targetDataSize++] = '\n';
-
-        startAddress += chunkSize; // Update the start address for the next line
-    }
-}
-
-bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header) {
+bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header){
     size_t bufferSize = 0;
 
     for (size_t i = 0; i < header->e_shnum; ++i) {
@@ -117,7 +79,6 @@ bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const c
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
                 *totalSize += read_chunk;
-
                 storage->writeChunkFirmwareFile(currentFirmwareName, fileType, updiBuffer, bufferSize, current_fw_on_sd);
             }
             return true;  // Section found and processed
@@ -127,7 +88,7 @@ bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const c
 }
 
 
-bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header) {
+bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header, uint8_t &perc) {
     fw->hexSize = 0;
     fw->eepSize = 0;
     fw->usrSize = 0;
@@ -140,44 +101,51 @@ bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header
     if (fw->hexSize > 0) {
         LOGF("Generated hex file with size: %zu B\n", fw->hexSize);
     }
+    perc = 70;
 
     // Try generating .eep file
     if (extractSectionAndWriteToFile(".eeprom", EEP_FILE, &fw->eepSize, header)) {
         LOGF("Generated eep file with size: %zu B\n", fw->eepSize);
     } 
+    perc = 90;
 
     // Try generating .userrow file
     if (extractSectionAndWriteToFile(".userrow", USR_FILE, &fw->usrSize, header)) {
         LOGF("Generated userrow file with size: %zu B\n", fw->usrSize);
     } 
+    perc = 95;
 
     // Try generating .fuse file
     if (extractSectionAndWriteToFile(".fuse", FUSE_FILE, &fw->fuseSize, header)) {
         LOGF("Generated fuse file with size: %zu B\n", fw->fuseSize);
     }
+    perc = 99;
 
     // Try generating .lock file
     if (extractSectionAndWriteToFile(".lock", LOCKBIT_FILE, &fw->lockSize, header)) {
         LOGF("Generated lock file with size: %zu B\n", fw->lockSize);
     }
+    perc = 100;
 
     return fw->hexSize || fw->eepSize || fw->usrSize || fw->fuseSize || fw->lockSize;  // false if no file is generated
 }
 
-bool ELF_parser::parseELF(fw_detail* fw){
+bool ELF_parser::extract(fw_detail* fw, uint8_t &perc){
     LOGLN("loading file ...");
+    perc = 0;
     // Copy folder
     strcpy(currentFolderName, FIRMWARE_FOLDER);
     // Copy firmware name
     strlcpy(currentFirmwareName, fw->fwName, sizeof(currentFirmwareName));
     snprintf(currentElfFileName, sizeof(currentElfFileName), "%s.elf", currentFirmwareName);
     current_fw_on_sd = fw->on_ext_storage;
-
     ElfHeader header;
     size_t bufferSize = 0;
     if (!storage->readFileBuffer(currentFolderName, currentElfFileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), &bufferSize, current_fw_on_sd)) return false;
+    perc = 5;
     // Get chip name
-    if (!getSectionBodyUTF8(fw->chipName, &header, ".note.gnu.avr.deviceinfo")) return false;
+    if (!extractChipNameAndWriteToFile(".note.gnu.avr.deviceinfo", fw->chipName, &header)) return false;
+    perc = 10;
     // Generate hex and eep files
-    return generateProgrammingFiles(fw, &header);
+    return generateProgrammingFiles(fw, &header, perc);
 }

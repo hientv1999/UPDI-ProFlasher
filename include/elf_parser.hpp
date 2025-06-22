@@ -42,16 +42,15 @@ class ELF_parser{
         static char currentFirmwareName[MAX_FIRMWARE_NAME+1];
         static char currentElfFileName[MAX_ELF_FILE_NAME];
         static bool current_fw_on_sd;
-        bool getSectionBodyUTF8(char* value, const ElfHeader* header, const char* targetSectionName);
-        void appendIntelHex(char* targetData, size_t& targetDataSize, const uint8_t* data, const SectionHeader& section, uint32_t& startAddress);
+        bool extractChipNameAndWriteToFile(const char* targetSectionName, char* value, const ElfHeader* header);
         bool extractSectionAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header);
-        bool generateProgrammingFiles(fw_detail* fw, const ElfHeader* header);
+        bool generateProgrammingFiles(fw_detail* fw, const ElfHeader* header, uint8_t &perc);
         static Storage* storage;
     public:
         explicit ELF_parser(Storage* storagePtr){
             ELF_parser::storage = storagePtr;
         };
-        bool parseELF(fw_detail* fw);
+        bool extract(fw_detail* fw, uint8_t &perc);
 };
 
 #endif

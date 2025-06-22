@@ -20,7 +20,7 @@ extern uint8_t progVoltSelect, led_brightness, screen_brightness, sleep_timer, a
 extern uint16_t UPDI_clk, auto_prog_delay_ms;
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
-extern uint8_t upload_perc, update_perc;
+extern uint8_t process_perc, upload_perc;
 extern SDStatus ext_card_status;
 extern QueueHandle_t screenQueue;
 extern screenWindow newest_screen;

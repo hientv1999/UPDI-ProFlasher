@@ -88,7 +88,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         
         
         errorSent = false;  // Reset the flag for a new upload session
-        ADD_SCREEN(screenWindow::UPLOADING_FIRMWARE);
+        ADD_SCREEN(screenWindow::UPLOADING_FILE);
     }
 
     // If an error has already been sent, do not process the data
@@ -116,15 +116,16 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         LOGF("File %s uploaded successfully\n", upload_fw.fwName);
         JsonDocument doc;
         // Interpret the ELF
-        ADD_SCREEN(screenWindow::BUSY);
-        
         upload_fw.on_ext_storage = upload_fw.on_ext_storage;
-        if (!elf_parser->parseELF(&upload_fw)){
+        strcpy(selected_fw_name, upload_fw.fwName);
+        ADD_SCREEN(screenWindow::PROCESSING_ELF);
+        if (!elf_parser->extract(&upload_fw, process_perc)){
             doc["error"] = "Uploaded file data is broken";
             storage->deleteFirmware(upload_fw);
         } else {
             storage->cleanELF(upload_fw);
         }
+        strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
         storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
         doc["fileName"] = fwName;
@@ -134,7 +135,6 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         doc["usrSize"] = upload_fw.usrSize;           
         doc["fuseSize"] = upload_fw.fuseSize;
         doc["lockSize"] = upload_fw.lockSize;         
-
         
         storage->getUsage();
         doc["usedInt"] = usedInternal;
@@ -156,12 +156,12 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
     static size_t firmware_size = 0;
     JsonDocument doc;
     if (index == 0){
-        update_perc = 0;
+        upload_perc = 0;
         firmware_size =  request->contentLength();
         if (fileName.indexOf("firmware") != -1){
             if (Update.begin(UPDATE_SIZE_UNKNOWN, U_FLASH)){
                 LOGF("Uploading firmware with total size %d\n", firmware_size);
-                ADD_SCREEN(screenWindow::UPDATING_DEVICE_FW);
+                ADD_SCREEN(screenWindow::UPLOADING_FILE);
             } else {
                 ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
                 LOGLN("Update Failed:");
@@ -170,7 +170,7 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
         } else if (fileName.indexOf("littlefs") != - 1){
             if (Update.begin(UPDATE_SIZE_UNKNOWN, U_SPIFFS)){
                 LOGF("Uploading SPIFFS with total size %d\n", firmware_size);
-                ADD_SCREEN(screenWindow::UPDATING_DEVICE_FW);
+                ADD_SCREEN(screenWindow::UPLOADING_FILE);
             } else {
                 ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
                 LOGLN("Update Failed:");
@@ -199,7 +199,7 @@ void Website::handleDeviceFirmwareUpdate(AsyncWebServerRequest *request, String 
             }
         } else {
             LOGF("%d / %d bytes\n", index+len, firmware_size);
-            update_perc = uint8_t((uint32_t)(index+len)*100/firmware_size);
+            upload_perc = uint8_t((uint32_t)(index+len)*100/firmware_size);
         }
     } else {
         LOGLN("Update Failed:");

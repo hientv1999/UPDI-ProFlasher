@@ -96,10 +96,6 @@ void Screen::printScrollHorizontalTextInRestrictedArea(const char* text, const i
     int right_x = right_x_raw - 1;
     int16_t y = y_center - CHAR_HEIGHT/2;
     uint8_t width_field = right_x - left_x;
-    
-    // std::string processedText = filterNonPrintableChar(raw_text);
-    // char text[processedText.length() + 1];
-    // strcpy(text, processedText.c_str());
     uint16_t string_pixel_length = u8g2.getUTF8Width(text);
     display->fillRect(left_x_raw, y, right_x_raw - left_x_raw, CHAR_HEIGHT, SH110X_BLACK);
     if (width_field <= 0){
@@ -286,11 +282,77 @@ void Screen::setContrast(const uint8_t val){
     display->setContrast(val*2.55);
 }
 
-void Screen::displayProcessingFile(uint8_t &frame){
-    display->fillRect((SCREEN_WIDTH-64)/2 ,(SCREEN_HEIGHT-64)/2, 64, 64, SH110X_BLACK);
-    frame %= sizeof(processing)/sizeof(processing[0]);
-    display->drawBitmap((SCREEN_WIDTH-64)/2, (SCREEN_HEIGHT-64)/2, processing[frame], 64, 64, SH110X_WHITE);
-    frame++;
+void Screen::displayBusy(uint8_t &frame){
+    display->clearDisplay();
+    for (int i = 0; i < 12; i++) {
+        if (i == frame % 12) continue;
+        float angle = 2 * PI * i / 12;
+        int x1 =  SCREEN_WIDTH / 2 + cos(angle) * 8;
+        int y1 = SCREEN_HEIGHT / 2 + sin(angle) * 8;
+        int x2 =  SCREEN_WIDTH / 2 + cos(angle) * (8 + 6);
+        int y2 = SCREEN_HEIGHT / 2 + sin(angle) * (8 + 6);
+        display->drawLine(x1, y1, x2, y2, SH110X_BLACK);
+    }
+    frame = (++frame) % 12;
+}
+
+void Screen::displayProcessingELF(uint8_t &frame, uint16_t &cursor1, const char* fw_name, const uint8_t perc){
+     display->clearDisplay();
+    // drop raw data matrix
+    static bool bit[8];
+    for (uint8_t i=0; i<8; i++){
+        uint8_t start =  12 + (frame%10)*2;
+        if (start == 12) bit[i] = (random(0, 2) == 1);
+        if (bit[i]){
+            display->drawFastVLine(28 + 10*i, start, 2, SH110X_WHITE);
+        } else {
+            display->drawCircle(28 + 10*i, start+1, 1, SH110X_WHITE);
+        }
+    }
+    // drop process bit
+    static uint8_t bit_radius[5][2];    // 0: radius, 1: y
+    for (uint8_t i=0; i<5; i++){
+        if (bit_radius[i][1] < 24+bit_radius[i][0]){
+            bit_radius[i][1]++;
+        } else {
+            if (random(0, 4) == 1){
+                bit_radius[i][0] = random(0, 3);
+                bit_radius[i][1] = 0;
+            }
+        }
+        display->fillCircle(30+17*i, 32+2+bit_radius[i][1], bit_radius[i][0], SH110X_WHITE);
+    }
+    // rolling gate
+    for (uint8_t i=0; i< 6; i++){
+        uint8_t local_frame = frame + 8*i;
+        local_frame %= (SCREEN_WIDTH/2 - 24 + 8);
+        uint8_t len = local_frame < 4 ? local_frame : 4;
+        uint8_t start = SCREEN_WIDTH/2 - local_frame;
+        if (start < 24){
+            if (start < 24 - 4){
+                len = 0;
+            } else {
+                len = 4+start-24;
+            }
+            start = 24;
+        }
+        display->drawFastHLine(start, SCREEN_HEIGHT/2, len, SH110X_WHITE);
+        if (start == 24){
+            display->drawFastHLine(SCREEN_WIDTH - start - len, SCREEN_HEIGHT/2, len, SH110X_WHITE);
+        } else {
+            display->drawFastHLine(SCREEN_WIDTH - start - 4, SCREEN_HEIGHT/2, len, SH110X_WHITE);
+        }
+    }
+    ++frame;
+    // wall
+    display->drawRoundRect(-8, SCREEN_HEIGHT/2-3, 32, 7, 8, SH110X_WHITE);
+    display->drawRoundRect(SCREEN_WIDTH-24, SCREEN_HEIGHT/2-3, 32, 7, 8, SH110X_WHITE);
+    // firmware
+    printScrollHorizontalTextInRestrictedArea(fw_name, 0, SCREEN_WIDTH, CHAR_HEIGHT/2, cursor1);
+    // progress bar
+    display->fillRoundRect(16, SCREEN_HEIGHT-8, SCREEN_WIDTH-32, 8, 3, SH110X_BLACK);
+    display->drawRoundRect(16, SCREEN_HEIGHT-8, SCREEN_WIDTH-32, 8, 3, SH110X_WHITE);
+    display->fillRoundRect(16, SCREEN_HEIGHT-8, uint16_t(SCREEN_WIDTH-32)*perc/100, 8, 3, SH110X_WHITE);
 }
 
 void Screen::showStatusBar(){
@@ -375,8 +437,26 @@ void Screen::displayFinishProgramIcon(const bool success){
 
 void Screen::displayLoading(uint8_t &frame){
     display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
-    frame %= sizeof(loading)/sizeof(loading[0]);
-    display->drawBitmap(0, 16, loading[frame], 48, 48, SH110X_WHITE);
+    for (uint8_t i = 0; i < 8; i++) {
+        // Calculate distance from current dot 'i' to 'frame' (active dot) in circular manner
+        uint8_t dist = (frame - i + 8) % 8;
+        if (dist == 0) {
+        // Active big dot
+        float angle = 2 * PI * i / 8;
+        uint8_t x = 24 + cos(angle) * 16;
+        uint8_t y = 40 + sin(angle) * 16;
+        display->fillCircle(x, y, 3, SH110X_WHITE);
+        } 
+        else if (dist > 0 && dist <= 4) {
+        // Trail dots visible with normal size
+        float angle = 2 * PI * i / 8;
+        uint8_t x = 24 + cos(angle) * 16;
+        uint8_t y = 40 + sin(angle) * 16;
+        display->fillCircle(x, y, 1, SH110X_WHITE);
+        }
+        // else hidden (do nothing)
+    }
+    frame = (frame + 1) % 8;
     frame++;    
 }
 
@@ -388,29 +468,50 @@ void Screen::displayProgrammingProgress(const uint8_t perc, uint16_t &cursor){
 
 void Screen::displayWiFi(uint8_t &frame){
     display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
-    frame %= sizeof(wifi)/sizeof(wifi[0]);
-    display->drawBitmap(0, 16, wifi[frame], 48, 48, SH110X_WHITE);
-    frame++;  
+    for (uint8_t i = 0; i < 3; i++) {
+        uint8_t phase = (frame + i * 6) % 21;
+        uint8_t radius = map(phase, 0, 21 - 1, 3, 52);
+        for (uint8_t r = radius; r > radius - 2; r--) {
+            for (uint8_t i = 0; i <= 30; i++) {
+                float angle = 225 + (315 - 225) * i / 30;
+                float rad = angle * PI / 180.0;
+                uint8_t x = 24 + cos(rad) * r;
+                uint8_t y = 56 + sin(rad) * r;
+                // Clip inside 48x48 box at (0,16) to (47,63)
+                if (x >= 0 && x < 48 && y >= 16 && y < 64) display->drawPixel(x, y, SH110X_WHITE);
+            }
+        }
+    }
+    display->fillCircle(24, 56, 2, SH110X_WHITE);
+    frame = (frame + 1) % 21;
 }
 
-void Screen::displayAccessed(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
-    frame %= sizeof(accessed)/sizeof(accessed[0]);
-    display->drawBitmap(0, 16, accessed[frame], 48, 48, SH110X_WHITE);
-    frame++;  
+void Screen::drawCheckmark(uint8_t x, uint8_t y){
+    display->drawLine(x - 6, y + 2, x - 2, y + 6, SH110X_BLACK);
+    display->drawLine(x - 2, y + 6, x + 6, y - 2, SH110X_BLACK);
 }
 
 void Screen::displayUpload(uint8_t &frame){
     display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
-    frame %= sizeof(upload)/sizeof(upload[0]);
-    display->drawBitmap(0, 16, upload[frame], 48, 48, SH110X_WHITE);
-    frame++;  
-}
+    // Position file so it's centered at (24,40)
+    const uint8_t fileX = 24 - (28 / 2); // 10
+    const uint8_t fileY = 40 - (36 / 2); // 22
 
-void Screen::displayUpdate(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
-    frame %= sizeof(update)/sizeof(update[0]);
-    display->drawBitmap(0, 16, update[frame], 48, 48, SH110X_WHITE);
+    // Draw file outline with folded corner
+    display->drawRoundRect(fileX, fileY, 28, 36, 3, SH110X_WHITE);
+    display->drawRoundRect(fileX + 28-8, fileY, 8, 8, 1, SH110X_WHITE);
+    display->fillRect(fileX + 28-8+1, fileY, 7, 7, SH110X_BLACK);
+    display->drawLine(fileX + 28-8+1, fileY, fileX + 28-1, fileY+6, SH110X_WHITE);
+
+    // Animate arrow inside file (move up/down)
+    uint8_t arrowMinY = fileY + 8;
+    uint8_t arrowMaxY = fileY + 36 - 24;
+    uint8_t arrowY = arrowMinY + (arrowMaxY - arrowMinY) * (sin(frame * 0.5 + PI/2) + 1) / 2;
+    uint8_t arrowX = fileX + 28 / 2;
+    display->drawLine(arrowX, arrowY, arrowX, arrowY + 14, SH110X_WHITE);
+    display->drawLine(arrowX, arrowY + 14, arrowX - 3, arrowY + 9, SH110X_WHITE);
+    display->drawLine(arrowX, arrowY + 14, arrowX + 3, arrowY + 9, SH110X_WHITE);
+    display->drawFastHLine(arrowX - 8, fileY + 36-8, 17, SH110X_WHITE);
     frame++;  
 }
 

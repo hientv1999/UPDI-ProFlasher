@@ -61,7 +61,8 @@ class Screen {
         void refresh();
         void clearDisplay();
         void setContrast(const uint8_t val);
-        void displayProcessingFile(uint8_t &frame);
+        void displayBusy(uint8_t &frame);
+        void displayProcessingELF(uint8_t &frame, uint16_t &cursor1, const char* fw_name, const uint8_t perc);
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
         void displayPointToLine(uint16_t &frame);
@@ -72,9 +73,8 @@ class Screen {
         void displayLoading(uint8_t &frame);
         void displayProgrammingProgress(const uint8_t perc, uint16_t &cursor);
         void displayWiFi(uint8_t &frame);
-        void displayAccessed(uint8_t &frame);
+        void drawCheckmark(uint8_t x, uint8_t y);
         void displayUpload(uint8_t &frame);
-        void displayUpdate(uint8_t &frame);
         void displayPlugInUSB(uint8_t &frame);
         void displayUnPlugUSB(uint8_t &frame);
         void displayPlugInSD(uint8_t &frame);

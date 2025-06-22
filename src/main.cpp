@@ -323,7 +323,15 @@ void screen_task(void *arg){
       case screenWindow::BUSY:
         frame = 0;
         while(!get_next_screen()){
-          screen->displayProcessingFile(frame);
+          screen->displayBusy(frame);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+      break;
+
+      case screenWindow::PROCESSING_ELF:
+        while(!get_next_screen()){
+          screen->displayProcessingELF(frame, cursor1, selected_fw_name, process_perc);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -396,9 +404,7 @@ void screen_task(void *arg){
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
-          
         }
-        
       break;
 
       case screenWindow::FINISH_PROGRAM:
@@ -445,14 +451,6 @@ void screen_task(void *arg){
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        cursor1 = 1;
-        while(!check_next_screen() && cursor1 != 0){
-          screen->showStatusBar();
-          screen->displayLoading(frame);
-          screen->printScrollHorizontalTextInRestrictedArea("Still loading", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
-          screen->refresh();
-          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
-        }
         while(!check_next_screen()){
           screen->showStatusBar();
           screen->displayLoading(frame);
@@ -466,32 +464,19 @@ void screen_task(void *arg){
       case screenWindow::BROWSER_ACCESSED:
         while(!get_next_screen()){
           screen->showStatusBar();
-          screen->displayAccessed(frame);
+          screen->displayWiFi(frame);
+          screen->drawCheckmark(40, 52);
           screen->printScrollHorizontalTextInRestrictedArea("Continue on the website", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
       break;
 
-      case screenWindow::UPLOADING_FIRMWARE:
+      case screenWindow::UPLOADING_FILE:
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->displayUpload(frame);
-          if (upload_perc < 100){
-            screen->printScrollHorizontalTextInRestrictedArea((String(upload_perc) + "%").c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
-          } else {
-            screen->printScrollHorizontalTextInRestrictedArea("Reading...", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
-          }
-          screen->refresh();
-          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
-        }
-      break;
-
-      case screenWindow::UPDATING_DEVICE_FW:
-        while(!get_next_screen()){
-          screen->showStatusBar();
-          screen->displayUpdate(frame);
-          screen->printScrollHorizontalTextInRestrictedArea((String(update_perc) + "%").c_str(), 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
+          screen->displayProgrammingProgress(upload_perc, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -714,13 +699,17 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
     if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) continue; // sd card is removed while reading data, can terminate now
     if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i].fwName);
-      if (!elf->parseELF(&firmwareList[i])){
+      strcpy(selected_fw_name, firmwareList[i].fwName);
+      ADD_SCREEN(screenWindow::PROCESSING_ELF);
+      if (!elf->extract(&firmwareList[i], process_perc)){
         LOGLN("ELF file data is broken");
         storage->deleteFirmware(firmwareList[i]);
       } else {
         storage->cleanELF(firmwareList[i]);
-      }      
+      }   
+      strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);   
     } else {
+      ADD_SCREEN(screenWindow::BUSY);
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
         LOGF("Firmware %s data corrupted\n", firmwareList[i].fwName);
         storage->deleteFirmware(firmwareList[i]);
@@ -754,10 +743,6 @@ void getSelectedFirmware(){
 }
 void storage_task(void *arg){
   LOGLN("start storage task");
-  if (ext_card_plug){
-    ADD_SCREEN(screenWindow::SD_PLUG);
-  }
-  ADD_SCREEN(screenWindow::BUSY);
   ELF_parser *elf = new ELF_parser(storage);
   prepareFirmwares(elf, firmwareList);
   // load selected firmware data
@@ -1117,6 +1102,9 @@ void setup() {
     } else {
       ADD_SCREEN(screenWindow::USB_UNPLUG);
     }
+    if (ext_card_plug){
+      ADD_SCREEN(screenWindow::SD_PLUG);
+    } 
   } else if (wakeup_reason == ESP_SLEEP_WAKEUP_UNDEFINED){
     ADD_SCREEN(screenWindow::WELCOME);  // only welcome if we reset
   }
@@ -1179,8 +1167,6 @@ void loop(){};
 //          _Turquoise: Detecting board to program
 //          _White: programming
 //          _Green: Programming successful
-//          _Red: Programming failed:
-//                _no connection 
-//                _cannot read fuses
-//                _mismatch chip
-//                _verified hex or eeprom failed
+//          _Red: Programming failed
+
+// Max SD card speed: 1.3MB/s write, 1.5MB/s read
