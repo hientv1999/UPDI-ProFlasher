@@ -85,8 +85,6 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
                 return;  // Exit immediately to stop further processing
             }
         }
-        
-        
         errorSent = false;  // Reset the flag for a new upload session
         ADD_SCREEN(screenWindow::UPLOADING_FILE);
     }
@@ -98,7 +96,23 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // write data to storage
     if (len) {
         if (bufferIdx + len > UPDI_BUFFER_SIZE){
-            storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage);
+            if (!storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage)){
+                if (upload_fw.on_ext_storage){
+                    if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
+                        // If the file size is too big, send an error response
+                        request->send(400, "application/json", "{\"error\":\"File size is too big for SD card\"}");
+                        errorSent = true;  // Set the flag to indicate an error has been sent
+                        return;  // Exit immediately to stop further processing
+                    }
+                } else {
+                    if (file_size >= totalInternal - usedInternal - file_size){     // leave extra file_size headroom for binary extraction
+                        // If the file size is too big, send an error response
+                        request->send(400, "application/json", "{\"error\":\"File size is too big for internal storage\"}");
+                        errorSent = true;  // Set the flag to indicate an error has been sent
+                        return;  // Exit immediately to stop further processing
+                    }
+                }
+            }
             bufferIdx = 0;
             LOGF("%d / %d bytes\n", index+len, file_size);
         }
@@ -109,7 +123,23 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (bufferIdx > 0){
-            storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage);
+            if (!storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage)){
+                if (upload_fw.on_ext_storage){
+                    if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
+                        // If the file size is too big, send an error response
+                        request->send(400, "application/json", "{\"error\":\"File size is too big for SD card\"}");
+                        errorSent = true;  // Set the flag to indicate an error has been sent
+                        return;  // Exit immediately to stop further processing
+                    }
+                } else {
+                    if (file_size >= totalInternal - usedInternal - file_size){     // leave extra file_size headroom for binary extraction
+                        // If the file size is too big, send an error response
+                        request->send(400, "application/json", "{\"error\":\"File size is too big for internal storage\"}");
+                        errorSent = true;  // Set the flag to indicate an error has been sent
+                        return;  // Exit immediately to stop further processing
+                    }
+                }
+            }
             bufferIdx = 0;
         }
         upload_perc = 100;

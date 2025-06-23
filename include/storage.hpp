@@ -94,8 +94,8 @@ class Storage {
         bool isFirmwareExistAndNotDecoded(const fw_detail fw);
         void getFirmwareInfo(fw_detail* fw);
         bool readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
-        void writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd);
-        void writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        bool writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        bool writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd);
         void cleanELF(const fw_detail fw);
         void getUsage();
         

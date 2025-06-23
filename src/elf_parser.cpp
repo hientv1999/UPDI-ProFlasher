@@ -36,7 +36,7 @@ bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, ch
                 }
             }
             value[len] = '\0'; // null terminate
-            storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(value), len, current_fw_on_sd);
+            if (!storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(value), len, current_fw_on_sd)) return false;
         }
     }
     return true;
@@ -79,7 +79,7 @@ bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const c
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
                 *totalSize += read_chunk;
-                storage->writeChunkFirmwareFile(currentFirmwareName, fileType, updiBuffer, bufferSize, current_fw_on_sd);
+                if (!storage->writeChunkFirmwareFile(currentFirmwareName, fileType, updiBuffer, bufferSize, current_fw_on_sd)) return false;
             }
             return true;  // Section found and processed
         }

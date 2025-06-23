@@ -70,7 +70,7 @@
 #define MAX_FIRMWARE_COUNT  100
 #define MAX_FIRMWARE_NAME   32
 #define MAX_ELF_FILE_NAME   (MAX_FIRMWARE_NAME+5)
-#define MAX_CHIP_NAME       32
+#define MAX_CHIP_NAME       16
 #define MAX_SECTION_NAME    32
 
 #define MAX_DEVICE_NAME_LEN 32

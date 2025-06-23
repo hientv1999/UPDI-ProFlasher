@@ -4,7 +4,7 @@
 #include "config.hpp"
 #include "storage.hpp"
 
-enum class UPDI_error{
+enum class UPDI_prog_error{
     NO_RESPONSE,
     UNLOCK_FAIL,
     ENTER_PROG_FAIL,
@@ -23,6 +23,23 @@ enum class UPDI_error{
     PAGESIZE_TOO_BIG,
     CORRUPTED_FILE,
     SUCCESS,
+};
+
+enum class UPDI_dump_error{
+  NO_RESPONSE,
+    UNLOCK_FAIL,
+    ENTER_PROG_FAIL,
+    DUMP_SIGNATURE_FAIL,
+    WRITE_CHIP_FAIL,
+    DUMP_HEX_FAIL,
+    WRITE_HEX_FAIL,
+    DUMP_EEP_FAIL,
+    WRITE_EEP_FAIL,
+    DUMP_USR_FAIL,
+    WRITE_USR_FAIL,
+    DUMP_FUSE_FAIL,
+    WRITE_FUSE_FAIL,
+    SUCCESS
 };
 
 enum class UPDI_task {
@@ -176,7 +193,7 @@ extern uint8_t prog_perc;
 typedef struct {
   uint16_t signature; ///< all signatures begin with 0x1E and then 2 bytes
   char shortname[8];  ///< short name
-  char longname[16];  ///< long name
+  char longname[MAX_CHIP_NAME];  ///< long name
   uint8_t config;     ///< config byte
 } DeviceIdentification;
 
@@ -268,7 +285,8 @@ public:
     explicit UPDI(HardwareSerial *serial, uint32_t baud_rate, Storage* storagePtr)
         : uart(serial), max_baud(baud_rate), storage(storagePtr) {}
 
-    UPDI_error program(const fw_detail* fw);
+    UPDI_prog_error program(const fw_detail* fw);
+    UPDI_dump_error dump(const char* dump_name);
 };
 
 #endif // UPDI_H

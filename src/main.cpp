@@ -104,7 +104,7 @@ void programming_task(void *arg){
   vTaskDelay(pdMS_TO_TICKS(100));
   ADD_SCREEN(screenWindow::PROGRAM);
   prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
-  last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+  last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_prog_error::SUCCESS));
   ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   
   if (last_programming_status){
@@ -567,17 +567,19 @@ void battery_task(void *arg){
       }
     }
     // check temp
-    device_temperature = accel.getTemperature();
-    LOGF("Temperature: %.2fC\n", device_temperature);
-    if (device_temperature >= MAX_OPERATING_TEMPERATURE){
-      alert = alertType::CRITICAL_TEMPERATURE;
-      ADD_SCREEN(screenWindow::ALERT);
-      sleepTimerCallback(NULL);
-    } else if (device_temperature >= MAX_PROGRAMMABLE_TEMPERATURE){
-      alert = alertType::WARNING_TEMPERATURE;
-      screenWindow holder = newest_screen;
-      ADD_SCREEN(screenWindow::ALERT);
-      ADD_SCREEN(holder);
+    if (accel_connection){
+      device_temperature = accel.getTemperature();
+      LOGF("Temperature: %.2fC\n", device_temperature);
+      if (device_temperature >= MAX_OPERATING_TEMPERATURE){
+        alert = alertType::CRITICAL_TEMPERATURE;
+        ADD_SCREEN(screenWindow::ALERT);
+        sleepTimerCallback(NULL);
+      } else if (device_temperature >= MAX_PROGRAMMABLE_TEMPERATURE){
+        alert = alertType::WARNING_TEMPERATURE;
+        screenWindow holder = newest_screen;
+        ADD_SCREEN(screenWindow::ALERT);
+        ADD_SCREEN(holder);
+      }
     }
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &batt_notify_value, portMAX_DELAY);
   }
@@ -1095,6 +1097,7 @@ void setup() {
       screen_flipped = true;
     }
     accel.setDataRate(LIS2DH12_ODR_25Hz);
+    device_temperature = accel.getTemperature();
     LOGLN("Accelerator initialized");
   } else {
     LOGLN("Accelerator failed to init");

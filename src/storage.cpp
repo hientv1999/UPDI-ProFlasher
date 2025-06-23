@@ -379,7 +379,7 @@ bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_
     return true;
 }
 
-void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
+bool Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
     // Construct the folder path
     char folder[MAX_FIRMWARE_NAME+30];  // Ensure it's large enough to store the path
@@ -388,33 +388,31 @@ void Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileN
     snprintf(filePath, sizeof(filePath), "%s/%s", folder, fileName);
 
     // Create the directory if it doesn't exist
-    if (!folderExists(folder, fw_on_sd)) {
-        createFolder(folder, fw_on_sd);
-    }
+    if (!folderExists(folder, fw_on_sd)) createFolder(folder, fw_on_sd);
     // Open the file for appending 
     File file = fs.open(filePath, FILE_APPEND);
 
     // Check if the file is opened successfully
     if (!file) {
         LOGF("Failed to open file for appending: %s\n", filePath);
-        return;  // Handle error if necessary
+        return false; 
     }
-
     size_t totalWritten = 0;
     while (totalWritten < len) {
         size_t remain_amount = len-totalWritten;
         size_t written = file.write(fileData + totalWritten, remain_amount);
         if (written == 0) {
+            LOGF("Write failed at %u/%u bytes\n", totalWritten, len);
             break;
         }
         totalWritten += written;
     }
-
     // Close the file
     file.close();
+    return (totalWritten == len);
 }
 
-void Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
+bool Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
     // Construct the folder path
     char folder[MAX_FIRMWARE_NAME+20];  // Ensure it's large enough to store the path
@@ -426,25 +424,22 @@ void Storage::writeChunkELFFile(const char* firmwareName, uint8_t* fileData, siz
     // Check if the file is opened successfully
     if (!file) {
         LOGF("Failed to open file for writing: %s\n", folder);
-        return;  // Handle error if necessary
+        return false;  // Handle error if necessary
     }
-
     size_t totalWritten = 0;
     // Write all data (handle partial writes)
     while (totalWritten < len) {
         size_t remain_amount = len-totalWritten;
         size_t written = file.write(fileData + totalWritten, remain_amount);
-        
-        totalWritten += written;
         if (written == 0) {
+            LOGF("Write failed at %u/%u bytes\n", totalWritten, len);
             break;
-        } else {
-            LOGLN(len);
         }
+        totalWritten += written;
     }
-
     // Close the file
     file.close();
+    return (totalWritten == len);
 }
 
 void Storage::cleanELF(const fw_detail fw) {
