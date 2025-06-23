@@ -622,3 +622,16 @@ void Screen::displayChargingStandby(const bool show_next_bar){
         display->drawLine(0, SCREEN_HEIGHT, 114, 0, SH110X_WHITE);
     }
 }
+
+void Screen::displayAlert(const char* text, uint16_t &cursor){
+   const int16_t left_x = 8;
+    const int16_t right_x = SCREEN_WIDTH - 8;
+    int16_t needed_height = occupiedHeight(text, right_x - left_x);
+    static int16_t top_y = (SCREEN_HEIGHT - needed_height)/2;
+    static int16_t bottom_y = SCREEN_HEIGHT - top_y;
+    display->fillRoundRect(left_x-4, top_y-8, right_x - left_x+8, bottom_y - top_y+16, 10, SH110X_BLACK);
+    printScrollVerticalTextInRestrictedArea(text, left_x, right_x, top_y-1, bottom_y+1, cursor);
+    display->drawRoundRect(left_x-4, top_y-8, right_x - left_x+8, bottom_y - top_y+16, 10, SH110X_WHITE);
+    display->drawRoundRect(left_x-3, top_y-7, right_x - left_x+6, bottom_y - top_y+14, 8, SH110X_WHITE);
+    display->drawRoundRect(left_x-2, top_y-6, right_x - left_x+4, bottom_y - top_y+12, 6, SH110X_WHITE);
+}

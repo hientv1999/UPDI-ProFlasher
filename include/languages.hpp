@@ -10,6 +10,11 @@ enum class Language {
 
 std::map<Language, const char**> translations; 
 
+char* alert_text[] = {
+  "Overtemperature! Please let it cool",
+  "Dangerous temperature! Auto shutting off."
+};
+
 char* status_short[] = {
   "Error 1",
   "Error 2",

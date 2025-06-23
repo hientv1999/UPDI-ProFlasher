@@ -80,6 +80,7 @@ class Screen {
         void displayPlugInSD(uint8_t &frame);
         void displayUnPlugSD(uint8_t &frame);
         void displayChargingStandby(const bool show_next_bar);
+        void displayAlert(const char* text, uint16_t &cursor);
 };
 
 #endif

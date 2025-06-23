@@ -38,10 +38,12 @@ char localIP[MAX_IP_LEN+1];
 bool charging = false;
 int8_t battery_level = 0;
 float batt_voltage = 0.0;
+float device_temperature = 0.0;
 bool device_ready = false;
 bool device_standby = false;
 bool enter_prog = false;
 bool skip = false;
+bool allow_access_storage = false;
 bool ext_card_plug = false;
 SDStatus ext_card_status;
 
@@ -64,6 +66,7 @@ TaskHandle_t storage_taskTH;
 bool long_press = false;
 screenWindow current_screen;
 screenWindow newest_screen;
+alertType alert;
 
 TimerHandle_t sleepTimer;
 TimerHandle_t chargeStatusTimer;

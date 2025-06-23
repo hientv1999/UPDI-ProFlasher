@@ -80,6 +80,8 @@
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
 const float presetVolt[3] = {1.2, 3.3, 5.0};
+#define MAX_PROGRAMMABLE_TEMPERATURE  50
+#define MAX_OPERATING_TEMPERATURE     60
 
 #define DEFAULT_ENGR_MODE             false
 #define DEFAULT_PROG_VOLT_SELECT      0
@@ -110,6 +112,7 @@ enum class SDStatus
 enum class screenWindow
 {
     WELCOME,
+    ALERT,
     USB_PLUG,
     CHARGING,
     USB_UNPLUG,
@@ -131,6 +134,13 @@ enum class screenWindow
     UPLOADING_FILE,
     UPDATE_SUCCESS,
     SLEEP
+};
+
+enum class alertType
+{
+  WARNING_TEMPERATURE,
+  CRITICAL_TEMPERATURE
+
 };
 
 enum class audioSFX

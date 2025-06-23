@@ -196,6 +196,16 @@ void screen_task(void *arg){
         }
       break;
 
+      case screenWindow::ALERT:
+        xLastWakeTime = xTaskGetTickCount();
+        cursor1 = 0;
+        while (xTaskGetTickCount() - xLastWakeTime <= pdMS_TO_TICKS(3000) && !skip){
+          screen->displayAlert(alert_text[static_cast<uint8_t>(alert)], cursor1);
+          vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
+        }
+        skip = false;
+      break;
+
       case screenWindow::USB_PLUG:
       {
         if (frame_usb == 0){
@@ -556,6 +566,19 @@ void battery_task(void *arg){
         }
       }
     }
+    // check temp
+    device_temperature = accel.getTemperature();
+    LOGF("Temperature: %.2fC\n", device_temperature);
+    if (device_temperature >= MAX_OPERATING_TEMPERATURE){
+      alert = alertType::CRITICAL_TEMPERATURE;
+      ADD_SCREEN(screenWindow::ALERT);
+      sleepTimerCallback(NULL);
+    } else if (device_temperature >= MAX_PROGRAMMABLE_TEMPERATURE){
+      alert = alertType::WARNING_TEMPERATURE;
+      screenWindow holder = newest_screen;
+      ADD_SCREEN(screenWindow::ALERT);
+      ADD_SCREEN(holder);
+    }
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &batt_notify_value, portMAX_DELAY);
   }
 }
@@ -777,12 +800,13 @@ void storage_task(void *arg){
   } else {
     // programmer mode
     LOGLN("ready to program");
-    
     ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
   }
   uint32_t storage_notify_value;
   for (;;){
+    allow_access_storage = true;
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
+    allow_access_storage = false;
     screenWindow current_screen_holder = newest_screen;
     switch (static_cast<storageAction>(storage_notify_value)){
       case storageAction::LOAD_FW:
@@ -819,7 +843,7 @@ void storage_task(void *arg){
 
 void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen != screenWindow::WELCOME){
-    if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
+    if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog && allow_access_storage){
       // start programming
       enter_prog = true;
       xTaskCreate(programming_task, "programming_task", 3072, NULL, 1, &programming_taskTH);
@@ -865,9 +889,11 @@ void endProgCb(void *button_handle, void *usr_data){
               if (current_screen == screenWindow::FINISH_PROGRAM){
                 ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
               } else {
-                // start programming
-                enter_prog = true;
-                xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+                if (allow_access_storage){
+                  // start programming
+                  enter_prog = true;
+                  xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+                }
               }
             } 
           }
@@ -880,9 +906,7 @@ void endProgCb(void *button_handle, void *usr_data){
         }
       }
     }
-    
   }
-  
 }
 
 void progAutoCb(void *button_handle, void *usr_data){
