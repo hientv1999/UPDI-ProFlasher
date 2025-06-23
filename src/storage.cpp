@@ -272,30 +272,25 @@ bool Storage::deleteFirmware(const fw_detail fw) {
 }
 
 bool Storage::isFirmwareExistAndDecoded(const fw_detail fw) {
-    char folderPath[MAX_FIRMWARE_NAME+20];
-    snprintf(folderPath, sizeof(folderPath), "/firmware/%s/", fw.fwName);
+    const char* optionalFiles[] = { HEX_FILE, EEP_FILE, USR_FILE, FUSE_FILE, LOCKBIT_FILE};
+    char pathBuffer[MAX_FIRMWARE_NAME + 30];
 
-    char hexFile[MAX_FIRMWARE_NAME+30];
-    char eepFile[MAX_FIRMWARE_NAME+30];
-    char chipFile[MAX_FIRMWARE_NAME+30];
+    // Prepare base folder path
+    int baseLen = snprintf(pathBuffer, sizeof(pathBuffer), "/firmware/%s/", fw.fwName);
+    if (baseLen <= 0 || baseLen >= (int)sizeof(pathBuffer)) return false;
 
-    snprintf(hexFile, sizeof(hexFile), "%s%s", folderPath, HEX_FILE);
-    snprintf(eepFile, sizeof(eepFile), "%s%s", folderPath, EEP_FILE);
-    snprintf(chipFile, sizeof(chipFile), "%s%s", folderPath, CHIP_FILE);
+    // Check that CHIP_FILE exists and is non-empty (mandatory)
+    snprintf(pathBuffer + baseLen, sizeof(pathBuffer) - baseLen, "%s", CHIP_FILE);
+    if (!fileExistsAndNonEmpty(pathBuffer, fw.on_ext_storage)) return false;
 
-    if (!fileExistsAndNonEmpty(hexFile, fw.on_ext_storage)) {
-        return false;
+    // Optional checks
+    for (int i = 0; i < 5; ++i) {
+        snprintf(pathBuffer + baseLen, sizeof(pathBuffer) - baseLen, "%s", optionalFiles[i]);
+        if (fileExistsAndNonEmpty(pathBuffer, fw.on_ext_storage)) {
+            return true;
+        }
     }
-
-    if (!fileExistsAndNonEmpty(eepFile, fw.on_ext_storage)) {
-        return false;
-    }
-
-    if (!fileExistsAndNonEmpty(chipFile, fw.on_ext_storage)) {
-        return false;
-    }
-
-    return true;
+    return false;  // CHIP_FILE exists but no optional files exist
 }
 
 bool Storage::isFirmwareExistAndNotDecoded(const fw_detail fw) {

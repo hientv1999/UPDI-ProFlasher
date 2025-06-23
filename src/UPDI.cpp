@@ -448,8 +448,8 @@ UPDI_error UPDI::program(const fw_detail* fw){
             LOGLN("Failed!");
             return UPDI_error::ENTER_PROG_FAIL;        
         }
-        LOGLN("OK!");
     }
+    LOGLN("OK!");
 
     // check signature
     prog_text_idx = static_cast<uint8_t>(UPDI_error::SIGNATURE_FAIL);
@@ -809,8 +809,9 @@ UPDI_error UPDI::dump(fw_detail* fw){
             LOGLN("Failed!");
             return UPDI_error::ENTER_PROG_FAIL;        
         }
-        LOGLN("OK!");
     }
+    LOGLN("OK!");
+
     // get signature
     prog_text_idx = static_cast<uint8_t>(UPDI_error::SIGNATURE_FAIL);
     prog_perc = 9;
@@ -819,10 +820,10 @@ UPDI_error UPDI::dump(fw_detail* fw){
         LOGLN("Failed!");
         return UPDI_error::SIGNATURE_FAIL;
     }
-    LOGLN("OK!");
     strcpy(fw->chipName, g_updi.device->longname);
     if (!storage->writeChunkFirmwareFile(fw->fwName, CHIP_FILE, reinterpret_cast<uint8_t*>(g_updi.device->longname), strlen(g_updi.device->longname), fw->on_ext_storage)) return UPDI_error::SAVE_FAIL;
-
+    LOGLN("OK!");
+    
     // read hex
     LOG(" - Reading hex...");
     prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_HEX_FAIL);
@@ -855,20 +856,18 @@ UPDI_error UPDI::dump(fw_detail* fw){
                 break;
             }
         }
-        if (blank_page){
-            if (bufferReadPointer > 0) {
-                if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
-                    LOGLN("Failed!");
-                    return UPDI_error::SAVE_FAIL;
-                } 
-            }
-            break;
-        }
+        if (blank_page) break;
         bufferReadPointer += pagesize;
         updiDataPointer += pagesize;
         prog_perc = 20 + (uint8_t)(((uint64_t)40 * updiDataPointer) / maxReadSize);
     }
     fw->hexSize = updiDataPointer;
+    if (bufferReadPointer > 0) {
+        if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
+            LOGLN("Failed!");
+            return UPDI_error::SAVE_FAIL;
+        } 
+    }
     LOGLN("OK!");
 
     // read eep
@@ -903,20 +902,18 @@ UPDI_error UPDI::dump(fw_detail* fw){
                 break;
             }
         }
-        if (blank_page){
-            if (bufferReadPointer > 0) {
-                if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
-                    LOGLN("Failed!");
-                    return UPDI_error::SAVE_FAIL;
-                } 
-            }
-            break;
-        }
+        if (blank_page) break;
         bufferReadPointer += pagesize;
         updiDataPointer += pagesize;
         prog_perc = 60 + (uint8_t)(((uint64_t)30 * updiDataPointer) / maxReadSize);
     }
     fw->eepSize = updiDataPointer;
+    if (bufferReadPointer > 0) {
+        if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
+            LOGLN("Failed!");
+            return UPDI_error::SAVE_FAIL;
+        } 
+    }
     LOGLN("OK!");
 
     // read userrow
@@ -951,20 +948,18 @@ UPDI_error UPDI::dump(fw_detail* fw){
                 break;
             }
         }
-        if (blank_page){
-            if (bufferReadPointer > 0) {
-                if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
-                    LOGLN("Failed!");
-                    return UPDI_error::SAVE_FAIL;
-                } 
-            }
-            break;
-        }
+        if (blank_page) break;
         bufferReadPointer += pagesize;
         updiDataPointer += pagesize;
         prog_perc = 90 + (uint8_t)(((uint64_t)5 * updiDataPointer) / maxReadSize);
     }
     fw->usrSize = updiDataPointer;
+    if (bufferReadPointer > 0) {
+        if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
+            LOGLN("Failed!");
+            return UPDI_error::SAVE_FAIL;
+        } 
+    }
     LOGLN("OK!");
 
     // read fuse

@@ -107,11 +107,17 @@ void programming_task(void *arg){
   ADD_SCREEN(screenWindow::PROGRAM);
   if (dump_mode){
     fw_detail dump_fw;
-    strcpy(dump_fw.fwName, DUMP_FIRMWARE);
+    uint8_t index = 1;
+    snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
+    while (!storage->isFirmwareNameUnique(dump_fw.fwName)) {
+        index++;
+        snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
+    }
     dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
     prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
     last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
     if (last_programming_status){
+      ADD_SCREEN(screenWindow::BUSY);
       storage->listFirmware(firmwareList, &firmwareCount);
       for (uint8_t i=0; i<firmwareCount; i++){
         storage->getFirmwareInfo(&firmwareList[i]);
@@ -119,13 +125,15 @@ void programming_task(void *arg){
     } else {
       storage->deleteFirmware(dump_fw);
     }
+    ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   } else {
     prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
     last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+    ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   }
   
   
-  ADD_SCREEN(screenWindow::FINISH_PROGRAM);
+  
   
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
@@ -865,7 +873,7 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog && allow_access_storage){
       // start programming
-      xTaskCreate(programming_task, "programming_task", 3072, NULL, 1, &programming_taskTH);
+      xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
     } 
   }
 }
@@ -1035,7 +1043,7 @@ void tiltCb(void *button_handle, void *usr_data){
   if (accel_connection){
     LOGLN("tilt detect");
     int16_t rawY = accel.getRawY();
-    LOGLN(rawY);
+    // LOGLN(rawY);
     bool trigger_flip = false;
     if (rawY > 6000){
       if (screen_flipped){

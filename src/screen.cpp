@@ -439,25 +439,24 @@ void Screen::displayLoading(uint8_t &frame){
     display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     for (uint8_t i = 0; i < 8; i++) {
         // Calculate distance from current dot 'i' to 'frame' (active dot) in circular manner
-        uint8_t dist = (frame - i + 8) % 8;
+        uint8_t dist = (frame/4 - i + 8) % 8;
         if (dist == 0) {
-        // Active big dot
-        float angle = 2 * PI * i / 8;
-        uint8_t x = 24 + cos(angle) * 16;
-        uint8_t y = 40 + sin(angle) * 16;
-        display->fillCircle(x, y, 3, SH110X_WHITE);
+            // Active big dot
+            float angle = 2 * PI * i / 8;
+            uint8_t x = 24 + cos(angle) * 16;
+            uint8_t y = 40 + sin(angle) * 16;
+            display->fillCircle(x, y, 3, SH110X_WHITE);
         } 
         else if (dist > 0 && dist <= 4) {
-        // Trail dots visible with normal size
-        float angle = 2 * PI * i / 8;
-        uint8_t x = 24 + cos(angle) * 16;
-        uint8_t y = 40 + sin(angle) * 16;
-        display->fillCircle(x, y, 1, SH110X_WHITE);
+            // Trail dots visible with normal size
+            float angle = 2 * PI * i / 8;
+            uint8_t x = 24 + cos(angle) * 16;
+            uint8_t y = 40 + sin(angle) * 16;
+            display->fillCircle(x, y, 1, SH110X_WHITE);
         }
         // else hidden (do nothing)
     }
-    frame = (frame + 1) % 8;
-    frame++;    
+    frame = (++frame) % 32;
 }
 
 void Screen::displayProgrammingProgress(const uint8_t perc, uint16_t &cursor){
@@ -469,11 +468,11 @@ void Screen::displayProgrammingProgress(const uint8_t perc, uint16_t &cursor){
 void Screen::displayWiFi(uint8_t &frame){
     display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     for (uint8_t i = 0; i < 3; i++) {
-        uint8_t phase = (frame + i * 6) % 21;
-        uint8_t radius = map(phase, 0, 21 - 1, 3, 52);
+        uint8_t phase = (frame + i * 18) % 57;
+        uint8_t radius = map(phase, 0, 57 - 1, 3, 52);
         for (uint8_t r = radius; r > radius - 2; r--) {
-            for (uint8_t i = 0; i <= 30; i++) {
-                float angle = 225 + (315 - 225) * i / 30;
+            for (uint8_t i = 0; i <= 90; i++) {
+                float angle = 225 + (315 - 225) * i / 90;
                 float rad = angle * PI / 180.0;
                 uint8_t x = 24 + cos(rad) * r;
                 uint8_t y = 56 + sin(rad) * r;
@@ -483,7 +482,7 @@ void Screen::displayWiFi(uint8_t &frame){
         }
     }
     display->fillCircle(24, 56, 2, SH110X_WHITE);
-    frame = (frame + 1) % 21;
+    frame = (frame + 1) % 57;
 }
 
 void Screen::drawCheckmark(uint8_t x, uint8_t y){
