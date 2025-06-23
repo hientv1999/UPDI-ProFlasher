@@ -25,6 +25,7 @@
 #define AUDIO_VOLUME            "Vol"
 #define DEVICE_NAME             "name"
 #define FIRMWARE_FOLDER         "firmware"
+#define DUMP_FIRMWARE           "dump"
 #define CHIP_FILE               "chip.bin"
 #define HEX_FILE                "hex.bin"
 #define EEP_FILE                "eep.bin"
@@ -35,7 +36,7 @@
 #define UPDI_EN           2
 // #define EN_5V             4
 #define CS                5
-#define SHAE_INT          12
+#define SHAKE_INT         12
 #define PROG_AUTO         13
 #define BATT_FULL         14
 #define LED_DATA          15
@@ -68,7 +69,7 @@
 */ 
 
 #define MAX_FIRMWARE_COUNT  100
-#define MAX_FIRMWARE_NAME   32
+#define MAX_FIRMWARE_NAME   16
 #define MAX_ELF_FILE_NAME   (MAX_FIRMWARE_NAME+5)
 #define MAX_CHIP_NAME       16
 #define MAX_SECTION_NAME    32

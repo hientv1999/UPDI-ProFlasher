@@ -409,12 +409,13 @@ function checkFileRequirement(file, external_storage) {
     const baseName = fileName.slice(0, -4);
     
     // Check file extension and name length
-    if (!fileName.endsWith('.elf')) {
-        showAlert('Failed to upload file', 'Please upload an .elf file');
+    if (fileName.startsWith)
+    if (fileName.startsWith("dump")) {
+        showAlert('Failed to upload file', 'File name starting with "dump" is reversed');
         return false;
     }
-    if (fileName.length > 32) {
-        showAlert('Failed to upload file', 'Maximum file name is 32 characters');
+    if (fileName.length > 16) {
+        showAlert('Failed to upload file', 'Maximum file name is 16 characters');
         return false;
     }
 

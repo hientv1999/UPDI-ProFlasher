@@ -15,7 +15,7 @@ char* alert_text[] = {
   "Dangerous temperature! Auto shutting off."
 };
 
-char* status_short[] = {
+char* error_short[] = {
   "Error 1",
   "Error 2",
   "Error 3",
@@ -33,10 +33,14 @@ char* status_short[] = {
   "Error 15",
   "Error 16",
   "Error 17",
+  "Error 18",
+  "Error 19",
+  "Error 20",
+  "Error 21",
   "OK"
 };
 
-char* status_full[] = {
+char* error_full[] = {
   "No response",
   "Unlock failed",
   "Enter NVM failed",
@@ -44,16 +48,20 @@ char* status_full[] = {
   "Wrong chip",
   "Erase chip failed",
   "Write hex failed",
+  "Reading hex failed",
   "Verify hex failed",
   "Write eep failed",
+  "Reading eep failed",
   "Verify eep failed",
   "Write usr failed",
+  "Reading usr failed",
   "Verify usr failed",
-  "Get fuses failed",
+  "Reading fuses failed",
   "Write fuses failed",
   "Verify fuses failed",
   "Pagesize too big",
   "Corrupted file",
+  "Saving failed",
   "OK",
 };
 
@@ -66,10 +74,13 @@ char* prog_desc[] = {
   "Checking signature",
   "Erasing chip",
   "Writing hex",
+  "Reading hex",
   "Verifying hex",
   "Writing eeprom",
+  "Reading eeprom",
   "Verifying eeprom",
   "Writing userrow",
+  "Reading userrow",
   "Verifying userrow",
   "Reading fuses",
   "Writing fuses",

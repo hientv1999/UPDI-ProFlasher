@@ -22,6 +22,7 @@ QueueHandle_t screenQueue;
 
 char deviceName[MAX_DEVICE_NAME_LEN+1] = "";
 bool engineer_mode;
+bool dump_mode;
 uint8_t progVoltSelect;
 float cusVolt;
 uint16_t UPDI_clk;

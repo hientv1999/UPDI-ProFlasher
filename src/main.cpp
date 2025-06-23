@@ -96,15 +96,35 @@ void serverEvent(ServerEvent event){
 }
 
 void programming_task(void *arg){
+  enter_prog = true;
+  ON_UPDI();
+  vTaskDelay(pdMS_TO_TICKS(100));
   LOGLN("start programming task");
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
   UPDI updi(&Serial2, UPDI_clk*1000, storage);
-  ON_UPDI();
-  vTaskDelay(pdMS_TO_TICKS(100));
+  
   ADD_SCREEN(screenWindow::PROGRAM);
-  prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
-  last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_prog_error::SUCCESS));
+  if (dump_mode){
+    fw_detail dump_fw;
+    strcpy(dump_fw.fwName, DUMP_FIRMWARE);
+    dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
+    prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
+    last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+    if (last_programming_status){
+      storage->listFirmware(firmwareList, &firmwareCount);
+      for (uint8_t i=0; i<firmwareCount; i++){
+        storage->getFirmwareInfo(&firmwareList[i]);
+      }
+    } else {
+      storage->deleteFirmware(dump_fw);
+    }
+  } else {
+    prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+    last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+  }
+  
+  
   ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   
   if (last_programming_status){
@@ -165,9 +185,9 @@ void screen_task(void *arg){
   get_next_screen();
   for (;;){
     screen->clearDisplay();  
+    skip = false;
     switch (current_screen){   
       case screenWindow::WELCOME:
-        skip = false;
         screen->setOrientation(screen_flipped);
         long_frame = SCREEN_WIDTH/2;
         xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::STARTUP), eSetValueWithOverwrite);
@@ -203,7 +223,6 @@ void screen_task(void *arg){
           screen->displayAlert(alert_text[static_cast<uint8_t>(alert)], cursor1);
           vTaskDelay(pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        skip = false;
       break;
 
       case screenWindow::USB_PLUG:
@@ -418,13 +437,12 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::FINISH_PROGRAM:
-        skip = false;
         xLastWakeTime = xTaskGetTickCount();
         if (engineer_mode){
           // wait until next screen
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(status_full[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(error_full[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -433,7 +451,7 @@ void screen_task(void *arg){
           // wait until next screen
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(status_short[prog_text_idx] , 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(error_short[prog_text_idx] , 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -788,7 +806,7 @@ void storage_task(void *arg){
   if (!device_ready){
     wifi_mode = true;
   }
-  while (current_screen == screenWindow::WELCOME && !skip){
+  while (current_screen == screenWindow::WELCOME){
     vTaskDelay(pdMS_TO_TICKS(50));
   }
   // device ready
@@ -847,7 +865,6 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog && allow_access_storage){
       // start programming
-      enter_prog = true;
       xTaskCreate(programming_task, "programming_task", 3072, NULL, 1, &programming_taskTH);
     } 
   }
@@ -893,7 +910,6 @@ void endProgCb(void *button_handle, void *usr_data){
               } else {
                 if (allow_access_storage){
                   // start programming
-                  enter_prog = true;
                   xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
                 }
               }

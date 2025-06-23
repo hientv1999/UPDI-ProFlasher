@@ -57,10 +57,15 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         } 
         strcpy(upload_fw.fwName, fwName.c_str());
         upload_fw.fwName[fwName.length()] = '\0';
-        bool isUnique = storage->isFirmwareNameUnique(upload_fw.fwName);
-        if (!isUnique) {
+        if (!strncmp(upload_fw.fwName, DUMP_FIRMWARE, strlen(DUMP_FIRMWARE))){
             // If the file already exists, send an error response
-            request->send(400, "application/json", "{\"error\":\"File already existed\"}");
+            request->send(400, "application/json", "{\"error\":\"File name starting with 'dump' is reversed\"}");
+            errorSent = true;  // Set the flag to indicate an error has been sent
+            return;  // Exit immediately to stop further processing
+        }
+        if (!storage->isFirmwareNameUnique(upload_fw.fwName)) {
+            // If the file already exists, send an error response
+            request->send(400, "application/json", "{\"error\":\"File name already existed\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
