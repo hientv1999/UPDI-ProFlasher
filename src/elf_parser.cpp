@@ -101,25 +101,25 @@ bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header
     if (fw->hexSize > 0) {
         LOGF("Generated hex file with size: %zu B\n", fw->hexSize);
     }
-    perc = 70;
+    perc = 60;
 
     // Try generating .eep file
     if (extractSectionAndWriteToFile(".eeprom", EEP_FILE, &fw->eepSize, header)) {
         LOGF("Generated eep file with size: %zu B\n", fw->eepSize);
     } 
-    perc = 90;
+    perc = 80;
 
     // Try generating .userrow file
     if (extractSectionAndWriteToFile(".userrow", USR_FILE, &fw->usrSize, header)) {
         LOGF("Generated userrow file with size: %zu B\n", fw->usrSize);
     } 
-    perc = 95;
+    perc = 90;
 
     // Try generating .fuse file
     if (extractSectionAndWriteToFile(".fuse", FUSE_FILE, &fw->fuseSize, header)) {
         LOGF("Generated fuse file with size: %zu B\n", fw->fuseSize);
     }
-    perc = 99;
+    perc = 95;
 
     // Try generating .lock file
     if (extractSectionAndWriteToFile(".lock", LOCKBIT_FILE, &fw->lockSize, header)) {

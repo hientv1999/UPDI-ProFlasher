@@ -254,6 +254,43 @@ void Screen::displayLineToRect(uint16_t &frame){
     display->display();
 }
 
+void Screen::drawStorage(bool on_ext_storage, uint8_t lx, uint8_t ty){
+    display->fillRect(lx, ty, 16, 16, SH110X_BLACK);
+    if (on_ext_storage){
+        // Rounded SD card shell (12x14 inside 16x16 area)
+        display->drawRoundRect(lx, ty, 12, 14, 2, SH110X_WHITE);
+        // Diagonal top-right cut
+        display->fillRect(lx + 8, ty, 4, 4, SH110X_BLACK);
+        display->drawLine(lx + 8, ty, lx + 11, ty + 3, SH110X_WHITE);
+        // Contact pins
+        for (uint8_t i=0; i<4; i++){
+        display->drawFastVLine(lx + 2 +2*i, ty + 3, 2, SH110X_WHITE);  // pin
+        }
+    } else {
+        // Chip body (rounded rectangle centered in 16x16)
+        display->drawRoundRect(lx + 2, ty + 2, 11, 11, 2, SH110X_WHITE);
+        // Left pins
+        for (int i = 0; i < 3; i++) {
+            display->drawPixel(lx + 1, ty + 5 + i * 2, SH110X_WHITE);
+        }
+        // Right pins
+        for (int i = 0; i < 3; i++) {
+            display->drawPixel(lx + 13, ty + 5 + i * 2, SH110X_WHITE);
+        }
+        // Top pins
+        for (int i = 0; i < 3; i++) {
+            display->drawPixel(lx + 5 + i * 2, ty + 1, SH110X_WHITE);
+        }
+        // Bottom pins
+        for (int i = 0; i < 3; i++) {
+            display->drawPixel(lx + 5 + i * 2, ty + 13, SH110X_WHITE);
+        }
+        // Filled rectangle at center inside the chip body
+        display->fillRect(lx + 5, ty + 5, 5, 5, SH110X_WHITE);
+    }
+    
+}
+
 void Screen::turnOffScreen(){
     Wire.beginTransmission(0x3C);
     Wire.write(0x00);
@@ -369,59 +406,57 @@ void Screen::showStatusBar(){
         display->drawLine(1, 3, 19, 13, SH110X_WHITE);
         display->drawLine(19, 3, 1, 13, SH110X_WHITE);
     }
-    uint8_t status_count = 0;
+    uint8_t start_draw_x = SCREEN_WIDTH-16;
     // WiFi mode icon
     if (wifi_mode){
-        display->drawBitmap(SCREEN_WIDTH-16, 0, wifi_icon, 16, 16, SH110X_WHITE);
-        status_count ++;
+        display->drawBitmap(start_draw_x, 0, wifi_icon, 16, 16, SH110X_WHITE);
+        start_draw_x -= 16;
     } else {
         // debug icon
         if (engineer_mode){
-            display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, debug_icon, 16, 16, SH110X_WHITE);
-            status_count ++;
+            // Outer circle
+            display->drawCircle(start_draw_x + 8, 7, 7, SH110X_WHITE);
+            // Draw the dot of the "i"
+            display->drawPixel(start_draw_x + 8, 7 - 3, SH110X_WHITE);
+            // Draw the stem of the "i"
+            display->drawFastVLine(start_draw_x + 8, 7 - 1, 4, SH110X_WHITE);
+            start_draw_x -= 16;
         }
     }
     // plug status
     if (usb_connected){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count, 0, plug_status_icon, 16, 16, SH110X_WHITE);
-        status_count ++;
+        display->drawBitmap(start_draw_x, 0, plug_status_icon, 16, 16, SH110X_WHITE);
+        start_draw_x -= 16;
     }
     //  charging status 
     if (charging){
-        display->drawBitmap(SCREEN_WIDTH-16-20*status_count+4, 0, charging_status_icon, 16, 16, SH110X_WHITE);
-        status_count ++;
+        display->drawBitmap(start_draw_x, 0, charging_status_icon, 16, 16, SH110X_WHITE);
+        start_draw_x -= 16;
     }   
     // sd card
     if (ext_card_plug){
         // height: 13px, width: 10px
-        display->drawFastHLine(SCREEN_WIDTH-8-20*status_count, 14, 10, SH110X_WHITE);   // bottom edge
-        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+10, 0, 15, SH110X_WHITE);       // right edge
-        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count, 4, 10, SH110X_WHITE);    // left edge
-        display->drawFastHLine(SCREEN_WIDTH-8-20*status_count+4, 0, 6, SH110X_WHITE);   // top edge
-        display->drawLine(SCREEN_WIDTH-8-20*status_count, 4, SCREEN_WIDTH-8-20*status_count+4, 0, SH110X_WHITE); // top edge
-        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+4, 2, 2, SH110X_WHITE);   // first tap
-        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+6, 2, 2, SH110X_WHITE);   // second tap
-        display->drawFastVLine(SCREEN_WIDTH-8-20*status_count+8, 2, 2, SH110X_WHITE);   // third tap
+        drawStorage(true, start_draw_x, 0);
         switch (ext_card_status){
             case SDStatus::SUCCESS: // check mark
-                display->drawLine(SCREEN_WIDTH-8-20*status_count + 2, 9, SCREEN_WIDTH-8-20*status_count+4, 11, SH110X_WHITE);
-                display->drawLine(SCREEN_WIDTH-8-20*status_count + 4, 11, SCREEN_WIDTH-8-20*status_count+8, 7, SH110X_WHITE); 
+                display->drawLine(start_draw_x + 2, 9, start_draw_x+4, 11, SH110X_WHITE);
+                display->drawLine(start_draw_x + 4, 11, start_draw_x+8, 7, SH110X_WHITE); 
             break;
 
             case SDStatus::MOUNT_FAIL:  // exclamation
-                display->drawFastVLine(SCREEN_WIDTH-8-20*status_count + 5, 6, 4, SH110X_WHITE);
-                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 5, 11, SH110X_WHITE);
+                display->drawFastVLine(start_draw_x + 5, 6, 4, SH110X_WHITE);
+                display->drawPixel(start_draw_x + 5, 11, SH110X_WHITE);
             break;
 
             case SDStatus::NO_CARD:     // X
-                display->drawLine(SCREEN_WIDTH-8-20*status_count + 3, 11, SCREEN_WIDTH-8-20*status_count+7, 7, SH110X_WHITE);
-                display->drawLine(SCREEN_WIDTH-8-20*status_count + 3, 7, SCREEN_WIDTH-8-20*status_count+7, 11, SH110X_WHITE);
+                display->drawLine(start_draw_x + 3, 11, start_draw_x+7, 7, SH110X_WHITE);
+                display->drawLine(start_draw_x + 3, 7, start_draw_x+7, 11, SH110X_WHITE);
             break;
 
             default:    // ...
-                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 3, 9, SH110X_WHITE);
-                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 5, 9, SH110X_WHITE);
-                display->drawPixel(SCREEN_WIDTH-8-20*status_count + 7, 9, SH110X_WHITE);
+                display->drawPixel(start_draw_x + 3, 9, SH110X_WHITE);
+                display->drawPixel(start_draw_x + 5, 9, SH110X_WHITE);
+                display->drawPixel(start_draw_x + 7, 9, SH110X_WHITE);
         }
     }
     display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);

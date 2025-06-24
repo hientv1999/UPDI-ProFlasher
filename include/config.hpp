@@ -57,7 +57,7 @@
 #define SD_SPI_FREQ       40000000       
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
-#define CHARGE_STATUS_TIMER_PERIOD_MS   3000
+#define CHARGE_STATUS_TIMER_PERIOD_MS   1000
 #define CHECK_BATT_PERIOD_MS            60000
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
@@ -81,6 +81,7 @@
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
 const float presetVolt[3] = {1.2, 3.3, 5.0};
+#define TEMPERATURE_OFFSET            15
 #define MAX_PROGRAMMABLE_TEMPERATURE  50
 #define MAX_OPERATING_TEMPERATURE     60
 

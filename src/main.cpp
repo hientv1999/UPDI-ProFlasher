@@ -377,8 +377,9 @@ void screen_task(void *arg){
       case screenWindow::SWITCH_FIRMWARE:
         while (!get_next_screen()){
           screen->showStatusBar();
-          screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 24+(CHAR_HEIGHT)/2, cursor1);
-          screen->printScrollHorizontalTextInRestrictedArea((String(selected_fw_id+1) + "/" + String(firmwareCount)).c_str() , 0, SCREEN_WIDTH, 40+(CHAR_HEIGHT)/2, cursor1);  
+          screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea((String(selected_fw_id+1) + "/" + String(firmwareCount)).c_str() , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor1);  
+          screen->drawStorage(firmwareList[selected_fw_id].on_ext_storage, SCREEN_WIDTH/2-8, SCREEN_HEIGHT-CHAR_HEIGHT);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -594,7 +595,7 @@ void battery_task(void *arg){
     }
     // check temp
     if (accel_connection){
-      device_temperature = accel.getTemperature();
+      device_temperature = accel.getTemperature() + TEMPERATURE_OFFSET;
       LOGF("Temperature: %.2fC\n", device_temperature);
       if (device_temperature >= MAX_OPERATING_TEMPERATURE){
         alert = alertType::CRITICAL_TEMPERATURE;
@@ -745,6 +746,7 @@ void audio_task(void *arg){
 void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
   // read saved firmware files
   storage->listFirmware(firmwareList, &firmwareCount);
+  bool change_detected = false;
   // decode any firmware if they are not, remove any corrupted firmware
   for (uint8_t i=0; i<firmwareCount; i++){
     if (firmwareList[i].on_ext_storage && ext_card_status != SDStatus::SUCCESS) continue; // sd card is removed while reading data, can terminate now
@@ -752,6 +754,7 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i].fwName);
       strcpy(selected_fw_name, firmwareList[i].fwName);
       ADD_SCREEN(screenWindow::PROCESSING_ELF);
+      storage->deleteFirmware(&firmwareList[i]);  // delete in case folder already existed
       if (!elf->extract(&firmwareList[i], process_perc)){
         LOGLN("ELF file data is broken");
         storage->deleteFirmware(&firmwareList[i]);
@@ -759,16 +762,18 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
         storage->cleanELF(firmwareList[i]);
       }   
       strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);   
+      change_detected = true;
     } else {
       ADD_SCREEN(screenWindow::BUSY);
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
         LOGF("Firmware %s data corrupted\n", firmwareList[i].fwName);
         storage->deleteFirmware(&firmwareList[i]);
         LOGF("Deleted firmware %s\n", firmwareList[i].fwName);
+        change_detected = true;
       }
     }
   }
-  storage->listFirmware(firmwareList, &firmwareCount);
+  if (change_detected)  storage->listFirmware(firmwareList, &firmwareCount);
   for (uint8_t i=0; i<firmwareCount; i++){
     storage->getFirmwareInfo(&firmwareList[i]);
   }
@@ -803,8 +808,8 @@ void storage_task(void *arg){
       LOGF("\nOpening file %s\n", selected_fw_name);
       LOGF("This firmware is for %s\n", firmwareList[selected_fw_id].chipName);
       if (firmwareList[selected_fw_id].hexSize > 0) LOGF("Hex size: %d B\n", firmwareList[selected_fw_id].hexSize);
-      if (firmwareList[selected_fw_id].eepSize > 0) LOGF("Eep size: %d B\n\n", firmwareList[selected_fw_id].eepSize);
-      if (firmwareList[selected_fw_id].usrSize > 0) LOGF("Usr size: %d B\n\n", firmwareList[selected_fw_id].usrSize);
+      if (firmwareList[selected_fw_id].eepSize > 0) LOGF("Eep size: %d B\n", firmwareList[selected_fw_id].eepSize);
+      if (firmwareList[selected_fw_id].usrSize > 0) LOGF("Usr size: %d B\n", firmwareList[selected_fw_id].usrSize);
       if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d B\n", firmwareList[selected_fw_id].fuseSize);
       if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d B\n", firmwareList[selected_fw_id].lockSize);
       device_ready = true;
@@ -1025,7 +1030,6 @@ void sdcardUnplugcb(void *button_handle, void *usr_data){
     ext_card_plug = false;
     ext_card_status = SDStatus::NO_CARD;
     LOGLN("sdcard unplug");
-    ext_card_status = SDStatus::NO_CARD;
     BaseType_t xHigherPriorityTaskWoken = pdFALSE;
     xTaskNotifyFromISR(storage_taskTH, static_cast<uint32_t>(storageAction::DEINIT_SD),  eSetValueWithoutOverwrite, &xHigherPriorityTaskWoken);
     if (!device_standby){
@@ -1107,21 +1111,19 @@ void setup() {
     accel.setInt1(false);         // enable interrupt on high X/Y
     accel.setIntPolarity(HIGH);   // active high interrupt on IA1/IA2
     accel.setInt1IA1(true);       // enable interrupt on IA1
-    accel.setInt1Threshold(40);   // about 45 degree tilt
+    accel.setInt1Threshold(31);   // when gravity exceeds ~0.5g
     accel.setInt1Duration(9);
     accel.getInt1();              // clear interrupt flag 
     accel.setInt1Latch(false);
-    accel.setDataRate(LIS2DH12_ODR_400Hz);
+    accel.setDataRate(LIS2DH12_ODR_1kHz620_LP);
     accel.setInt1(true);
-    delay(10);
-    int16_t rawY = accel.getRawY();
-    if (rawY > -3000){
+    if (accel.getY() > -100){
       screen_flipped = false;
     } else {
       screen_flipped = true;
     }
     accel.setDataRate(LIS2DH12_ODR_25Hz);
-    device_temperature = accel.getTemperature();
+    device_temperature = accel.getTemperature() + TEMPERATURE_OFFSET;
     LOGLN("Accelerator initialized");
   } else {
     LOGLN("Accelerator failed to init");
@@ -1173,18 +1175,17 @@ void setup() {
 
   Button* usb_detect = new Button(static_cast<gpio_num_t>(USB_DETECT), false);
   if (digitalRead(USB_DETECT) == LOW) ignore_usbUnplug = true;
-  usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  usb_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_signal_ms);
   usb_detect->attachPressDownEventCb(&usbUnplugCb, NULL);
   usb_detect->attachPressUpEventCb(&usbPlugCb, NULL);
 
   Button* charge_detect = new Button(static_cast<gpio_num_t>(BATT_FULL), false);
-  charge_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  charge_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_signal_ms);
   charge_detect->attachPressDownEventCb(&chargeStatusCb, NULL);
-  charge_detect->attachPressUpEventCb(&chargeStatusCb, NULL);
 
   Button* sdcard_detect = new Button(static_cast<gpio_num_t>(CARD_DETECT), false);
   if (digitalRead(CARD_DETECT) == LOW) ignore_sdcardPlug = true;
-  sdcard_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_press_ms);
+  sdcard_detect->setParam(BUTTON_SHORT_PRESS_TIME_MS, &debounce_signal_ms);
   sdcard_detect->attachPressDownEventCb(&sdcardPlugcb, NULL);
   sdcard_detect->attachPressUpEventCb(&sdcardUnplugcb, NULL);
 

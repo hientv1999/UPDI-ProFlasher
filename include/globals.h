@@ -52,6 +52,7 @@ SDStatus ext_card_status;
 bool last_programming_status = true;
 
 int32_t debounce_press_ms = 50;
+int32_t debounce_signal_ms  = 1000;
 bool ignore_prog = false;
 bool ignore_progAuto = false;
 bool ignore_usbUnplug = false;

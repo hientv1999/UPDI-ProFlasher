@@ -67,6 +67,7 @@ class Screen {
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
         void displayPointToLine(uint16_t &frame);
         void displayLineToRect(uint16_t &frame);
+        void drawStorage(bool on_ext_storage, uint8_t lx, uint8_t ty);
         void turnOffScreen();
         void showStatusBar();
         void displayFinishProgramIcon(const bool success);

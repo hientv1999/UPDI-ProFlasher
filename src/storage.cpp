@@ -205,17 +205,7 @@ void Storage::updateString(const char* key, const char* val){
 bool Storage::deleteFirmware(const fw_detail* fw) {
     char fullPath[MAX_FIRMWARE_NAME + 20];
     snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fw->fwName);
-    char elfPath[MAX_FIRMWARE_NAME + 30];
-    snprintf(elfPath, sizeof(elfPath), "/%s/%s.elf", FIRMWARE_FOLDER, fw->fwName);
-
     fs::FS &fs = fw->on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
-
-    // Only delete ELF file if it exists
-    if (fs.exists(elfPath)) {
-        fs.remove(elfPath);
-        LOGF("Deleted ELF file: %s\n", elfPath);
-    }
-
     File dir = fs.open(fullPath);
     if (!dir || !dir.isDirectory()) {
         LOGLN("Failed to open folder or not a directory");
