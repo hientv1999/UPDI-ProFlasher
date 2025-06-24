@@ -156,7 +156,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         ADD_SCREEN(screenWindow::PROCESSING_ELF);
         if (!elf_parser->extract(&upload_fw, process_perc)){
             doc["error"] = "Uploaded file data is broken";
-            storage->deleteFirmware(upload_fw);
+            storage->deleteFirmware(&upload_fw);
         } else {
             storage->cleanELF(upload_fw);
         }
@@ -581,7 +581,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         fw_detail delete_fw = {};
                         strncpy(delete_fw.fwName, doc["del"], MAX_FIRMWARE_NAME+1);
                         delete_fw.on_ext_storage = doc["onExt"];
-                        storage->deleteFirmware(delete_fw);
+                        storage->deleteFirmware(&delete_fw);
                         firmwareCount --;
                         storage->updateString(SELECTED_FIRMWARE, selectedFileName);
                         for (int i=0; i<firmwareCount; i++){

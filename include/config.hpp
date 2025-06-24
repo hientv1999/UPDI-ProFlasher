@@ -188,11 +188,13 @@ typedef struct {
 
 
 #define ADD_SCREEN(window) do { \
-  LOG("next screen: "); \
-  LOGLN(static_cast<int>(window)); \
-  screenWindow event = (window);\
-  newest_screen = (window);\
-  xQueueSend(screenQueue, &event, portMAX_DELAY);\
+  if ((window) != newest_screen) { \
+    LOG("next screen: "); \
+    LOGLN(static_cast<int>(window)); \
+    screenWindow event = (window); \
+    newest_screen = (window); \
+    xQueueSend(screenQueue, &event, portMAX_DELAY); \
+  } \
 } while (0)
 
 

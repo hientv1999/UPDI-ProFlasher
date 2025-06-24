@@ -5,6 +5,8 @@
 #include "storage.hpp"
 
 extern byte updiBuffer[UPDI_BUFFER_SIZE];
+extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];
+extern uint8_t firmwareCount;
 
 struct ElfHeader {
     unsigned char e_ident[16];

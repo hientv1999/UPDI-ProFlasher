@@ -123,7 +123,7 @@ void programming_task(void *arg){
         storage->getFirmwareInfo(&firmwareList[i]);
       }
     } else {
-      storage->deleteFirmware(dump_fw);
+      storage->deleteFirmware(&dump_fw);
     }
     ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   } else {
@@ -754,7 +754,7 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
       ADD_SCREEN(screenWindow::PROCESSING_ELF);
       if (!elf->extract(&firmwareList[i], process_perc)){
         LOGLN("ELF file data is broken");
-        storage->deleteFirmware(firmwareList[i]);
+        storage->deleteFirmware(&firmwareList[i]);
       } else {
         storage->cleanELF(firmwareList[i]);
       }   
@@ -763,8 +763,8 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
       ADD_SCREEN(screenWindow::BUSY);
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
         LOGF("Firmware %s data corrupted\n", firmwareList[i].fwName);
-        storage->deleteFirmware(firmwareList[i]);
-        LOGF("Deleted firmware %s\n", firmwareList[i]);
+        storage->deleteFirmware(&firmwareList[i]);
+        LOGF("Deleted firmware %s\n", firmwareList[i].fwName);
       }
     }
   }

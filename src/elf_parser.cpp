@@ -131,7 +131,6 @@ bool ELF_parser::generateProgrammingFiles(fw_detail* fw, const ElfHeader* header
 }
 
 bool ELF_parser::extract(fw_detail* fw, uint8_t &perc){
-    LOGLN("loading file ...");
     perc = 0;
     // Copy folder
     strcpy(currentFolderName, FIRMWARE_FOLDER);

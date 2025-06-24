@@ -65,8 +65,8 @@ TaskHandle_t battery_taskTH;
 TaskHandle_t storage_taskTH;
 
 bool long_press = false;
-screenWindow current_screen;
-screenWindow newest_screen;
+screenWindow current_screen = screenWindow::SLEEP;
+screenWindow newest_screen = screenWindow::SLEEP;
 alertType alert;
 
 TimerHandle_t sleepTimer;
