@@ -303,9 +303,9 @@ void screen_task(void *arg){
           screen->displayPlugInSD(frame_sd);
           switch (ext_card_status){
             case SDStatus::SUCCESS:
+              screen->printScrollHorizontalTextInRestrictedArea(external_card_type, 64, SCREEN_WIDTH, 16, cursor1);
+              screen->printScrollHorizontalTextInRestrictedArea((String(totalExternal/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
               if (totalExternal > 0){
-                screen->printScrollHorizontalTextInRestrictedArea(external_card_type, 64, SCREEN_WIDTH, 16, cursor1);
-                screen->printScrollHorizontalTextInRestrictedArea((String(totalExternal/1024.0/1024.0/1024.0, 2)+"GB").c_str(), 64, SCREEN_WIDTH, 32, cursor2);
                 screen->printScrollHorizontalTextInRestrictedArea((String(usedExternal*100/totalExternal, 2)+"%").c_str(), 64, SCREEN_WIDTH, 48, cursor3);  
               } 
             break;
@@ -857,6 +857,9 @@ void storage_task(void *arg){
         ADD_SCREEN(screenWindow::BUSY);
         storage->deinitSDcard();
         storage->listFirmware(firmwareList, &firmwareCount);
+        if (firmwareCount == 0 && !wifi_mode){
+          ESP.restart();  // restart to WiFi mode if there is no more firmware and in working mode
+        }
         getSelectedFirmware();
         ADD_SCREEN(current_screen_holder);
       break;
