@@ -427,43 +427,23 @@ void screen_task(void *arg){
       break;
 
       case screenWindow::PROGRAM:
-        if (engineer_mode){
+        frame = 0;
           while(!get_next_screen()){
             screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(prog_desc[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->displayProgrammingProgress(frame, !dump_mode, prog_perc);
+            screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name, 0, SCREEN_WIDTH, SCREEN_HEIGHT-CHAR_HEIGHT/2, cursor1);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
-        } else {
-          while(!get_next_screen()){
-            screen->showStatusBar();
-            screen->displayLoading(frame);
-            screen->displayProgrammingProgress(prog_perc, cursor1);
-            screen->refresh();
-            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
-          }
-        }
       break;
 
       case screenWindow::FINISH_PROGRAM:
-        xLastWakeTime = xTaskGetTickCount();
-        if (engineer_mode){
-          // wait until next screen
-          while(!get_next_screen()){
-            screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(error_full[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
-            screen->refresh();
-            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
-          }
-        } else {
-          screen->displayFinishProgramIcon(last_programming_status);
-          // wait until next screen
-          while(!get_next_screen()){
-            screen->showStatusBar();
-            screen->printScrollVerticalTextInRestrictedArea(error_short[prog_text_idx] , 48, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
-            screen->refresh();
-            vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
-          }
+        // wait until next screen
+        while(!get_next_screen()){
+          screen->showStatusBar();
+          screen->printScrollVerticalTextInRestrictedArea(error_updi_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          screen->refresh();
+          vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         
       break;
@@ -513,7 +493,7 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->showStatusBar();
           screen->displayUpload(frame);
-          screen->displayProgrammingProgress(upload_perc, cursor1);
+          screen->displayUploadingProgress(upload_perc, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }

@@ -264,31 +264,24 @@ void Screen::drawStorage(bool on_ext_storage, uint8_t lx, uint8_t ty){
         display->drawLine(lx + 8, ty, lx + 11, ty + 3, SH110X_WHITE);
         // Contact pins
         for (uint8_t i=0; i<4; i++){
-        display->drawFastVLine(lx + 2 +2*i, ty + 3, 2, SH110X_WHITE);  // pin
+            display->drawFastVLine(lx + 2 +2*i, ty + 3, 2, SH110X_WHITE);  // pin
         }
     } else {
         // Chip body (rounded rectangle centered in 16x16)
         display->drawRoundRect(lx + 2, ty + 2, 11, 11, 2, SH110X_WHITE);
-        // Left pins
-        for (int i = 0; i < 3; i++) {
+        for (uint8_t i = 0; i < 3; i++) {
+            // Left pins
             display->drawPixel(lx + 1, ty + 5 + i * 2, SH110X_WHITE);
-        }
-        // Right pins
-        for (int i = 0; i < 3; i++) {
+            // Right pins
             display->drawPixel(lx + 13, ty + 5 + i * 2, SH110X_WHITE);
-        }
-        // Top pins
-        for (int i = 0; i < 3; i++) {
+            // Top pins
             display->drawPixel(lx + 5 + i * 2, ty + 1, SH110X_WHITE);
-        }
-        // Bottom pins
-        for (int i = 0; i < 3; i++) {
+            // Bottom pins
             display->drawPixel(lx + 5 + i * 2, ty + 13, SH110X_WHITE);
         }
         // Filled rectangle at center inside the chip body
         display->fillRect(lx + 5, ty + 5, 5, 5, SH110X_WHITE);
     }
-    
 }
 
 void Screen::turnOffScreen(){
@@ -334,7 +327,7 @@ void Screen::displayBusy(uint8_t &frame){
 }
 
 void Screen::displayProcessingELF(uint8_t &frame, uint16_t &cursor1, const char* fw_name, const uint8_t perc){
-     display->clearDisplay();
+    display->clearDisplay();
     // drop raw data matrix
     static bool bit[8];
     for (uint8_t i=0; i<8; i++){
@@ -347,17 +340,17 @@ void Screen::displayProcessingELF(uint8_t &frame, uint16_t &cursor1, const char*
         }
     }
     // drop process bit
-    static uint8_t bit_radius[5][2];    // 0: radius, 1: y
+    static uint8_t processed_bits[5][2];    // 0: radius, 1: y
     for (uint8_t i=0; i<5; i++){
-        if (bit_radius[i][1] < 24+bit_radius[i][0]){
-            bit_radius[i][1]++;
+        if (processed_bits[i][1] < 24+processed_bits[i][0]){
+            processed_bits[i][1]++;
         } else {
             if (random(0, 4) == 1){
-                bit_radius[i][0] = random(0, 3);
-                bit_radius[i][1] = 0;
+                processed_bits[i][0] = random(0, 3);
+                processed_bits[i][1] = 0;
             }
         }
-        display->fillCircle(30+17*i, 32+2+bit_radius[i][1], bit_radius[i][0], SH110X_WHITE);
+        display->fillCircle(30+17*i, 32+2+processed_bits[i][1], processed_bits[i][0], SH110X_WHITE);
     }
     // rolling gate
     for (uint8_t i=0; i< 6; i++){
@@ -494,10 +487,52 @@ void Screen::displayLoading(uint8_t &frame){
     frame = (++frame) % 32;
 }
 
-void Screen::displayProgrammingProgress(const uint8_t perc, uint16_t &cursor){
+void Screen::displayUploadingProgress(const uint8_t perc, uint16_t &cursor){
     printScrollHorizontalTextInRestrictedArea((String(perc) + "%").c_str(), SCREEN_WIDTH/2, SCREEN_WIDTH, 16+CHAR_HEIGHT, cursor);
     display->drawRoundRect(SCREEN_WIDTH/2, SCREEN_HEIGHT/2+CHAR_HEIGHT, SCREEN_WIDTH/2, 8, 3, SH110X_WHITE);
     display->fillRoundRect(SCREEN_WIDTH/2, SCREEN_HEIGHT/2+CHAR_HEIGHT, SCREEN_WIDTH/2*perc/100, 8, 3, SH110X_WHITE);
+}
+
+void Screen::displayProgrammingProgress(uint8_t &frame, const bool programming, const uint8_t perc){
+    display->fillRect(0 ,16, SCREEN_WIDTH, SCREEN_HEIGHT-16, SH110X_BLACK);
+    // Top-left corner of 28x32 image
+    int lx = 100;
+    int ty = 18;
+
+    // Chip body (rounded rectangle centered in 32x32)
+    display->drawRoundRect(lx + 3, ty + 3, 22, 22, 3, SH110X_WHITE);
+    // Left pins
+    for (uint8_t i = 0; i < 6; i++) {
+        // Left pins (horizontal lines going right)
+        display->drawFastHLine(lx, ty + 6 + i * 3, 2, SH110X_WHITE);
+        // Right pins (horizontal lines going left)
+        display->drawFastHLine(lx + 26, ty + 6 + i * 3, 2, SH110X_WHITE);
+        // Top pins (vertical lines going down)
+        display->drawFastVLine(lx + 6 + i * 3, ty, 2, SH110X_WHITE);
+        // Bottom pins (horizontal lines going right)
+        display->drawFastVLine(lx + 6 + i * 3, ty + 26, 2, SH110X_WHITE);
+    }
+    // Filled rectangle at center inside the chip body
+    display->fillRect(lx + 10, ty + 10, 8, 8, SH110X_WHITE);
+
+    lx = 0;
+    // Rounded SD card shell (24x30)
+    display->drawRoundRect(lx, ty, 24, 30, 3, SH110X_WHITE);
+    // Diagonal top-right cut
+    display->fillRect(lx + 16, ty, 8, 8, SH110X_BLACK);
+    display->drawLine(lx + 15, ty, lx + 23, ty + 8, SH110X_WHITE);
+    // Contact pins
+    for (uint8_t i=0; i<4; i++){
+        display->drawFastVLine(lx + 4*i + 3, ty + 3, 4, SH110X_WHITE);  // pin
+    }
+    for (int i = 0; i < 3; i++) {
+        uint8_t dotIndex = programming ? (frame + i) % 9 : (9 + (8 - ((frame + i) % 9))) % 9;
+        display->fillCircle(32 + dotIndex * 8, 28, (i == 2) ? 2 : 1, SH110X_WHITE);
+    }
+    // progress bar
+    display->fillRoundRect(32, 40, SCREEN_WIDTH-64, 8, 3, SH110X_BLACK);
+    display->drawRoundRect(32, 40, SCREEN_WIDTH-64, 8, 3, SH110X_WHITE);
+    display->fillRoundRect(32, 40, uint16_t(SCREEN_WIDTH-64)*perc/100, 8, 3, SH110X_WHITE);
 }
 
 void Screen::displayWiFi(uint8_t &frame){

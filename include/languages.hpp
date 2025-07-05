@@ -15,32 +15,7 @@ char* alert_text[] = {
   "Dangerous temperature! Auto shutting off."
 };
 
-char* error_short[] = {
-  "Error 1",
-  "Error 2",
-  "Error 3",
-  "Error 4",
-  "Error 5",
-  "Error 6",
-  "Error 7",
-  "Error 8",
-  "Error 9",
-  "Error 10",
-  "Error 11",
-  "Error 12",
-  "Error 13",
-  "Error 14",
-  "Error 15",
-  "Error 16",
-  "Error 17",
-  "Error 18",
-  "Error 19",
-  "Error 20",
-  "Error 21",
-  "OK"
-};
-
-char* error_full[] = {
+char* error_updi_text[] = {
   "No response",
   "Unlock failed",
   "Enter NVM failed",
@@ -63,28 +38,6 @@ char* error_full[] = {
   "Corrupted file",
   "Saving failed",
   "OK",
-};
-
-
-char* prog_desc[] = {
-  "Waiting response",
-  "Unlocking chip",
-  "Entering NVM",
-  "Reading signature",
-  "Checking signature",
-  "Erasing chip",
-  "Writing hex",
-  "Reading hex",
-  "Verifying hex",
-  "Writing eeprom",
-  "Reading eeprom",
-  "Verifying eeprom",
-  "Writing userrow",
-  "Reading userrow",
-  "Verifying userrow",
-  "Reading fuses",
-  "Writing fuses",
-  "Verifying fuses",
 };
 
 #endif

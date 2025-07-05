@@ -72,7 +72,8 @@ class Screen {
         void showStatusBar();
         void displayFinishProgramIcon(const bool success);
         void displayLoading(uint8_t &frame);
-        void displayProgrammingProgress(const uint8_t perc, uint16_t &cursor);
+        void displayUploadingProgress(const uint8_t perc, uint16_t &cursor);
+        void displayProgrammingProgress(uint8_t &frame, const bool programming, const uint8_t perc);
         void displayWiFi(uint8_t &frame);
         void drawCheckmark(uint8_t x, uint8_t y);
         void displayUpload(uint8_t &frame);
