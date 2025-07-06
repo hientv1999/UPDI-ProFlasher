@@ -65,12 +65,17 @@ void longPressCallback(TimerHandle_t xTimer){
     ESP.restart();
   } else {
     if (engineer_mode){
-      // enable switch firmware
-      switch_fw = !switch_fw;
-      if (switch_fw){
-        ADD_SCREEN(screenWindow::SWITCH_FIRMWARE);
+      if (!enter_settings){
+        enter_settings = true;
+        ADD_SCREEN(screenWindow::SETTINGS);
       } else {
-        ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+        settings_screen = static_cast<settingsWindow>(static_cast<uint8_t>(settings_screen) + 1);
+        if (settings_screen == settingsWindow::ENUM_MAX){
+          xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::SAVE_SETTINGS), eSetValueWithoutOverwrite);
+          enter_settings = false;
+          settings_screen = settingsWindow::FIRMWARE;
+          ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+        }
       }
     }
   }
@@ -102,12 +107,16 @@ void programming_task(void *arg){
   LOGLN("start programming task");
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
   Serial2.setPins(RX_UDPI, TX_UPDI);
-  UPDI updi(&Serial2, UPDI_clk*1000, storage);
+  UPDI updi(&Serial2, prog_clk_100KHz*100000, storage);
   
   ADD_SCREEN(screenWindow::PROGRAM);
-  if (dump_mode){
-    fw_detail dump_fw;
-    uint8_t index = 1;
+  if (prog_mode){
+    prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+    last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+    ADD_SCREEN(screenWindow::FINISH_PROGRAM);
+  } else {
+    memset(&dump_fw, 0, sizeof(dump_fw));
+    uint8_t index = 0;
     snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
     while (!storage->isFirmwareNameUnique(dump_fw.fwName)) {
         index++;
@@ -126,14 +135,8 @@ void programming_task(void *arg){
       storage->deleteFirmware(&dump_fw);
     }
     ADD_SCREEN(screenWindow::FINISH_PROGRAM);
-  } else {
-    prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
-    last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-    ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   }
-  
-  
-  
+   
   
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
@@ -256,7 +259,7 @@ void screen_task(void *arg){
         bool show_next_bar = false;
         TickType_t last_toggle = xTaskGetTickCount();
         while (!get_next_screen()){
-          screen->displayChargingStandby(show_next_bar);
+          screen->drawChargingStandby(show_next_bar);
           screen->refresh();
           if (xTaskGetTickCount() - last_toggle >= configTICK_RATE_HZ){
             show_next_bar = !show_next_bar;
@@ -368,22 +371,74 @@ void screen_task(void *arg){
 
       case screenWindow::PROCESSING_ELF:
         while(!get_next_screen()){
-          screen->displayProcessingELF(frame, cursor1, selected_fw_name, process_perc);
+          screen->displayProcessingELF(frame);
+          // firmware
+          screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name, 0, SCREEN_WIDTH, CHAR_HEIGHT/2, cursor1);
+          // progress bar
+          screen->drawProgressBar(16, SCREEN_HEIGHT-8, SCREEN_WIDTH-32, 8, process_perc);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
       break;
 
-      case screenWindow::SWITCH_FIRMWARE:
+      case screenWindow::SETTINGS:
+      {
+        settingsWindow prev_screen = settingsWindow::ENUM_MAX;
         while (!get_next_screen()){
-          screen->showStatusBar();
-          screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
-          screen->printScrollHorizontalTextInRestrictedArea((String(selected_fw_id+1) + "/" + String(firmwareCount)).c_str() , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor1);  
-          screen->drawStorage(firmwareList[selected_fw_id].on_ext_storage, SCREEN_WIDTH/2-8, SCREEN_HEIGHT-CHAR_HEIGHT);
+          if (prev_screen != settings_screen){
+            prev_screen = settings_screen;
+            cursor1 = 0;
+            cursor2 = 0;
+            cursor3 = 0;
+            frame = 0;
+            screen->clearDisplay();
+          }
+          screen->printScrollHorizontalTextInRestrictedArea(settings_text[static_cast<uint8_t>(settings_screen)], 0, SCREEN_WIDTH, CHAR_HEIGHT/2, cursor1);
+          switch (settings_screen){
+            case settingsWindow::FIRMWARE:
+                screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor2);
+                screen->printScrollHorizontalTextInRestrictedArea((String(selected_fw_id+1) + "/" + String(firmwareCount)).c_str() , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor3);  
+                screen->drawStorage(firmwareList[selected_fw_id].on_ext_storage, SCREEN_WIDTH/2-8, SCREEN_HEIGHT-CHAR_HEIGHT);
+                break;
+
+            case settingsWindow::MODE:
+                screen->displayProgrammingAnimation(frame, prog_mode);
+                screen->printScrollHorizontalTextInRestrictedArea(prog_mode_text[prog_mode], 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                break;
+
+            case settingsWindow::PROTOCOL:
+                if (screen_flipped){
+                  screen->printScrollHorizontalTextInRestrictedArea(prog_protocol_text[prog_protocol], SCREEN_WIDTH/2, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                } else {
+                  screen->printScrollHorizontalTextInRestrictedArea(prog_protocol_text[prog_protocol], 0, SCREEN_WIDTH/2, 48+(CHAR_HEIGHT)/2, cursor2);
+                }
+                screen->drawPinLayout(static_cast<protocolType>(prog_protocol));
+                break;
+            
+            case settingsWindow::CLOCK:
+                if (prog_clk_100KHz >= 10){
+                  screen->printScrollHorizontalTextInRestrictedArea((String(prog_clk_100KHz/10.0, 1) + "MHz").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                } else {
+                  screen->printScrollHorizontalTextInRestrictedArea((String(prog_clk_100KHz*100) + "KHz").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                }
+                switch (static_cast<protocolType>(prog_protocol)){
+                  case protocolType::UPDI:
+                    screen->drawSlider(prog_clk_100KHz, MIN_CLOCK_100KHZ, MAX_CLOCK_100KHZ);
+                    break;
+                }
+                break;
+
+            case settingsWindow::VOLTAGE:
+                screen->drawLightning();
+                screen->drawSlider(prog_volt, MIN_PROG_VOLTAGE, MAX_PROG_VOLTAGE);
+                screen->printScrollHorizontalTextInRestrictedArea((String(prog_volt, 2) + "V").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                break;
+          }
+          screen->drawSettingsFrame(static_cast<uint8_t>(settings_screen), static_cast<uint8_t>(settingsWindow::ENUM_MAX));
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
-        xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::LOAD_FW), eSetValueWithoutOverwrite);
+      }
       break;
 
       case screenWindow::READY_TO_PROGRAM:
@@ -392,7 +447,7 @@ void screen_task(void *arg){
         cursor2 = 0;
         cursor3 = 0;
         while(!get_next_screen()){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           if (engineer_mode){
             screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
             screen->printScrollHorizontalTextInRestrictedArea(firmwareList[selected_fw_id].chipName , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
@@ -419,7 +474,7 @@ void screen_task(void *arg){
       case screenWindow::DETECTING_AUTO:
         xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::DETECTING), eSetValueWithOverwrite);
         while(!get_next_screen()){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           screen->printScrollVerticalTextInRestrictedArea("Detecting board..." , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -429,9 +484,10 @@ void screen_task(void *arg){
       case screenWindow::PROGRAM:
         frame = 0;
           while(!get_next_screen()){
-            screen->showStatusBar();
-            screen->displayProgrammingProgress(frame, !dump_mode, prog_perc);
+            screen->drawStatusBar();
+            screen->displayProgrammingAnimation(frame, prog_mode);
             screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name, 0, SCREEN_WIDTH, SCREEN_HEIGHT-CHAR_HEIGHT/2, cursor1);
+            screen->drawProgressBar(32, 40, SCREEN_WIDTH-64, 8, prog_perc);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
           }
@@ -440,7 +496,7 @@ void screen_task(void *arg){
       case screenWindow::FINISH_PROGRAM:
         // wait until next screen
         while(!get_next_screen()){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           screen->printScrollVerticalTextInRestrictedArea(error_updi_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -450,7 +506,7 @@ void screen_task(void *arg){
 
       case screenWindow::WIFI_UNCONNECTED:
         while(!get_next_screen()){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           screen->displayWiFi(frame);
           screen->printScrollHorizontalTextInRestrictedArea(deviceName, 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/4, cursor1);
           screen->printScrollHorizontalTextInRestrictedArea(WIFI_PASS, 48, SCREEN_WIDTH, 16+3*(SCREEN_HEIGHT-16)/4, cursor2);
@@ -462,14 +518,14 @@ void screen_task(void *arg){
       case screenWindow::WIFI_CONNECTED:
         cursor1 = 1;
         while(!check_next_screen() && cursor1 != 0){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           screen->displayLoading(frame);
           screen->printScrollHorizontalTextInRestrictedArea("A device is connecting", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         while(!check_next_screen()){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           screen->displayLoading(frame);
           screen->printScrollHorizontalTextInRestrictedArea(localIP, 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
           screen->refresh();
@@ -480,7 +536,7 @@ void screen_task(void *arg){
 
       case screenWindow::BROWSER_ACCESSED:
         while(!get_next_screen()){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           screen->displayWiFi(frame);
           screen->drawCheckmark(40, 52);
           screen->printScrollHorizontalTextInRestrictedArea("Continue on the website", 48, SCREEN_WIDTH, 16+(SCREEN_HEIGHT-16)/2, cursor1);
@@ -491,16 +547,17 @@ void screen_task(void *arg){
 
       case screenWindow::UPLOADING_FILE:
         while(!get_next_screen()){
-          screen->showStatusBar();
+          screen->drawStatusBar();
           screen->displayUpload(frame);
-          screen->displayUploadingProgress(upload_perc, cursor1);
+          screen->printScrollHorizontalTextInRestrictedArea((String(upload_perc) + "%").c_str(), SCREEN_WIDTH/2, SCREEN_WIDTH, 16+CHAR_HEIGHT, cursor1);
+          screen->drawProgressBar(SCREEN_WIDTH/2, SCREEN_HEIGHT/2+CHAR_HEIGHT, SCREEN_WIDTH/2, 8, upload_perc);
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
       break;
 
       case screenWindow::UPDATE_SUCCESS:
-        screen->showStatusBar();
+        screen->drawStatusBar();
         for (int i=3; i> 0; i--){
           screen->printScrollVerticalTextInRestrictedArea(("Device restart in " + String(i)).c_str(), 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           screen->refresh();
@@ -822,10 +879,6 @@ void storage_task(void *arg){
     allow_access_storage = false;
     screenWindow current_screen_holder = newest_screen;
     switch (static_cast<storageAction>(storage_notify_value)){
-      case storageAction::LOAD_FW:
-        storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
-      break;
-
       case storageAction::INIT_SD:       
         ADD_SCREEN(screenWindow::BUSY);
         ext_card_status =  storage->initSDcard(false);
@@ -852,6 +905,22 @@ void storage_task(void *arg){
         getSelectedFirmware();
         ADD_SCREEN(current_screen_holder);
       break;
+
+      case storageAction::SAVE_SETTINGS:
+        storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
+        storage->updateBool(PROG_MODE, prog_mode);
+        storage->updateChar(PROG_PROTOCOL, prog_protocol);
+        storage->updateChar(PROG_CLK, prog_clk_100KHz);
+        storage->updateChar(PROG_VOLT_SELECT, prog_volt_idx);
+        if (prog_volt_idx < sizeof(presetVolt)/sizeof(presetVolt[0])){
+          prog_volt = presetVolt[prog_volt_idx];
+        } else {
+          prog_volt = cusVolt;
+        }
+      break;
+
+      default:
+        break;
     }
   }
   vTaskDelete(NULL);
@@ -895,10 +964,47 @@ void endProgCb(void *button_handle, void *usr_data){
       } else {
         skip = true;
         if(current_screen != screenWindow::WELCOME){
-          if (switch_fw){
-            LOGLN("next firmware");
-            selected_fw_id = (selected_fw_id + 1) % firmwareCount;
-            strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
+          if (enter_settings){
+            switch (settings_screen){
+              case settingsWindow::FIRMWARE:
+                selected_fw_id = (selected_fw_id + 1) % firmwareCount;
+                strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
+              break;
+
+              case settingsWindow::MODE:
+                prog_mode = !prog_mode;
+              break;
+
+              case settingsWindow::PROTOCOL:
+                prog_protocol = (prog_protocol + 1) % static_cast<uint8_t>(protocolType::ENUM_MAX);
+                // guard the clock
+                switch (static_cast<protocolType>(prog_protocol)){
+                  case protocolType::UPDI:
+                    if (prog_clk_100KHz > 9) prog_clk_100KHz = 9;
+                  break;
+
+                  default:
+                    break;
+                }
+              break;
+
+              case settingsWindow::CLOCK:
+                prog_clk_100KHz++;
+                if (prog_clk_100KHz > MAX_CLOCK_100KHZ) prog_clk_100KHz = MIN_CLOCK_100KHZ;
+                switch (static_cast<protocolType>(prog_protocol)){
+                  case protocolType::UPDI:
+                    if (prog_clk_100KHz > 9) prog_clk_100KHz = MIN_CLOCK_100KHZ;
+                  break;
+
+                  default:
+                    break;
+                }
+              break;
+
+              case settingsWindow::VOLTAGE:
+                prog_volt_idx = (prog_volt_idx + 1) % (sizeof(presetVolt)+1);
+              break;
+            }            
           } else {
             if (!enter_prog){
               if (current_screen == screenWindow::FINISH_PROGRAM){

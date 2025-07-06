@@ -13,11 +13,15 @@
 #define WIFI_CHANNEL            1
 #define MAX_CLIENT              1           /// only 1 device connect to the WiFi at anytime
 
+// for settings
 #define SELECTED_FIRMWARE       "sel"
-#define ENGINEER_MODE           "engr"
+#define PROG_MODE               "ProgMode"
+#define PROG_PROTOCOL           "ProgProtocol"
+#define PROG_CLK                "ProgClk"
 #define PROG_VOLT_SELECT        "ProgVolt"
 #define CUS_VOLT                "CusVolt"
-#define UPDI_CLK                "UPDIClk"
+
+#define ENGINEER_MODE           "engr"
 #define LED_BRIGHTNESS          "LEDBrgt"
 #define SCREEN_BRIGHTNESS       "ScnBrgt"
 #define SLEEP_TIMER             "SlpTmr"
@@ -54,7 +58,8 @@
 #define BATT_ADC          36
 #define CARD_DETECT       39
 
-#define SD_SPI_FREQ       40000000       
+#define SD_SPI_FREQ       40000000      
+#define INTERFACE_PIN_COUNT 7 
 
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define CHARGE_STATUS_TIMER_PERIOD_MS   1000
@@ -77,6 +82,11 @@
 #define MAX_DEVICE_NAME_LEN 32
 #define MAX_IP_LEN          16
 
+#define MIN_CLOCK_100KHZ    1
+#define MAX_CLOCK_100KHZ    80
+
+#define MIN_PROG_VOLTAGE    1.2
+#define MAX_PROG_VOLTAGE    5.5
 
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
@@ -86,9 +96,11 @@ const float presetVolt[3] = {1.2, 3.3, 5.0};
 #define MAX_OPERATING_TEMPERATURE     60
 
 #define DEFAULT_ENGR_MODE             false
+#define DEFAULT_PROG_MODE             0
+#define DEFAULT_PROG_PROTOCOL         0
 #define DEFAULT_PROG_VOLT_SELECT      0
 #define DEFAULT_CUS_VOLT              3.3
-#define DEFAULT_UPDI_CLK              900
+#define DEFAULT_PROG_CLK              8
 #define DEFAULT_BRIGHTNESS            50
 #define DEFAULT_SLEEP_TIMER           5
 #define DEFAULT_AUTO_PROG_DELAY       500
@@ -103,16 +115,14 @@ const float presetVolt[3] = {1.2, 3.3, 5.0};
 } while(0)
 
 
-enum class SDStatus
-{
+enum class SDStatus {
     SUCCESS = 0,      // Must be first
     MOUNT_FAIL = 1,
     NO_CARD = 2,
     UNKNOWN_ERROR = 3
 };
 
-enum class screenWindow
-{
+enum class screenWindow {
     WELCOME,
     ALERT,
     USB_PLUG,
@@ -124,7 +134,7 @@ enum class screenWindow
     UPDATE_BRIGHTNESS,
     BUSY,
     PROCESSING_ELF,
-    SWITCH_FIRMWARE,
+    SETTINGS,
     READY_TO_PROGRAM,
     DETECTING_AUTO,
     NO_CONNECTION,
@@ -138,15 +148,27 @@ enum class screenWindow
     SLEEP
 };
 
-enum class alertType
-{
+enum class settingsWindow {
+  FIRMWARE,
+  MODE,
+  PROTOCOL,
+  CLOCK,
+  VOLTAGE,
+  ENUM_MAX
+};
+
+enum class protocolType {
+  UPDI,
+  ENUM_MAX
+};
+
+enum class alertType {
   WARNING_TEMPERATURE,
   CRITICAL_TEMPERATURE
 
 };
 
-enum class audioSFX
-{
+enum class audioSFX {
   TEST_VOLUME,
   STARTUP,
   SUCCESS,
@@ -157,16 +179,17 @@ enum class audioSFX
   SD_PLUG,
 };
 
-enum class storageAction
-{
-  LOAD_FW,
+enum class storageAction {
   INIT_SD,
   DEINIT_SD,
-  FORMAT_SD
+  FORMAT_SD,
+  SAVE_SETTINGS,
+  PREPARE_DUMP,
+  SAVE_DUMP,
+  ENUM_MAX
 };
 
-enum class ledStatus
-{
+enum class ledStatus {
   READY,      // Black
   DETECTING,  //Turquoise
   PROGRAMMING,// White
@@ -187,6 +210,21 @@ typedef struct {
   char chipName[MAX_CHIP_NAME+1] = "";
 } fw_detail;
 
+typedef struct {
+  const char* const* pinLabels;   // Array of pin label strings
+  const uint8_t* pinSelected;     // Indexes of active pins
+  uint8_t pinCount;               // Number of selected pins
+} ProtocolPinLayout ;
+
+
+const ProtocolPinLayout prog_protocol_layouts[] = {
+  // UPDI
+  {
+    .pinLabels = (const char* const[]){"GND", "Trig", "VDD", "UPDI"},
+    .pinSelected = (const uint8_t[]){0, 1, 2, 3},
+    .pinCount = 4
+  }
+};
 
 #define ADD_SCREEN(window) do { \
   if ((window) != newest_screen) { \

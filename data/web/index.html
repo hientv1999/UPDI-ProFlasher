@@ -153,7 +153,6 @@
       <span class="info-icon" tabindex="0" data-tooltip="Auto Detect raises voltage until programmable">ℹ</span>
     </h3>
     <select id="ProgVolt" onchange="updateSelect(this)">
-      <option value="0">Auto Detect</option>
       <option value="1">1.8V</option>
       <option value="2">3.3V</option>
       <option value="3">5.0V</option>
@@ -176,8 +175,8 @@
       <span class="info-icon" tabindex="0" data-tooltip="Set the UPDI programming clock">ℹ</span>
     </h3>
     <div class="slider-container">
-        <input type="range" min="50" max="900" step="50" value="50" class="slider-range" id="UPDIClk" onchange="updateSlider(this, 50, 900, 'KHz')">
-        <span class="slider-value" id="UPDIClkValue">50KHz</span>
+        <input type="range" min="1" max="80" step="1" value="1" class="slider-range" id="ProgClk" onchange="updateSlider(this, 1, 80, '00KHz')">
+        <span class="slider-value" id="UPDIClkValue">100KHz</span>
     </div>
 
     <!-- Auto Program Delay Control Slider -->

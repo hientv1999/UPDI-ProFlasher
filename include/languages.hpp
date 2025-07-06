@@ -15,6 +15,23 @@ char* alert_text[] = {
   "Dangerous temperature! Auto shutting off."
 };
 
+char* settings_text[] = {
+  "Firmware",
+  "Mode",
+  "Protocol",
+  "Programming Clock",
+  "Voltage Select"
+};
+
+char* prog_mode_text[] = {
+  "Program",
+  "Dump"
+};
+
+char* prog_protocol_text[]= {
+  "UPDI"
+};
+
 char* error_updi_text[] = {
   "No response",
   "Unlock failed",

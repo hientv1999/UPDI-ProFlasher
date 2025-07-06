@@ -12,9 +12,9 @@ extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
 extern bool engineer_mode, ext_card_plug;
 extern SDStatus ext_card_status;
-extern uint8_t progVoltSelect, led_brightness, screen_brightness, sleep_timer, audio_volume;
-extern float cusVolt;
-extern uint16_t UPDI_clk, auto_prog_delay_ms;
+extern uint8_t prog_mode, prog_protocol, prog_clk_100KHz, prog_volt_idx, led_brightness, screen_brightness, sleep_timer, audio_volume;
+extern float cusVolt, prog_volt;
+extern uint16_t auto_prog_delay_ms;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern SPIClass spi;
 extern char external_card_type[10];
@@ -48,9 +48,17 @@ class Storage {
             preferences.begin(DEVICE_NAME, false);
 
             engineer_mode = preferences.getBool(ENGINEER_MODE, DEFAULT_ENGR_MODE);
-            progVoltSelect = preferences.getChar(PROG_VOLT_SELECT, DEFAULT_PROG_VOLT_SELECT);
+            prog_mode = preferences.getChar(PROG_MODE, DEFAULT_PROG_MODE);
+            prog_protocol = preferences.getChar(PROG_PROTOCOL, DEFAULT_PROG_PROTOCOL);
+            prog_clk_100KHz = preferences.getInt(PROG_CLK, DEFAULT_PROG_CLK);
+            prog_volt_idx = preferences.getChar(PROG_VOLT_SELECT, DEFAULT_PROG_VOLT_SELECT);
             cusVolt = preferences.getFloat(CUS_VOLT, DEFAULT_CUS_VOLT);
-            UPDI_clk = preferences.getInt(UPDI_CLK, DEFAULT_UPDI_CLK);
+            if (prog_volt_idx < sizeof(presetVolt)/sizeof(presetVolt[0])){
+                prog_volt = presetVolt[prog_volt_idx];
+            } else {
+                prog_volt = cusVolt;
+            }
+            
             led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             sleep_timer = preferences.getChar(SLEEP_TIMER, DEFAULT_SLEEP_TIMER);
@@ -63,9 +71,12 @@ class Storage {
             }
             LOGLN("Loaded settings");
             LOGF("Engineer Mode: %d\n", engineer_mode);
-            LOGF("Prog Volt Select: %d\n", progVoltSelect);
+            LOGF("Prog Mode: %d\n", prog_mode);
+            LOGF("Prog Protocol: %d\n", prog_protocol);
+            LOGF("Programming Clock Factor: %d\n", prog_clk_100KHz);
+            LOGF("Prog Volt: %.2fV\n", prog_volt);
             LOGF("Custom Volt: %.2fV\n", cusVolt);
-            LOGF("UPDI Clock: %dKHz\n", UPDI_clk);
+           
             LOGF("LED brightness : %d %%\n", led_brightness);
             LOGF("Screen brightness: %d %%\n", screen_brightness);
             LOGF("Sleep timer: %d minute(s)\n", sleep_timer);

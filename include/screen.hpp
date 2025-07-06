@@ -12,9 +12,10 @@
 #define OLED_ADDR 0x3C  
 #define CHAR_HEIGHT 16
 
-extern bool wifi_mode, engineer_mode, usb_connected, charging, ext_card_plug;
+extern bool screen_flipped, wifi_mode, engineer_mode, usb_connected, charging, ext_card_plug;
 extern SDStatus ext_card_status;
 extern int8_t battery_level;
+extern settingsWindow settings_screen;
 
 class Screen {
     private:
@@ -46,7 +47,7 @@ class Screen {
             }
             if (connection){
                 display->setTextColor(SH110X_WHITE);
-                display->setTextSize(2);
+                display->setTextSize(1);
                 display->setTextWrap(false);
                 display->clearDisplay();
                 display->display();
@@ -57,32 +58,41 @@ class Screen {
                 LOGLN("Screen is FAILED");
             }
         }
+        // backbone functions
         void setOrientation(const bool flipped);
-        void refresh();
         void clearDisplay();
+        void refresh();
         void setContrast(const uint8_t val);
-        void displayBusy(uint8_t &frame);
-        void displayProcessingELF(uint8_t &frame, uint16_t &cursor1, const char* fw_name, const uint8_t perc);
+        void turnOffScreen();
+        // supporting functions
+        String formatNumberWithCommas(uint32_t number);
         void printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor);
         void printScrollVerticalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t top_y_raw, const int16_t bottom_y, uint16_t &cursor_vertical);
+        // animations
         void displayPointToLine(uint16_t &frame);
         void displayLineToRect(uint16_t &frame);
-        void drawStorage(bool on_ext_storage, uint8_t lx, uint8_t ty);
-        void turnOffScreen();
-        void showStatusBar();
-        void displayFinishProgramIcon(const bool success);
-        void displayLoading(uint8_t &frame);
-        void displayUploadingProgress(const uint8_t perc, uint16_t &cursor);
-        void displayProgrammingProgress(uint8_t &frame, const bool programming, const uint8_t perc);
-        void displayWiFi(uint8_t &frame);
-        void drawCheckmark(uint8_t x, uint8_t y);
-        void displayUpload(uint8_t &frame);
+        void displayBusy(uint8_t &frame);
+        void displayProcessingELF(uint8_t &frame);
+        void displayProgrammingAnimation(uint8_t &frame, const bool programming);
+        void displayWiFi(uint8_t &frame);        
         void displayPlugInUSB(uint8_t &frame);
         void displayUnPlugUSB(uint8_t &frame);
         void displayPlugInSD(uint8_t &frame);
         void displayUnPlugSD(uint8_t &frame);
-        void displayChargingStandby(const bool show_next_bar);
+        void displayUpload(uint8_t &frame);
+        void displayLoading(uint8_t &frame);
         void displayAlert(const char* text, uint16_t &cursor);
+        void displayClock(uint8_t &frame, uint8_t prog_clk_100KHz);
+        // static icon
+        void drawStatusBar();
+        void drawProgressBar(const uint8_t left_x, const uint8_t top_y, const uint8_t width, const uint8_t height, const uint8_t perc);
+        void drawStorage(bool on_ext_storage, uint8_t lx, uint8_t ty);
+        void drawSettingsFrame(const uint8_t cur_item, const uint8_t max_item);
+        void drawPinLayout(protocolType protocol);
+        void drawCheckmark(uint8_t x, uint8_t y);
+        void drawChargingStandby(const bool show_next_bar);
+        void drawSlider(float value, const float minValue, const float maxValue);
+        void drawLightning();
 };
 
 #endif

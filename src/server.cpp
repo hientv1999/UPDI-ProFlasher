@@ -348,9 +348,13 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         if (doc[PROG_VOLT_SELECT].is<int>()) {
             uint8_t num = doc[PROG_VOLT_SELECT];
             if (num > 4) num = 0;
-            progVoltSelect = num;
-            storage->updateChar(PROG_VOLT_SELECT, progVoltSelect);
-            
+            prog_volt_idx = num;
+            storage->updateChar(PROG_VOLT_SELECT, prog_volt_idx);
+            if (prog_volt_idx < sizeof(presetVolt)/sizeof(presetVolt[0])){
+                prog_volt = presetVolt[prog_volt_idx];
+            } else {
+                prog_volt = cusVolt;
+            }
             valid = true;
         }
 
@@ -366,12 +370,17 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         }
 
         // UDPI Clock
-        if (doc[UPDI_CLK].is<int>()) {
-            uint16_t num = doc[UPDI_CLK];
-            if (num > 900) num = 900;
-            if (num < 50) num = 50;
-            UPDI_clk = num;
-            storage->updateInt(UPDI_CLK, UPDI_clk);
+        if (doc[PROG_CLK].is<int>()) {
+            uint8_t num = doc[PROG_CLK];
+            if (num < MIN_CLOCK_100KHZ) num = MIN_CLOCK_100KHZ;
+            if (num > MAX_CLOCK_100KHZ) num = MAX_CLOCK_100KHZ;
+            switch (static_cast<protocolType>(prog_protocol)){
+                case protocolType::UPDI:
+                    if (num > 9) num = 9;
+                    break;
+            }
+            prog_clk_100KHz = num;
+            storage->updateInt(PROG_CLK, prog_clk_100KHz);
             valid = true;
         }
 
@@ -535,9 +544,9 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         doc["totalExt"] = totalExternal;
                     }
                     doc[ENGINEER_MODE] = engineer_mode;
-                    doc[PROG_VOLT_SELECT] = progVoltSelect;
+                    doc[PROG_VOLT_SELECT] = prog_volt_idx;
                     doc[CUS_VOLT] = cusVolt;
-                    doc[UPDI_CLK] = UPDI_clk;
+                    doc[PROG_CLK] = prog_clk_100KHz;
                     doc[LED_BRIGHTNESS] = led_brightness;
                     doc[SCREEN_BRIGHTNESS] = screen_brightness;
                     doc[SLEEP_TIMER] = sleep_timer;

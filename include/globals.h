@@ -7,6 +7,7 @@ SPIClass spi = SPIClass(VSPI);
 
 byte updiBuffer[UPDI_BUFFER_SIZE];
 fw_detail firmwareList[MAX_FIRMWARE_COUNT];
+fw_detail dump_fw;
 uint8_t firmwareCount;
 uint8_t selected_fw_id = 0;
 char selected_fw_name[MAX_FIRMWARE_NAME+1] = "";
@@ -22,17 +23,20 @@ QueueHandle_t screenQueue;
 
 char deviceName[MAX_DEVICE_NAME_LEN+1] = "";
 bool engineer_mode;
-bool dump_mode;
-uint8_t progVoltSelect;
+uint8_t prog_mode;
+uint8_t prog_protocol;
+uint8_t prog_clk_100KHz;
+uint8_t prog_volt_idx;
 float cusVolt;
-uint16_t UPDI_clk;
+float prog_volt;
 uint8_t led_brightness;
 uint8_t screen_brightness;
 uint8_t sleep_timer;
 uint16_t auto_prog_delay_ms;
 uint8_t audio_volume;  // 100 levels
 
-bool switch_fw = false;
+bool enter_settings = false;
+settingsWindow settings_screen = settingsWindow::FIRMWARE;
 bool wifi_mode = false;
 bool usb_connected = false;
 char localIP[MAX_IP_LEN+1];

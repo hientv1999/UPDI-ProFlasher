@@ -90,6 +90,48 @@ uint16_t Screen::occupiedHeight(const char* text, uint16_t screen_width) {
     return occupied_height;
 }
 
+void Screen::setOrientation(const bool flipped){
+    if (flipped){
+        display->setRotation(2);
+    } else {
+        display->setRotation(0);
+    }
+    display->display();
+}
+
+
+void Screen::clearDisplay(){
+    display->clearDisplay();
+}
+
+void Screen::refresh(){
+    display->display();
+}
+
+void Screen::setContrast(const uint8_t val){
+    display->setContrast(val*2.55);
+}
+
+
+void Screen::turnOffScreen(){
+    Wire.beginTransmission(0x3C);
+    Wire.write(0x00);
+    Wire.write(SH110X_DISPLAYOFF);
+    Wire.endTransmission();
+}
+
+String Screen::formatNumberWithCommas(uint32_t number){
+    String numStr = String(number);
+    String formatted = "";
+    int len = numStr.length();
+    for (int i = 0; i < len; i++) {
+        formatted += numStr[i];
+        if ((len - i - 1) % 3 == 0 && i != len - 1) {
+            formatted += ',';
+        }
+    }
+    return formatted;
+}
 
 void Screen::printScrollHorizontalTextInRestrictedArea(const char* text, const int16_t left_x_raw, const int16_t right_x_raw, const int16_t y_center, uint16_t &cursor){
     int left_x = left_x_raw + 1;
@@ -254,64 +296,6 @@ void Screen::displayLineToRect(uint16_t &frame){
     display->display();
 }
 
-void Screen::drawStorage(bool on_ext_storage, uint8_t lx, uint8_t ty){
-    display->fillRect(lx, ty, 16, 16, SH110X_BLACK);
-    if (on_ext_storage){
-        // Rounded SD card shell (12x14 inside 16x16 area)
-        display->drawRoundRect(lx, ty, 12, 14, 2, SH110X_WHITE);
-        // Diagonal top-right cut
-        display->fillRect(lx + 8, ty, 4, 4, SH110X_BLACK);
-        display->drawLine(lx + 8, ty, lx + 11, ty + 3, SH110X_WHITE);
-        // Contact pins
-        for (uint8_t i=0; i<4; i++){
-            display->drawFastVLine(lx + 2 +2*i, ty + 3, 2, SH110X_WHITE);  // pin
-        }
-    } else {
-        // Chip body (rounded rectangle centered in 16x16)
-        display->drawRoundRect(lx + 2, ty + 2, 11, 11, 2, SH110X_WHITE);
-        for (uint8_t i = 0; i < 3; i++) {
-            // Left pins
-            display->drawPixel(lx + 1, ty + 5 + i * 2, SH110X_WHITE);
-            // Right pins
-            display->drawPixel(lx + 13, ty + 5 + i * 2, SH110X_WHITE);
-            // Top pins
-            display->drawPixel(lx + 5 + i * 2, ty + 1, SH110X_WHITE);
-            // Bottom pins
-            display->drawPixel(lx + 5 + i * 2, ty + 13, SH110X_WHITE);
-        }
-        // Filled rectangle at center inside the chip body
-        display->fillRect(lx + 5, ty + 5, 5, 5, SH110X_WHITE);
-    }
-}
-
-void Screen::turnOffScreen(){
-    Wire.beginTransmission(0x3C);
-    Wire.write(0x00);
-    Wire.write(SH110X_DISPLAYOFF);
-    Wire.endTransmission();
-}
-
-void Screen::setOrientation(const bool flipped){
-    if (flipped){
-        display->setRotation(2);
-    } else {
-        display->setRotation(0);
-    }
-    display->display();
-}
-
-void Screen::refresh(){
-    display->display();
-}
-
-void Screen::clearDisplay(){
-    display->clearDisplay();
-}
-
-void Screen::setContrast(const uint8_t val){
-    display->setContrast(val*2.55);
-}
-
 void Screen::displayBusy(uint8_t &frame){
     display->clearDisplay();
     for (int i = 0; i < 12; i++) {
@@ -326,7 +310,7 @@ void Screen::displayBusy(uint8_t &frame){
     frame = (++frame) % 12;
 }
 
-void Screen::displayProcessingELF(uint8_t &frame, uint16_t &cursor1, const char* fw_name, const uint8_t perc){
+void Screen::displayProcessingELF(uint8_t &frame){
     display->clearDisplay();
     // drop raw data matrix
     static bool bit[8];
@@ -377,127 +361,14 @@ void Screen::displayProcessingELF(uint8_t &frame, uint16_t &cursor1, const char*
     // wall
     display->drawRoundRect(-8, SCREEN_HEIGHT/2-3, 32, 7, 8, SH110X_WHITE);
     display->drawRoundRect(SCREEN_WIDTH-24, SCREEN_HEIGHT/2-3, 32, 7, 8, SH110X_WHITE);
-    // firmware
-    printScrollHorizontalTextInRestrictedArea(fw_name, 0, SCREEN_WIDTH, CHAR_HEIGHT/2, cursor1);
-    // progress bar
-    display->fillRoundRect(16, SCREEN_HEIGHT-8, SCREEN_WIDTH-32, 8, 3, SH110X_BLACK);
-    display->drawRoundRect(16, SCREEN_HEIGHT-8, SCREEN_WIDTH-32, 8, 3, SH110X_WHITE);
-    display->fillRoundRect(16, SCREEN_HEIGHT-8, uint16_t(SCREEN_WIDTH-32)*perc/100, 8, 3, SH110X_WHITE);
 }
 
-void Screen::showStatusBar(){
-    display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
-    // battery icon (left most)
-    display->drawRoundRect(0 ,2, 20, 12, 1, SH110X_WHITE);
-    display->fillRect(20, 4, 2, 8, SH110X_WHITE);
-    display->fillRect(1, 3, 18*battery_level/100, 10, SH110X_WHITE);
-    if (battery_level>0){
-        u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
-        u8g2.print(String(battery_level)+"%");
-    } else {
-        // crossbar
-        display->drawLine(1, 3, 19, 13, SH110X_WHITE);
-        display->drawLine(19, 3, 1, 13, SH110X_WHITE);
-    }
-    uint8_t start_draw_x = SCREEN_WIDTH-16;
-    // WiFi mode icon
-    if (wifi_mode){
-        display->drawBitmap(start_draw_x, 0, wifi_icon, 16, 16, SH110X_WHITE);
-        start_draw_x -= 16;
-    } else {
-        // debug icon
-        if (engineer_mode){
-            // Outer circle
-            display->drawCircle(start_draw_x + 8, 7, 7, SH110X_WHITE);
-            // Draw the dot of the "i"
-            display->drawPixel(start_draw_x + 8, 7 - 3, SH110X_WHITE);
-            // Draw the stem of the "i"
-            display->drawFastVLine(start_draw_x + 8, 7 - 1, 4, SH110X_WHITE);
-            start_draw_x -= 16;
-        }
-    }
-    // plug status
-    if (usb_connected){
-        display->drawBitmap(start_draw_x, 0, plug_status_icon, 16, 16, SH110X_WHITE);
-        start_draw_x -= 16;
-    }
-    //  charging status 
-    if (charging){
-        display->drawBitmap(start_draw_x, 0, charging_status_icon, 16, 16, SH110X_WHITE);
-        start_draw_x -= 16;
-    }   
-    // sd card
-    if (ext_card_plug){
-        // height: 13px, width: 10px
-        drawStorage(true, start_draw_x, 0);
-        switch (ext_card_status){
-            case SDStatus::SUCCESS: // check mark
-                display->drawLine(start_draw_x + 2, 9, start_draw_x+4, 11, SH110X_WHITE);
-                display->drawLine(start_draw_x + 4, 11, start_draw_x+8, 7, SH110X_WHITE); 
-            break;
 
-            case SDStatus::MOUNT_FAIL:  // exclamation
-                display->drawFastVLine(start_draw_x + 5, 6, 4, SH110X_WHITE);
-                display->drawPixel(start_draw_x + 5, 11, SH110X_WHITE);
-            break;
-
-            case SDStatus::NO_CARD:     // X
-                display->drawLine(start_draw_x + 3, 11, start_draw_x+7, 7, SH110X_WHITE);
-                display->drawLine(start_draw_x + 3, 7, start_draw_x+7, 11, SH110X_WHITE);
-            break;
-
-            default:    // ...
-                display->drawPixel(start_draw_x + 3, 9, SH110X_WHITE);
-                display->drawPixel(start_draw_x + 5, 9, SH110X_WHITE);
-                display->drawPixel(start_draw_x + 7, 9, SH110X_WHITE);
-        }
-    }
-    display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
-}
-
-void Screen::displayFinishProgramIcon(const bool success){
-    if (success){
-        display->drawBitmap(0, 16, ok_icon, 48, 48, SH110X_WHITE);
-    } else {
-        display->drawBitmap(0, 16, error_icon, 48, 48, SH110X_WHITE);
-    }
-}
-
-void Screen::displayLoading(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
-    for (uint8_t i = 0; i < 8; i++) {
-        // Calculate distance from current dot 'i' to 'frame' (active dot) in circular manner
-        uint8_t dist = (frame/4 - i + 8) % 8;
-        if (dist == 0) {
-            // Active big dot
-            float angle = 2 * PI * i / 8;
-            uint8_t x = 24 + cos(angle) * 16;
-            uint8_t y = 40 + sin(angle) * 16;
-            display->fillCircle(x, y, 3, SH110X_WHITE);
-        } 
-        else if (dist > 0 && dist <= 4) {
-            // Trail dots visible with normal size
-            float angle = 2 * PI * i / 8;
-            uint8_t x = 24 + cos(angle) * 16;
-            uint8_t y = 40 + sin(angle) * 16;
-            display->fillCircle(x, y, 1, SH110X_WHITE);
-        }
-        // else hidden (do nothing)
-    }
-    frame = (++frame) % 32;
-}
-
-void Screen::displayUploadingProgress(const uint8_t perc, uint16_t &cursor){
-    printScrollHorizontalTextInRestrictedArea((String(perc) + "%").c_str(), SCREEN_WIDTH/2, SCREEN_WIDTH, 16+CHAR_HEIGHT, cursor);
-    display->drawRoundRect(SCREEN_WIDTH/2, SCREEN_HEIGHT/2+CHAR_HEIGHT, SCREEN_WIDTH/2, 8, 3, SH110X_WHITE);
-    display->fillRoundRect(SCREEN_WIDTH/2, SCREEN_HEIGHT/2+CHAR_HEIGHT, SCREEN_WIDTH/2*perc/100, 8, 3, SH110X_WHITE);
-}
-
-void Screen::displayProgrammingProgress(uint8_t &frame, const bool programming, const uint8_t perc){
+void Screen::displayProgrammingAnimation(uint8_t &frame, const bool programming){
     display->fillRect(0 ,16, SCREEN_WIDTH, SCREEN_HEIGHT-16, SH110X_BLACK);
     // Top-left corner of 28x32 image
-    int lx = 100;
-    int ty = 18;
+    uint8_t lx = 100;
+    uint8_t ty = 18;
 
     // Chip body (rounded rectangle centered in 32x32)
     display->drawRoundRect(lx + 3, ty + 3, 22, 22, 3, SH110X_WHITE);
@@ -529,10 +400,6 @@ void Screen::displayProgrammingProgress(uint8_t &frame, const bool programming, 
         uint8_t dotIndex = programming ? (frame + i) % 9 : (9 + (8 - ((frame + i) % 9))) % 9;
         display->fillCircle(32 + dotIndex * 8, 28, (i == 2) ? 2 : 1, SH110X_WHITE);
     }
-    // progress bar
-    display->fillRoundRect(32, 40, SCREEN_WIDTH-64, 8, 3, SH110X_BLACK);
-    display->drawRoundRect(32, 40, SCREEN_WIDTH-64, 8, 3, SH110X_WHITE);
-    display->fillRoundRect(32, 40, uint16_t(SCREEN_WIDTH-64)*perc/100, 8, 3, SH110X_WHITE);
 }
 
 void Screen::displayWiFi(uint8_t &frame){
@@ -555,34 +422,6 @@ void Screen::displayWiFi(uint8_t &frame){
     frame = (frame + 1) % 57;
 }
 
-void Screen::drawCheckmark(uint8_t x, uint8_t y){
-    display->drawLine(x - 6, y + 2, x - 2, y + 6, SH110X_BLACK);
-    display->drawLine(x - 2, y + 6, x + 6, y - 2, SH110X_BLACK);
-}
-
-void Screen::displayUpload(uint8_t &frame){
-    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
-    // Position file so it's centered at (24,40)
-    const uint8_t fileX = 24 - (28 / 2); // 10
-    const uint8_t fileY = 40 - (36 / 2); // 22
-
-    // Draw file outline with folded corner
-    display->drawRoundRect(fileX, fileY, 28, 36, 3, SH110X_WHITE);
-    display->drawRoundRect(fileX + 28-8, fileY, 8, 8, 1, SH110X_WHITE);
-    display->fillRect(fileX + 28-8+1, fileY, 7, 7, SH110X_BLACK);
-    display->drawLine(fileX + 28-8+1, fileY, fileX + 28-1, fileY+6, SH110X_WHITE);
-
-    // Animate arrow inside file (move up/down)
-    uint8_t arrowMinY = fileY + 8;
-    uint8_t arrowMaxY = fileY + 36 - 24;
-    uint8_t arrowY = arrowMinY + (arrowMaxY - arrowMinY) * (sin(frame * 0.5 + PI/2) + 1) / 2;
-    uint8_t arrowX = fileX + 28 / 2;
-    display->drawLine(arrowX, arrowY, arrowX, arrowY + 14, SH110X_WHITE);
-    display->drawLine(arrowX, arrowY + 14, arrowX - 3, arrowY + 9, SH110X_WHITE);
-    display->drawLine(arrowX, arrowY + 14, arrowX + 3, arrowY + 9, SH110X_WHITE);
-    display->drawFastHLine(arrowX - 8, fileY + 36-8, 17, SH110X_WHITE);
-    frame++;  
-}
 
 void Screen::displayPlugInUSB(uint8_t &frame){
     display->clearDisplay();
@@ -668,8 +507,290 @@ void Screen::displayUnPlugSD(uint8_t &frame){
   }
 }
 
+void Screen::displayUpload(uint8_t &frame){
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
+    // Position file so it's centered at (24,40)
+    const uint8_t fileX = 24 - (28 / 2); // 10
+    const uint8_t fileY = 40 - (36 / 2); // 22
 
-void Screen::displayChargingStandby(const bool show_next_bar){
+    // Draw file outline with folded corner
+    display->drawRoundRect(fileX, fileY, 28, 36, 3, SH110X_WHITE);
+    display->drawRoundRect(fileX + 28-8, fileY, 8, 8, 1, SH110X_WHITE);
+    display->fillRect(fileX + 28-8+1, fileY, 7, 7, SH110X_BLACK);
+    display->drawLine(fileX + 28-8+1, fileY, fileX + 28-1, fileY+6, SH110X_WHITE);
+
+    // Animate arrow inside file (move up/down)
+    uint8_t arrowMinY = fileY + 8;
+    uint8_t arrowMaxY = fileY + 36 - 24;
+    uint8_t arrowY = arrowMinY + (arrowMaxY - arrowMinY) * (sin(frame * 0.5 + PI/2) + 1) / 2;
+    uint8_t arrowX = fileX + 28 / 2;
+    display->drawLine(arrowX, arrowY, arrowX, arrowY + 14, SH110X_WHITE);
+    display->drawLine(arrowX, arrowY + 14, arrowX - 3, arrowY + 9, SH110X_WHITE);
+    display->drawLine(arrowX, arrowY + 14, arrowX + 3, arrowY + 9, SH110X_WHITE);
+    display->drawFastHLine(arrowX - 8, fileY + 36-8, 17, SH110X_WHITE);
+    frame++;  
+}
+
+
+void Screen::displayLoading(uint8_t &frame){
+    display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
+    for (uint8_t i = 0; i < 8; i++) {
+        // Calculate distance from current dot 'i' to 'frame' (active dot) in circular manner
+        uint8_t dist = (frame/4 - i + 8) % 8;
+        if (dist == 0) {
+            // Active big dot
+            float angle = 2 * PI * i / 8;
+            uint8_t x = 24 + cos(angle) * 16;
+            uint8_t y = 40 + sin(angle) * 16;
+            display->fillCircle(x, y, 3, SH110X_WHITE);
+        } 
+        else if (dist > 0 && dist <= 4) {
+            // Trail dots visible with normal size
+            float angle = 2 * PI * i / 8;
+            uint8_t x = 24 + cos(angle) * 16;
+            uint8_t y = 40 + sin(angle) * 16;
+            display->fillCircle(x, y, 1, SH110X_WHITE);
+        }
+        // else hidden (do nothing)
+    }
+    frame = (++frame) % 32;
+}
+
+
+void Screen::displayAlert(const char* text, uint16_t &cursor){
+   const int16_t left_x = 8;
+    const int16_t right_x = SCREEN_WIDTH - 8;
+    int16_t needed_height = occupiedHeight(text, right_x - left_x);
+    static int16_t top_y = (SCREEN_HEIGHT - needed_height)/2;
+    static int16_t bottom_y = SCREEN_HEIGHT - top_y;
+    display->fillRoundRect(left_x-4, top_y-8, right_x - left_x+8, bottom_y - top_y+16, 10, SH110X_BLACK);
+    printScrollVerticalTextInRestrictedArea(text, left_x, right_x, top_y-1, bottom_y+1, cursor);
+    display->drawRoundRect(left_x-4, top_y-8, right_x - left_x+8, bottom_y - top_y+16, 10, SH110X_WHITE);
+    display->drawRoundRect(left_x-3, top_y-7, right_x - left_x+6, bottom_y - top_y+14, 8, SH110X_WHITE);
+    display->drawRoundRect(left_x-2, top_y-6, right_x - left_x+4, bottom_y - top_y+12, 6, SH110X_WHITE);
+}
+
+void Screen::displayClock(uint8_t &frame, uint8_t prog_clk_100KHz){
+    display->fillRect(0, 16, SCREEN_WIDTH, 16, SH110X_BLACK);
+    const uint8_t barY = 16;
+    const uint8_t barHeight = 16;
+    const uint8_t topY = barY + 2;
+    const uint8_t botY = barY + barHeight - 2;
+
+    prog_clk_100KHz = constrain(prog_clk_100KHz, MIN_CLOCK_100KHZ, MAX_CLOCK_100KHZ);
+    uint8_t pulseW = MAX_CLOCK_100KHZ - prog_clk_100KHz;  // pulse width in pixels
+    uint8_t cycleW = 2 * pulseW;
+
+    uint8_t phase = frame % cycleW;
+
+    // Draw full waveform in the bar width
+    for (uint8_t x = 0; x < SCREEN_WIDTH; x++) {
+        // Position within the wave cycle, shifted by phase (animation)
+        uint8_t posInCycle = (x + phase) % cycleW;
+        if (posInCycle == 0) {
+            // Rising edge vertical line
+            display->drawLine(x, botY, x, topY, SH110X_WHITE);
+        }
+        else if (posInCycle == pulseW) {
+            // Falling edge vertical line
+            display->drawLine(x, topY, x, botY, SH110X_WHITE);
+        }
+        // Draw horizontal high pulse
+        if (posInCycle > 0 && posInCycle < pulseW) {
+            display->drawPixel(x, topY, SH110X_WHITE);
+        }
+        // Draw horizontal low pulse
+        else if (posInCycle > pulseW && posInCycle < cycleW) {
+            display->drawPixel(x, botY, SH110X_WHITE);
+        }
+    }
+    frame ++;
+}
+
+void Screen::drawStatusBar(){
+    display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
+    // battery icon (left most)
+    display->drawRoundRect(0 ,2, 20, 12, 1, SH110X_WHITE);
+    display->fillRect(20, 4, 2, 8, SH110X_WHITE);
+    display->fillRect(1, 3, 18*battery_level/100, 10, SH110X_WHITE);
+    if (battery_level>0){
+        u8g2.setCursor(24+PRINT_OFFSET_X, PRINT_OFFSET_Y);
+        u8g2.print(String(battery_level)+"%");
+    } else {
+        // crossbar
+        display->drawLine(1, 3, 19, 13, SH110X_WHITE);
+        display->drawLine(19, 3, 1, 13, SH110X_WHITE);
+    }
+    uint8_t start_draw_x = SCREEN_WIDTH-16;
+    // WiFi mode icon
+    if (wifi_mode){
+        display->drawBitmap(start_draw_x, 0, wifi_icon, 16, 16, SH110X_WHITE);
+        start_draw_x -= 16;
+    } else {
+        // debug icon
+        if (engineer_mode){
+            // Outer circle
+            display->drawCircle(start_draw_x + 8, 7, 7, SH110X_WHITE);
+            // Draw the dot of the "i"
+            display->drawPixel(start_draw_x + 8, 7 - 3, SH110X_WHITE);
+            // Draw the stem of the "i"
+            display->drawFastVLine(start_draw_x + 8, 7 - 1, 4, SH110X_WHITE);
+            start_draw_x -= 16;
+        }
+    }
+    // plug status
+    if (usb_connected){
+        display->drawBitmap(start_draw_x, 0, plug_status_icon, 16, 16, SH110X_WHITE);
+        start_draw_x -= 16;
+    }
+    //  charging status 
+    if (charging){
+        display->drawBitmap(start_draw_x, 0, charging_status_icon, 16, 16, SH110X_WHITE);
+        start_draw_x -= 16;
+    }   
+    // sd card
+    if (ext_card_plug){
+        // height: 13px, width: 10px
+        drawStorage(true, start_draw_x, 0);
+        switch (ext_card_status){
+            case SDStatus::SUCCESS: // check mark
+                display->drawLine(start_draw_x + 2, 9, start_draw_x+4, 11, SH110X_WHITE);
+                display->drawLine(start_draw_x + 4, 11, start_draw_x+8, 7, SH110X_WHITE); 
+            break;
+
+            case SDStatus::MOUNT_FAIL:  // exclamation
+                display->drawFastVLine(start_draw_x + 5, 6, 4, SH110X_WHITE);
+                display->drawPixel(start_draw_x + 5, 11, SH110X_WHITE);
+            break;
+
+            case SDStatus::NO_CARD:     // X
+                display->drawLine(start_draw_x + 3, 11, start_draw_x+7, 7, SH110X_WHITE);
+                display->drawLine(start_draw_x + 3, 7, start_draw_x+7, 11, SH110X_WHITE);
+            break;
+
+            default:    // ...
+                display->drawPixel(start_draw_x + 3, 9, SH110X_WHITE);
+                display->drawPixel(start_draw_x + 5, 9, SH110X_WHITE);
+                display->drawPixel(start_draw_x + 7, 9, SH110X_WHITE);
+        }
+    }
+    display->drawFastHLine(0, 15, SCREEN_WIDTH, SH110X_WHITE);
+}
+
+void Screen::drawProgressBar(const uint8_t left_x, const uint8_t top_y, const uint8_t width, const uint8_t height, const uint8_t perc){
+    display->fillRoundRect(left_x, top_y, width, height, 3, SH110X_BLACK);
+    display->drawRoundRect(left_x, top_y, width, height, 3, SH110X_WHITE);
+    display->fillRoundRect(left_x, top_y, uint16_t(width)*perc/100, height, 3, SH110X_WHITE);
+}
+
+void Screen::drawStorage(bool on_ext_storage, uint8_t lx, uint8_t ty){
+    display->fillRect(lx, ty, 16, 16, SH110X_BLACK);
+    if (on_ext_storage){
+        // Rounded SD card shell (12x14 inside 16x16 area)
+        display->drawRoundRect(lx, ty, 12, 14, 2, SH110X_WHITE);
+        // Diagonal top-right cut
+        display->fillRect(lx + 8, ty, 4, 4, SH110X_BLACK);
+        display->drawLine(lx + 8, ty, lx + 11, ty + 3, SH110X_WHITE);
+        // Contact pins
+        for (uint8_t i=0; i<4; i++){
+            display->drawFastVLine(lx + 2 +2*i, ty + 3, 2, SH110X_WHITE);  // pin
+        }
+    } else {
+        // Chip body (rounded rectangle centered in 16x16)
+        display->drawRoundRect(lx + 2, ty + 2, 11, 11, 2, SH110X_WHITE);
+        for (uint8_t i = 0; i < 3; i++) {
+            // Left pins
+            display->drawPixel(lx + 1, ty + 5 + i * 2, SH110X_WHITE);
+            // Right pins
+            display->drawPixel(lx + 13, ty + 5 + i * 2, SH110X_WHITE);
+            // Top pins
+            display->drawPixel(lx + 5 + i * 2, ty + 1, SH110X_WHITE);
+            // Bottom pins
+            display->drawPixel(lx + 5 + i * 2, ty + 13, SH110X_WHITE);
+        }
+        // Filled rectangle at center inside the chip body
+        display->fillRect(lx + 5, ty + 5, 5, 5, SH110X_WHITE);
+    }
+}
+
+void Screen::drawSettingsFrame(const uint8_t cur_item, const uint8_t max_item){
+    for (uint8_t i =0 ;i < 32; i++){
+        display->drawFastHLine(i*SCREEN_WIDTH/32-1, 15, 2, SH110X_WHITE);
+    }
+    display->drawFastHLine(SCREEN_WIDTH*cur_item/max_item, 15, SCREEN_WIDTH/max_item, SH110X_WHITE); 
+    
+}
+
+void Screen::drawCheckmark(uint8_t x, uint8_t y){
+    display->drawLine(x - 6, y + 2, x - 2, y + 6, SH110X_BLACK);
+    display->drawLine(x - 2, y + 6, x + 6, y - 2, SH110X_BLACK);
+}
+
+void Screen::drawPinLayout(protocolType protocol){
+    ProtocolPinLayout layout = prog_protocol_layouts[static_cast<uint8_t>(protocol)];
+    // Top-left corner of 28x32 image
+    uint8_t lx = (SCREEN_WIDTH/2-28)/2;
+    uint8_t ty = 16;
+    // splitter
+    display->drawFastVLine(SCREEN_WIDTH/2, 16, SCREEN_HEIGHT-16, SH110X_WHITE);
+    if (screen_flipped){
+        lx += SCREEN_WIDTH/2;
+        // Draw wires
+        const int spacing = (SCREEN_HEIGHT - INTERFACE_PIN_COUNT * 3) / (INTERFACE_PIN_COUNT - 1);
+        for (uint8_t i = 0; i < INTERFACE_PIN_COUNT; i++) {
+            uint8_t y = 1 + i * (3 + spacing);
+            display->drawFastHLine(1, y-1, 2, SH110X_WHITE);
+            display->drawPixel(0, y, SH110X_WHITE);
+            display->drawFastHLine(1, y+1, 2, SH110X_WHITE);
+            display->drawFastHLine(2, y, 7, SH110X_WHITE);
+        }
+        // Pin labels
+        const uint8_t label_spacing = (SCREEN_HEIGHT - 17) / layout.pinCount;
+        for (uint8_t i = 0; i < layout.pinCount; i++) {
+            uint8_t y = 17 + label_spacing / 2 + (layout.pinCount - 1 - layout.pinSelected[i]) * label_spacing;
+            // Print label on right side
+            display->setCursor(31, y - 4);
+            display->print(layout.pinLabels[layout.pinSelected[i]]);
+            display->drawLine(9, 1 + (INTERFACE_PIN_COUNT - 1 - layout.pinSelected[i]) * (3 + spacing), 23, y, SH110X_WHITE);
+        }
+    } else {
+        // Draw wires
+        const int spacing = (SCREEN_HEIGHT - INTERFACE_PIN_COUNT*3)/(INTERFACE_PIN_COUNT - 1);
+        for (uint8_t i = 0; i < INTERFACE_PIN_COUNT; i++) {
+            uint8_t y = 1 + i*(3+spacing);
+            // Arrowhead pointing right
+            display->drawLine(SCREEN_WIDTH - 3, y - 1, SCREEN_WIDTH - 1, y, SH110X_WHITE);
+            display->drawLine(SCREEN_WIDTH - 3, y + 1, SCREEN_WIDTH - 1, y, SH110X_WHITE);
+            display->drawFastHLine(SCREEN_WIDTH - 9, y, 7, SH110X_WHITE);  // long wire
+        }
+        // Pin labels
+        const uint8_t label_spacing = (SCREEN_HEIGHT-17) / layout.pinCount;
+        for (uint8_t i = 0; i < layout.pinCount; i++){
+            // Print pin label
+            uint8_t y = 17 + label_spacing / 2 + layout.pinSelected[i] * label_spacing;
+            display->setCursor(SCREEN_WIDTH/2+2, y-4);
+            display->print(layout.pinLabels[layout.pinSelected[i]]);
+            display->drawLine(SCREEN_WIDTH - 32, y, SCREEN_WIDTH-9, 1 + layout.pinSelected[i]*(3+spacing), SH110X_WHITE);  // long wire
+        }
+    }
+    // Chip body (rounded rectangle centered in 32x32)
+    display->drawRoundRect(lx + 3, ty + 3, 22, 22, 3, SH110X_WHITE);
+    // Left pins
+    for (uint8_t i = 0; i < 6; i++) {
+        // Left pins (horizontal lines going right)
+        display->drawFastHLine(lx, ty + 6 + i * 3, 2, SH110X_WHITE);
+        // Right pins (horizontal lines going left)
+        display->drawFastHLine(lx + 26, ty + 6 + i * 3, 2, SH110X_WHITE);
+        // Top pins (vertical lines going down)
+        display->drawFastVLine(lx + 6 + i * 3, ty, 2, SH110X_WHITE);
+        // Bottom pins (horizontal lines going right)
+        display->drawFastVLine(lx + 6 + i * 3, ty + 26, 2, SH110X_WHITE);
+    }
+    // Filled rectangle at center inside the chip body
+    display->fillRect(lx + 10, ty + 10, 8, 8, SH110X_WHITE);
+}
+
+void Screen::drawChargingStandby(const bool show_next_bar){
     display->clearDisplay();
     display->drawRoundRect(0, 0, 114, SCREEN_HEIGHT, 4, SH110X_WHITE);
     display->fillRoundRect(114, SCREEN_HEIGHT/2 - 14, 3, 28, 1, SH110X_WHITE);
@@ -692,15 +813,27 @@ void Screen::displayChargingStandby(const bool show_next_bar){
     }
 }
 
-void Screen::displayAlert(const char* text, uint16_t &cursor){
-   const int16_t left_x = 8;
-    const int16_t right_x = SCREEN_WIDTH - 8;
-    int16_t needed_height = occupiedHeight(text, right_x - left_x);
-    static int16_t top_y = (SCREEN_HEIGHT - needed_height)/2;
-    static int16_t bottom_y = SCREEN_HEIGHT - top_y;
-    display->fillRoundRect(left_x-4, top_y-8, right_x - left_x+8, bottom_y - top_y+16, 10, SH110X_BLACK);
-    printScrollVerticalTextInRestrictedArea(text, left_x, right_x, top_y-1, bottom_y+1, cursor);
-    display->drawRoundRect(left_x-4, top_y-8, right_x - left_x+8, bottom_y - top_y+16, 10, SH110X_WHITE);
-    display->drawRoundRect(left_x-3, top_y-7, right_x - left_x+6, bottom_y - top_y+14, 8, SH110X_WHITE);
-    display->drawRoundRect(left_x-2, top_y-6, right_x - left_x+4, bottom_y - top_y+12, 6, SH110X_WHITE);
+void Screen::drawSlider(float value, const float minValue, const float maxValue){
+    const uint8_t thumbRadius = 4;
+    const uint8_t sliderX = 2;
+    const uint8_t sliderWidth = SCREEN_WIDTH - 2*sliderX;
+    const uint8_t barHeight = 4;
+    const uint8_t barY = 32 + (16 - barHeight) / 2;
+    value = constrain(value, minValue, maxValue);
+    float range = maxValue - minValue;
+    float adjustedValue = value - minValue;
+    display->fillRect(0, 32, SCREEN_WIDTH, 16, SH110X_BLACK);
+    display->drawRoundRect(sliderX, barY, sliderWidth, barHeight, 2, SH110X_WHITE);
+    uint8_t trackWidth = sliderWidth - 2 * thumbRadius;
+    uint8_t thumbX = sliderX + thumbRadius + (uint16_t)((adjustedValue * trackWidth) / range);
+    uint8_t centerY = barY + barHeight / 2;
+    uint8_t fillWidth = thumbX - sliderX;
+    if (fillWidth > 2) display->fillRoundRect(sliderX, barY, fillWidth, barHeight, 2, SH110X_WHITE);
+    display->fillCircle(thumbX, centerY, thumbRadius, SH110X_BLACK);
+    display->drawCircle(thumbX, centerY, thumbRadius, SH110X_WHITE);
+}
+
+void Screen::drawLightning(){
+    display->fillRect((SCREEN_WIDTH-18)/2, 16, 18, 18, SH110X_BLACK);
+    display->drawBitmap((SCREEN_WIDTH-18)/2, 16, charge_lightning, 18, 18, SH110X_WHITE);
 }

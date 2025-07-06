@@ -181,7 +181,7 @@ function fetchInitialData() {
             const response = JSON.parse(xhr.responseText);
             const paramMap = {
                 engr: { type: 'checkbox' }, ProgVolt: {type: 'select'}, 
-                CusVolt: { suffix: 'V'}, UPDIClk: { suffix: 'KHz'},
+                CusVolt: { suffix: 'V'}, ProgClk: { suffix: '00KHz'},
                 LEDBrgt: { suffix: '%' }, ScnBrgt: { suffix: '%' },
                 SlpTmr: { suffix: 'm' }, AutoProg: { suffix: 'ms' },
                 Vol: { suffix: '%' }
@@ -810,7 +810,7 @@ function updateSlider(element, min, max, unit) {
     const originalValue = currentParamValues[elementId] ?? 0;
     const sliderNames = {
         CusVolt: 'Custom Voltage',
-        UPDIClk: 'UPDI Clock',
+        ProgClk: 'Programming Clock',
         LEDBrgt: 'LED Brightness',
         ScnBrgt: 'Screen Brightness',
         SlpTmr: 'Sleep Tiner',
@@ -996,7 +996,7 @@ let usedExt = 0;
 let totalExt = 0;
 let currentParamValues = {
     CusVolt: 1.2,
-    UPDIClk: 900,
+    ProgClk: 1,
     LEDBrgt: 0,
     ScnBrgt: 0,
     SlpTmr: 0,
