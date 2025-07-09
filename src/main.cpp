@@ -423,7 +423,7 @@ void screen_task(void *arg){
                 }
                 switch (static_cast<protocolType>(prog_protocol)){
                   case protocolType::UPDI:
-                    screen->drawSlider(prog_clk_100KHz, MIN_CLOCK_100KHZ, MAX_CLOCK_100KHZ);
+                    screen->drawSlider(prog_clk_100KHz, MIN_CLOCK_UPDI, MAX_CLOCK_UPDI);
                     break;
                 }
                 break;
@@ -431,7 +431,12 @@ void screen_task(void *arg){
             case settingsWindow::VOLTAGE:
                 screen->drawLightning();
                 screen->drawSlider(prog_volt, MIN_PROG_VOLTAGE, MAX_PROG_VOLTAGE);
-                screen->printScrollHorizontalTextInRestrictedArea((String(prog_volt, 2) + "V").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                if (prog_volt_idx < sizeof(presetVolt)/sizeof(presetVolt[0])){
+                  screen->printScrollHorizontalTextInRestrictedArea((String(prog_volt, 2) + "V").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                } else {
+                  screen->printScrollHorizontalTextInRestrictedArea((String(prog_volt, 2) + "V (custom)").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
+                }
+                
                 break;
           }
           screen->drawSettingsFrame(static_cast<uint8_t>(settings_screen), static_cast<uint8_t>(settingsWindow::ENUM_MAX));
@@ -980,7 +985,7 @@ void endProgCb(void *button_handle, void *usr_data){
                 // guard the clock
                 switch (static_cast<protocolType>(prog_protocol)){
                   case protocolType::UPDI:
-                    if (prog_clk_100KHz > 9) prog_clk_100KHz = 9;
+                    if (prog_clk_100KHz > MAX_CLOCK_UPDI) prog_clk_100KHz = MAX_CLOCK_UPDI;
                   break;
 
                   default:
@@ -990,10 +995,9 @@ void endProgCb(void *button_handle, void *usr_data){
 
               case settingsWindow::CLOCK:
                 prog_clk_100KHz++;
-                if (prog_clk_100KHz > MAX_CLOCK_100KHZ) prog_clk_100KHz = MIN_CLOCK_100KHZ;
                 switch (static_cast<protocolType>(prog_protocol)){
                   case protocolType::UPDI:
-                    if (prog_clk_100KHz > 9) prog_clk_100KHz = MIN_CLOCK_100KHZ;
+                    if (prog_clk_100KHz > MAX_CLOCK_UPDI) prog_clk_100KHz = MIN_CLOCK_UPDI;
                   break;
 
                   default:
@@ -1002,7 +1006,12 @@ void endProgCb(void *button_handle, void *usr_data){
               break;
 
               case settingsWindow::VOLTAGE:
-                prog_volt_idx = (prog_volt_idx + 1) % (sizeof(presetVolt)+1);
+                prog_volt_idx = (prog_volt_idx + 1) % (sizeof(presetVolt)/sizeof(presetVolt[0])+1);
+                if (prog_volt_idx < sizeof(presetVolt)/sizeof(presetVolt[0])){
+                  prog_volt = presetVolt[prog_volt_idx];
+                } else {
+                  prog_volt = cusVolt;
+                }
               break;
             }            
           } else {
@@ -1186,7 +1195,7 @@ void setup() {
     sleepTimer = xTimerCreate("Sleep Timer", pdMS_TO_TICKS(60000*sleep_timer), pdFALSE, (void *) 0, sleepTimerCallback);  
   }
   chargeStatusTimer = xTimerCreate("Charge Timer", pdMS_TO_TICKS(CHARGE_STATUS_TIMER_PERIOD_MS), pdFALSE, (void *) 0, chargeStatusCallback);  
-  longPressTimer = xTimerCreate("Btn Timer", pdMS_TO_TICKS(LONG_PRESS_TIMER_MS), pdFALSE, (void *) 0, longPressCallback);  
+  longPressTimer = xTimerCreate("Btn Timer", pdMS_TO_TICKS(LONG_PRESS_TIMER_MS), pdTRUE, (void *) 0, longPressCallback);  
   autoProgTimer = xTimerCreate("Auto Prog Timer", pdMS_TO_TICKS(auto_prog_delay_ms), pdFALSE, (void *) 0, autoProgTimerCallback);
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);

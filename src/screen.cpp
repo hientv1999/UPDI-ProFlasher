@@ -398,8 +398,9 @@ void Screen::displayProgrammingAnimation(uint8_t &frame, const bool programming)
     }
     for (int i = 0; i < 3; i++) {
         uint8_t dotIndex = programming ? (frame + i) % 9 : (9 + (8 - ((frame + i) % 9))) % 9;
-        display->fillCircle(32 + dotIndex * 8, 28, (i == 2) ? 2 : 1, SH110X_WHITE);
+        display->fillCircle(32 + dotIndex * 8, 32, (i == 2) ? 2 : 1, SH110X_WHITE);
     }
+    frame = (++frame) % 18;
 }
 
 void Screen::displayWiFi(uint8_t &frame){
@@ -730,7 +731,7 @@ void Screen::drawPinLayout(protocolType protocol){
     ProtocolPinLayout layout = prog_protocol_layouts[static_cast<uint8_t>(protocol)];
     // Top-left corner of 28x32 image
     uint8_t lx = (SCREEN_WIDTH/2-28)/2;
-    uint8_t ty = 16;
+    uint8_t ty = 20;
     // splitter
     display->drawFastVLine(SCREEN_WIDTH/2, 16, SCREEN_HEIGHT-16, SH110X_WHITE);
     if (screen_flipped){

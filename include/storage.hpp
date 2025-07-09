@@ -50,7 +50,7 @@ class Storage {
             engineer_mode = preferences.getBool(ENGINEER_MODE, DEFAULT_ENGR_MODE);
             prog_mode = preferences.getChar(PROG_MODE, DEFAULT_PROG_MODE);
             prog_protocol = preferences.getChar(PROG_PROTOCOL, DEFAULT_PROG_PROTOCOL);
-            prog_clk_100KHz = preferences.getInt(PROG_CLK, DEFAULT_PROG_CLK);
+            prog_clk_100KHz = preferences.getChar(PROG_CLK, DEFAULT_PROG_CLK);
             prog_volt_idx = preferences.getChar(PROG_VOLT_SELECT, DEFAULT_PROG_VOLT_SELECT);
             cusVolt = preferences.getFloat(CUS_VOLT, DEFAULT_CUS_VOLT);
             if (prog_volt_idx < sizeof(presetVolt)/sizeof(presetVolt[0])){
@@ -73,7 +73,7 @@ class Storage {
             LOGF("Engineer Mode: %d\n", engineer_mode);
             LOGF("Prog Mode: %d\n", prog_mode);
             LOGF("Prog Protocol: %d\n", prog_protocol);
-            LOGF("Programming Clock Factor: %d\n", prog_clk_100KHz);
+            LOGF("Programming Clock: %d00KHz\n", prog_clk_100KHz);
             LOGF("Prog Volt: %.2fV\n", prog_volt);
             LOGF("Custom Volt: %.2fV\n", cusVolt);
            

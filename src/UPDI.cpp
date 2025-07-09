@@ -43,6 +43,24 @@ DeviceConfiguration g_device_configs[] = {
     {0x8000, 32 * 1024, 128, 256, 64},
     {0x4000, 48 * 1024, 128, 256, 64}};
 
+bool chipNameMatches(const char *canonicalName, const char *fullName) {
+    size_t lenCan = strlen(canonicalName);
+    if (lenCan == 0) return false;
+    // Scan fullName for a matching substring
+    for (const char *p = fullName; *p; p++) {
+        size_t i = 0;
+        while (i < lenCan &&
+               p[i] &&
+               tolower((unsigned char)p[i]) == tolower((unsigned char)canonicalName[i])) {
+            i++;
+        }
+        if (i == lenCan) {
+            return true;  // full match found
+        }
+    }
+    return false;
+}
+
 int UPDI::updi_serial_read_wait() {
     uint32_t timeout = millis() + 250;
     int b = -1;
@@ -465,7 +483,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::MISMATCHED_SIGNATURE);
     prog_perc = 12;
     LOG(" - Checking signature...");
-    if (strcmp(fw->chipName, g_updi.device->longname) == 0) {
+    if (!chipNameMatches(fw->chipName, g_updi.device->longname) && !chipNameMatches(g_updi.device->longname, fw->chipName)){
       LOGLN("Failed!");
       LOGF("This chip is %s. The firmware is for %s\n", g_updi.device->longname, fw->chipName);
       return UPDI_error::MISMATCHED_SIGNATURE;
@@ -821,7 +839,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         return UPDI_error::SIGNATURE_FAIL;
     }
     strcpy(fw->chipName, g_updi.device->longname);
-    if (!storage->writeChunkFirmwareFile(fw->fwName, CHIP_FILE, reinterpret_cast<uint8_t*>(g_updi.device->longname), strlen(g_updi.device->longname), fw->on_ext_storage)) return UPDI_error::SAVE_FAIL;
+    if (!storage->writeChunkFirmwareFile(fw->fwName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return UPDI_error::SAVE_FAIL;
     LOGLN("OK!");
     
     // read hex

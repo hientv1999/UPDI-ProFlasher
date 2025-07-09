@@ -19,13 +19,13 @@ char* settings_text[] = {
   "Firmware",
   "Mode",
   "Protocol",
-  "Programming Clock",
-  "Voltage Select"
+  "Clock",
+  "Voltage"
 };
 
 char* prog_mode_text[] = {
-  "Program",
-  "Dump"
+  "Dump",
+  "Program"
 };
 
 char* prog_protocol_text[]= {

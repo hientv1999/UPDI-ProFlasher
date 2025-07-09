@@ -372,13 +372,15 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         // UDPI Clock
         if (doc[PROG_CLK].is<int>()) {
             uint8_t num = doc[PROG_CLK];
-            if (num < MIN_CLOCK_100KHZ) num = MIN_CLOCK_100KHZ;
-            if (num > MAX_CLOCK_100KHZ) num = MAX_CLOCK_100KHZ;
             switch (static_cast<protocolType>(prog_protocol)){
-                case protocolType::UPDI:
-                    if (num > 9) num = 9;
+                  case protocolType::UPDI:
+                    if (num > MAX_CLOCK_UPDI) num = MAX_CLOCK_UPDI;
+                    if (num < MIN_CLOCK_UPDI) num = MIN_CLOCK_UPDI;
+                  break;
+
+                  default:
                     break;
-            }
+                }
             prog_clk_100KHz = num;
             storage->updateInt(PROG_CLK, prog_clk_100KHz);
             valid = true;

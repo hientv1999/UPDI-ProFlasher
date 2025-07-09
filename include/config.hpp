@@ -85,6 +85,9 @@
 #define MIN_CLOCK_100KHZ    1
 #define MAX_CLOCK_100KHZ    80
 
+#define MIN_CLOCK_UPDI      1
+#define MAX_CLOCK_UPDI      9
+
 #define MIN_PROG_VOLTAGE    1.2
 #define MAX_PROG_VOLTAGE    5.5
 
@@ -96,7 +99,7 @@ const float presetVolt[3] = {1.2, 3.3, 5.0};
 #define MAX_OPERATING_TEMPERATURE     60
 
 #define DEFAULT_ENGR_MODE             false
-#define DEFAULT_PROG_MODE             0
+#define DEFAULT_PROG_MODE             1
 #define DEFAULT_PROG_PROTOCOL         0
 #define DEFAULT_PROG_VOLT_SELECT      0
 #define DEFAULT_CUS_VOLT              3.3
@@ -207,7 +210,7 @@ typedef struct {
   size_t usrSize = 0;
   size_t fuseSize = 0;
   size_t lockSize = 0;
-  char chipName[MAX_CHIP_NAME+1] = "";
+  char chipName[MAX_CHIP_NAME] = "";
 } fw_detail;
 
 typedef struct {
