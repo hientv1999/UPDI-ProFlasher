@@ -74,7 +74,6 @@ void longPressCallback(TimerHandle_t xTimer){
           xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::SAVE_SETTINGS), eSetValueWithoutOverwrite);
           enter_settings = false;
           settings_screen = settingsWindow::FIRMWARE;
-          ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
         }
       }
     }
@@ -115,28 +114,15 @@ void programming_task(void *arg){
     last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
     ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   } else {
-    memset(&dump_fw, 0, sizeof(dump_fw));
-    uint8_t index = 0;
-    snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
-    while (!storage->isFirmwareNameUnique(dump_fw.fwName)) {
-        index++;
-        snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
-    }
-    dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
     prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
     last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-    if (last_programming_status){
-      ADD_SCREEN(screenWindow::BUSY);
-      storage->listFirmware(firmwareList, &firmwareCount);
-      for (uint8_t i=0; i<firmwareCount; i++){
-        storage->getFirmwareInfo(&firmwareList[i]);
-      }
-    } else {
-      storage->deleteFirmware(&dump_fw);
-    }
     ADD_SCREEN(screenWindow::FINISH_PROGRAM);
+    if (last_programming_status){
+      xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+    } else {
+      xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+    }
   }
-   
   
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
@@ -446,7 +432,7 @@ void screen_task(void *arg){
       }
       break;
 
-      case screenWindow::READY_TO_PROGRAM:
+      case screenWindow::HOME_SCREEN:
         xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::READY), eSetValueWithOverwrite);
         cursor1 = 0;
         cursor2 = 0;
@@ -454,22 +440,20 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->drawStatusBar();
           if (engineer_mode){
-            screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
-            screen->printScrollHorizontalTextInRestrictedArea(firmwareList[selected_fw_id].chipName , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
-            String detailUsage = "";
-            std::vector<String> usageParts;
-            if (firmwareList[selected_fw_id].hexSize > 0) usageParts.push_back("hex: " + formatWithColons(firmwareList[selected_fw_id].hexSize) + " B");
-            if (firmwareList[selected_fw_id].eepSize > 0) usageParts.push_back("eep: " + formatWithColons(firmwareList[selected_fw_id].eepSize) + " B");
-            if (firmwareList[selected_fw_id].usrSize > 0) usageParts.push_back("usr: " + formatWithColons(firmwareList[selected_fw_id].usrSize) + " B");
-            if (firmwareList[selected_fw_id].fuseSize > 0) usageParts.push_back("fuse: " + formatWithColons(firmwareList[selected_fw_id].fuseSize) + " B");
-            if (firmwareList[selected_fw_id].lockSize > 0) usageParts.push_back("lock: " + formatWithColons(firmwareList[selected_fw_id].lockSize) + " B");
-            for (size_t i = 0; i < usageParts.size(); ++i) {
-              if (i > 0) detailUsage += ", ";
-              detailUsage += usageParts[i];
+            if (prog_mode){
+              screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
+              screen->printScrollHorizontalTextInRestrictedArea(firmwareList[selected_fw_id].chipName , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
+              screen->drawStorage(firmwareList[selected_fw_id].on_ext_storage, SCREEN_WIDTH/2-8, SCREEN_HEIGHT-CHAR_HEIGHT);
+            } else {
+              screen->printScrollHorizontalTextInRestrictedArea(dump_fw.fwName , 0, SCREEN_WIDTH, 16+(CHAR_HEIGHT)/2, cursor1);
+              screen->printScrollHorizontalTextInRestrictedArea(prog_protocol_text[prog_protocol] , 0, SCREEN_WIDTH, 32+(CHAR_HEIGHT)/2, cursor2);
+              screen->drawStorage(dump_fw.on_ext_storage, SCREEN_WIDTH/2-8, SCREEN_HEIGHT-CHAR_HEIGHT);
             }
-            screen->printScrollHorizontalTextInRestrictedArea(detailUsage.c_str() , 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor3);
           } else {
-            screen->printScrollVerticalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            if (prog_mode){
+              screen->printScrollVerticalTextInRestrictedArea(selected_fw_name , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            }
+              screen->printScrollVerticalTextInRestrictedArea(dump_fw.fwName , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           }
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -491,7 +475,11 @@ void screen_task(void *arg){
           while(!get_next_screen()){
             screen->drawStatusBar();
             screen->displayProgrammingAnimation(frame, prog_mode);
-            screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name, 0, SCREEN_WIDTH, SCREEN_HEIGHT-CHAR_HEIGHT/2, cursor1);
+            if (prog_mode){
+              screen->printScrollHorizontalTextInRestrictedArea(selected_fw_name, 0, SCREEN_WIDTH, SCREEN_HEIGHT-CHAR_HEIGHT/2, cursor1);
+            } else {
+              screen->printScrollHorizontalTextInRestrictedArea(dump_fw.fwName, 0, SCREEN_WIDTH, SCREEN_HEIGHT-CHAR_HEIGHT/2, cursor1);
+            }
             screen->drawProgressBar(32, 40, SCREEN_WIDTH-64, 8, prog_perc);
             screen->refresh();
             vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -839,26 +827,30 @@ void getSelectedFirmware(){
     storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
   }
 }
+
 void storage_task(void *arg){
   LOGLN("start storage task");
   ELF_parser *elf = new ELF_parser(storage);
   prepareFirmwares(elf, firmwareList);
+  // prepare dump firmware
+  memset(&dump_fw, 0, sizeof(dump_fw));
+  for (uint8_t index = 0; index < MAX_FIRMWARE_COUNT; index++) {
+      snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
+      if (storage->isFirmwareNameUnique(dump_fw.fwName)){
+        if (firmwareCount == MAX_FIRMWARE_COUNT) snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index-1);    // we reach the limit, so have to overwrite the last file
+        break;
+      }
+  }
+  dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
   // load selected firmware data
   if (firmwareCount > 0){
     getSelectedFirmware();
     if (storage->isFirmwareExistAndDecoded(firmwareList[selected_fw_id])){
-      LOGF("\nOpening file %s\n", selected_fw_name);
-      LOGF("This firmware is for %s\n", firmwareList[selected_fw_id].chipName);
-      if (firmwareList[selected_fw_id].hexSize > 0) LOGF("Hex size: %d B\n", firmwareList[selected_fw_id].hexSize);
-      if (firmwareList[selected_fw_id].eepSize > 0) LOGF("Eep size: %d B\n", firmwareList[selected_fw_id].eepSize);
-      if (firmwareList[selected_fw_id].usrSize > 0) LOGF("Usr size: %d B\n", firmwareList[selected_fw_id].usrSize);
-      if (firmwareList[selected_fw_id].fuseSize > 0) LOGF("Fuse size: %d B\n", firmwareList[selected_fw_id].fuseSize);
-      if (firmwareList[selected_fw_id].lockSize > 0) LOGF("Lock size: %d B\n", firmwareList[selected_fw_id].lockSize);
-      device_ready = true;
+      prog_fw_exist = true;
     }
   }
 
-  if (!device_ready){
+  if (!prog_fw_exist && !prog_mode){
     wifi_mode = true;
   }
   while (current_screen == screenWindow::WELCOME){
@@ -875,7 +867,7 @@ void storage_task(void *arg){
   } else {
     // programmer mode
     LOGLN("ready to program");
-    ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+    ADD_SCREEN(screenWindow::HOME_SCREEN);
   }
   uint32_t storage_notify_value;
   for (;;){
@@ -883,19 +875,28 @@ void storage_task(void *arg){
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &storage_notify_value, portMAX_DELAY);
     allow_access_storage = false;
     screenWindow current_screen_holder = newest_screen;
+    ADD_SCREEN(screenWindow::BUSY);
     switch (static_cast<storageAction>(storage_notify_value)){
-      case storageAction::INIT_SD:       
-        ADD_SCREEN(screenWindow::BUSY);
+      case storageAction::INIT_SD:      
         ext_card_status =  storage->initSDcard(false);
         prepareFirmwares(elf, firmwareList);
+        // prepare dump firmware
+        memset(&dump_fw, 0, sizeof(dump_fw));
+        for (uint8_t index = 0; index < MAX_FIRMWARE_COUNT; index++) {
+            snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
+            if (storage->isFirmwareNameUnique(dump_fw.fwName)){
+              if (firmwareCount == MAX_FIRMWARE_COUNT) snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index-1);    // we reach the limit, so have to overwrite the last file
+              break;
+            }
+        }
+        dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
         ADD_SCREEN(current_screen_holder);
       break;
 
       case storageAction::DEINIT_SD:
-        ADD_SCREEN(screenWindow::BUSY);
         storage->deinitSDcard();
         storage->listFirmware(firmwareList, &firmwareCount);
-        if (firmwareCount == 0 && !wifi_mode){
+        if (prog_mode && firmwareCount == 0 && !wifi_mode){
           ESP.restart();  // restart to WiFi mode if there is no more firmware and in working mode
         }
         getSelectedFirmware();
@@ -903,7 +904,6 @@ void storage_task(void *arg){
       break;
 
       case storageAction::FORMAT_SD:
-        ADD_SCREEN(screenWindow::BUSY);
         storage->deinitSDcard();
         ext_card_status =  storage->initSDcard(true);
         storage->listFirmware(firmwareList, &firmwareCount);
@@ -913,7 +913,7 @@ void storage_task(void *arg){
 
       case storageAction::SAVE_SETTINGS:
         storage->updateString(SELECTED_FIRMWARE, selected_fw_name);
-        storage->updateBool(PROG_MODE, prog_mode);
+        storage->updateChar(PROG_MODE, prog_mode);
         storage->updateChar(PROG_PROTOCOL, prog_protocol);
         storage->updateChar(PROG_CLK, prog_clk_100KHz);
         storage->updateChar(PROG_VOLT_SELECT, prog_volt_idx);
@@ -922,11 +922,46 @@ void storage_task(void *arg){
         } else {
           prog_volt = cusVolt;
         }
+        if (!prog_mode){
+          // prepare dump firmware
+          memset(&dump_fw, 0, sizeof(dump_fw));
+          for (uint8_t index = 0; index < MAX_FIRMWARE_COUNT; index++) {
+              snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
+              if (storage->isFirmwareNameUnique(dump_fw.fwName)){
+                if (firmwareCount == MAX_FIRMWARE_COUNT) snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index-1);    // we reach the limit, so have to overwrite the last file
+                break;
+              }
+          }
+          dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
+        }
+        ADD_SCREEN(screenWindow::HOME_SCREEN);
+      break;
+
+      case storageAction::RELOAD_FW:
+        // reload firmware list
+        prepareFirmwares(elf, firmwareList);
+        // prepare dump firmware
+        memset(&dump_fw, 0, sizeof(dump_fw));
+        for (uint8_t index = 0; index < MAX_FIRMWARE_COUNT; index++) {
+            snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
+            if (storage->isFirmwareNameUnique(dump_fw.fwName)){
+              if (firmwareCount == MAX_FIRMWARE_COUNT) snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index-1);    // we reach the limit, so have to overwrite the last file
+              break;
+            }
+        }
+        dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
+        ADD_SCREEN(current_screen_holder);
+      break;
+
+      case storageAction::DELETE_DUMP:
+        storage->deleteFirmware(&dump_fw);
+        ADD_SCREEN(current_screen_holder);
       break;
 
       default:
         break;
     }
+    
   }
   vTaskDelete(NULL);
 }
@@ -1017,7 +1052,7 @@ void endProgCb(void *button_handle, void *usr_data){
           } else {
             if (!enter_prog){
               if (current_screen == screenWindow::FINISH_PROGRAM){
-                ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+                ADD_SCREEN(screenWindow::HOME_SCREEN);
               } else {
                 if (allow_access_storage){
                   // start programming
@@ -1057,7 +1092,7 @@ void endProgAutoCb(void *button_handle, void *usr_data){
   skip = true;
   if (!enter_prog){
     xTimerStop(autoProgTimer, 0);
-    ADD_SCREEN(screenWindow::READY_TO_PROGRAM);
+    ADD_SCREEN(screenWindow::HOME_SCREEN);
   }
 }
 void usbPlugCb(void *button_handle, void *usr_data){

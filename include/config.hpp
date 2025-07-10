@@ -138,7 +138,7 @@ enum class screenWindow {
     BUSY,
     PROCESSING_ELF,
     SETTINGS,
-    READY_TO_PROGRAM,
+    HOME_SCREEN,
     DETECTING_AUTO,
     NO_CONNECTION,
     PROGRAM,
@@ -187,8 +187,8 @@ enum class storageAction {
   DEINIT_SD,
   FORMAT_SD,
   SAVE_SETTINGS,
-  PREPARE_DUMP,
-  SAVE_DUMP,
+  RELOAD_FW,
+  DELETE_DUMP,
   ENUM_MAX
 };
 

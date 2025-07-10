@@ -298,16 +298,18 @@ void Screen::displayLineToRect(uint16_t &frame){
 
 void Screen::displayBusy(uint8_t &frame){
     display->clearDisplay();
+    const int cx = SCREEN_WIDTH / 2;
+    const int cy = SCREEN_HEIGHT / 2;
     for (int i = 0; i < 12; i++) {
-        if (i == frame % 12) continue;
+        if (i == frame) continue; // Skip the "moving" line to create spinner effect
         float angle = 2 * PI * i / 12;
-        int x1 =  SCREEN_WIDTH / 2 + cos(angle) * 8;
-        int y1 = SCREEN_HEIGHT / 2 + sin(angle) * 8;
-        int x2 =  SCREEN_WIDTH / 2 + cos(angle) * (8 + 6);
-        int y2 = SCREEN_HEIGHT / 2 + sin(angle) * (8 + 6);
-        display->drawLine(x1, y1, x2, y2, SH110X_BLACK);
+        int x1 = cx + cos(angle) * 8;
+        int y1 = cy + sin(angle) * 8;
+        int x2 = cx + cos(angle) * 14;
+        int y2 = cy + sin(angle) * 14;
+        display->drawLine(x1, y1, x2, y2, SH110X_WHITE);
     }
-    frame = (++frame) % 12;
+    frame = (frame + 1) % 12; // Move to the next position
 }
 
 void Screen::displayProcessingELF(uint8_t &frame){
@@ -397,10 +399,10 @@ void Screen::displayProgrammingAnimation(uint8_t &frame, const bool programming)
         display->drawFastVLine(lx + 4*i + 3, ty + 3, 4, SH110X_WHITE);  // pin
     }
     for (int i = 0; i < 3; i++) {
-        uint8_t dotIndex = programming ? (frame + i) % 9 : (9 + (8 - ((frame + i) % 9))) % 9;
+        uint8_t dotIndex = programming ? ((frame >> 1) + i) % 9 : (9 + (8 - (((frame >> 1) + i) % 9))) % 9;
         display->fillCircle(32 + dotIndex * 8, 32, (i == 2) ? 2 : 1, SH110X_WHITE);
     }
-    frame = (++frame) % 18;
+    frame = (++frame) % 36;
 }
 
 void Screen::displayWiFi(uint8_t &frame){
