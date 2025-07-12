@@ -37,26 +37,29 @@
 #define FUSE_FILE               "fuse.bin"
 #define LOCKBIT_FILE            "lock.bin"
 #define PROG_BTN          0
-#define UPDI_EN           2
-// #define EN_5V             4
-#define CS                5
-#define SHAKE_INT         12
-#define PROG_AUTO         13
-#define BATT_FULL         14
-#define LED_DATA          15
-#define BUZZER            16
+#define LED_DATA          2
+#define BUZZER            4
+#define UPDI_EN           5
+#define DO                12
+#define DI                13
+#define SCK               14
+#define CS                15
+#define SHAKE_INT         16
 #define ACC_INT           17
-#define SCK               18
-#define DO                19
+#define SDA_SCREEN        18
+#define SCL_SCREEN        19
 #define RX_UDPI           21
 #define TX_UPDI           22
-#define DI                23      
-#define SDA_SCREEN        25
-#define USB_DETECT        27
+#define PROG_AUTO         23      
+#define IO25              25
+#define IO26              26    
+#define IO27              27
 #define EN_PERI           32
-#define SCL_SCREEN        33
-#define BATT_ADC          36
-#define CARD_DETECT       39
+#define VOUT_FB           33
+#define USB_DETECT        34
+#define BATT_FULL         35
+#define CARD_DETECT       36
+#define BATT_ADC          39
 
 #define SD_SPI_FREQ       40000000      
 #define INTERFACE_PIN_COUNT 7 
@@ -107,7 +110,7 @@ const float presetVolt[3] = {1.2, 3.3, 5.0};
 #define DEFAULT_BRIGHTNESS            50
 #define DEFAULT_SLEEP_TIMER           5
 #define DEFAULT_AUTO_PROG_DELAY       500
-#define DEFAULT_AUDIO_VOLUME          1
+#define DEFAULT_AUDIO_VOLUME          9
 
 #define ON_UPDI()  digitalWrite(UPDI_EN, HIGH)
 #define OFF_UPDI() digitalWrite(UPDI_EN, LOW)
