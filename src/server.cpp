@@ -34,7 +34,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     if (index == 0) {
         upload_perc = 0;
         bufferIdx = 0;
-        memset(updiBuffer, 0, UPDI_BUFFER_SIZE);
+        memset(updiBuffer, 0, BUFFER_SIZE);
         String storageType = request->header("X-Storage-Type");
         upload_fw.on_ext_storage = (storageType == "ext");
         file_size = request->contentLength();
@@ -100,7 +100,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        if (bufferIdx + len > UPDI_BUFFER_SIZE){
+        if (bufferIdx + len > BUFFER_SIZE){
             if (!storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
@@ -344,6 +344,41 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             valid = true;
         }
 
+        // Mode
+        if (doc[PROG_MODE].is<int>()) {
+            uint8_t num = doc[PROG_MODE];
+            if (num > 1) num = 0; // Only 0 and 1 are valid
+            prog_mode = num;
+            storage->updateChar(PROG_MODE, static_cast<char>(prog_mode));
+            valid = true;
+        }
+
+        // Protocol
+        if (doc[PROG_PROTOCOL].is<int>()) {
+            uint8_t num = doc[PROG_PROTOCOL];
+            if (num > static_cast<uint8_t>(protocolType::ENUM_MAX)) num = 0; // Only 0, 1, and 2 are valid
+            prog_protocol = num;
+            storage->updateChar(PROG_PROTOCOL, static_cast<char>(prog_protocol));
+            valid = true;
+        }
+
+        // UDPI Clock
+        if (doc[PROG_CLK].is<int>()) {
+            uint8_t num = doc[PROG_CLK];
+            switch (static_cast<protocolType>(prog_protocol)){
+                  case protocolType::UPDI:
+                    if (num > MAX_CLOCK_UPDI) num = MAX_CLOCK_UPDI;
+                    if (num < MIN_CLOCK_UPDI) num = MIN_CLOCK_UPDI;
+                  break;
+
+                  default:
+                    break;
+                }
+            prog_clk_100KHz = num;
+            storage->updateInt(PROG_CLK, prog_clk_100KHz);
+            valid = true;
+        }
+
         // Prog Volt select
         if (doc[PROG_VOLT_SELECT].is<int>()) {
             uint8_t num = doc[PROG_VOLT_SELECT];
@@ -366,23 +401,6 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             cusVolt = num;
             storage->updateFloat(CUS_VOLT, cusVolt);
             
-            valid = true;
-        }
-
-        // UDPI Clock
-        if (doc[PROG_CLK].is<int>()) {
-            uint8_t num = doc[PROG_CLK];
-            switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    if (num > MAX_CLOCK_UPDI) num = MAX_CLOCK_UPDI;
-                    if (num < MIN_CLOCK_UPDI) num = MIN_CLOCK_UPDI;
-                  break;
-
-                  default:
-                    break;
-                }
-            prog_clk_100KHz = num;
-            storage->updateInt(PROG_CLK, prog_clk_100KHz);
             valid = true;
         }
 
@@ -546,9 +564,11 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         doc["totalExt"] = totalExternal;
                     }
                     doc[ENGINEER_MODE] = engineer_mode;
+                    doc[PROG_MODE] = prog_mode;
+                    doc[PROG_PROTOCOL] = prog_protocol;
+                    doc[PROG_CLK] = prog_clk_100KHz;
                     doc[PROG_VOLT_SELECT] = prog_volt_idx;
                     doc[CUS_VOLT] = cusVolt;
-                    doc[PROG_CLK] = prog_clk_100KHz;
                     doc[LED_BRIGHTNESS] = led_brightness;
                     doc[SCREEN_BRIGHTNESS] = screen_brightness;
                     doc[SLEEP_TIMER] = sleep_timer;

@@ -5,7 +5,7 @@
 SPIClass spi = SPIClass(VSPI);
 
 
-byte updiBuffer[UPDI_BUFFER_SIZE];
+byte updiBuffer[BUFFER_SIZE];
 fw_detail firmwareList[MAX_FIRMWARE_COUNT];
 fw_detail dump_fw;
 uint8_t firmwareCount;
@@ -70,7 +70,7 @@ TaskHandle_t battery_taskTH;
 TaskHandle_t storage_taskTH;
 
 bool long_press = false;
-screenWindow current_screen = screenWindow::SLEEP;
+screenWindow current_screen = screenWindow::WELCOME;
 screenWindow newest_screen = screenWindow::SLEEP;
 alertType alert;
 
@@ -82,6 +82,6 @@ TimerHandle_t autoProgTimer;
 
 bool screen_flipped = false;
 bool accel_connection = false;
-
+bool pot_connection = false;
 
 #endif

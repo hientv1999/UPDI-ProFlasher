@@ -7,7 +7,7 @@
 #include <SPI.h>
 #include <SD.h>
 
-extern byte updiBuffer[UPDI_BUFFER_SIZE];
+extern byte updiBuffer[BUFFER_SIZE];
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
 extern bool engineer_mode, ext_card_plug;

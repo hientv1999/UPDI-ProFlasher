@@ -169,6 +169,24 @@ function selectFile(row){
     row.classList.add('selected');
 }
 
+function updateClkSliderOnProtocolChange() {
+    let new_min, new_max;
+    switch (currentParamValues['ProgProtocol']){
+        case 0:
+            new_min = 1;                
+            new_max = 9;
+        break;
+    }
+    if (currentParamValues['ProgClk'] < new_min) {
+        currentParamValues['ProgClk'] = new_min; // Reset to minimum if out of range
+    } else if (currentParamValues['ProgClk'] > new_max) {
+        currentParamValues['ProgClk'] = new_max; // Reset to maximum if out of range
+    }   
+    document.getElementById('ProgClkValue').textContent = currentParamValues['ProgClk'] + '00KHz';
+    document.getElementById('ProgClk').min = new_min;
+    document.getElementById('ProgClk').max = new_max;
+}
+
 function fetchInitialData() {
     pageBusy(true);
     uploadingBusy(true);
@@ -180,8 +198,9 @@ function fetchInitialData() {
         if (xhr.status === 200) {
             const response = JSON.parse(xhr.responseText);
             const paramMap = {
-                engr: { type: 'checkbox' }, ProgVolt: {type: 'select'}, 
-                CusVolt: { suffix: 'V'}, ProgClk: { suffix: '00KHz'},
+                engr: { type: 'checkbox' }, ProgMode: {type: 'select'},
+                ProgProtocol: {type: 'select'},  ProgClk: { suffix: '00KHz'},
+                ProgVolt: {type: 'select'}, CusVolt: { suffix: 'V'}, 
                 LEDBrgt: { suffix: '%' }, ScnBrgt: { suffix: '%' },
                 SlpTmr: { suffix: 'm' }, AutoProg: { suffix: 'ms' },
                 Vol: { suffix: '%' }
@@ -199,6 +218,8 @@ function fetchInitialData() {
                     }
                 }
             }
+            // special check for Operating Protocol
+            updateClkSliderOnProtocolChange();
             currentDeviceName = response.name;
             setDeviceName(response.name);
             updateUsageBar('Internal', response.usedInt, response.totalInt);
@@ -774,7 +795,9 @@ function updateSelect(element){
     const elementId = element.id;
     const originalState = currentParamValues[elementId]; // revert on failure
     const selectName = {
-        ProgVolt: 'Custom Voltage',
+        ProgMode: 'Mode',
+        ProgProtocol: 'Operating Protocol',
+        ProgVolt: 'Output Voltage',
     };
     const thisSelectName = selectName[elementId] || 'Unknown Select';
     pageBusy(true);
@@ -810,11 +833,11 @@ function updateSlider(element, min, max, unit) {
     const originalValue = currentParamValues[elementId] ?? 0;
     const sliderNames = {
         CusVolt: 'Custom Voltage',
-        ProgClk: 'Programming Clock',
+        ProgClk: 'Operating Clock',
         LEDBrgt: 'LED Brightness',
         ScnBrgt: 'Screen Brightness',
         SlpTmr: 'Sleep Tiner',
-        AutoProg: 'Auto Program Delay',
+        AutoProg: 'Auto Program Trigger Delay',
         Vol: "Audio Volume",
         // add more mappings if needed
     };
@@ -825,6 +848,10 @@ function updateSlider(element, min, max, unit) {
         element.value = originalValue;
         updateSliderLabel(elementId, originalValue, unit);
         return;
+    }
+    // special check for Operating Protocol
+    if (thisSliderName == 'Operating Protocol'){
+        updateClkSliderOnProtocolChange();
     }
     pageBusy(true);
     const xhr = new XMLHttpRequest();
@@ -995,16 +1022,20 @@ let extStorageStatus = 1;
 let usedExt = 0;
 let totalExt = 0;
 let currentParamValues = {
-    CusVolt: 1.2,
+    ProgMode: 0,
+    ProgProtocol: 0,
     ProgClk: 1,
+    ProgVolt: 0,
+    CusVolt: 1.2,
+    AutoProg: 0,
     LEDBrgt: 0,
     ScnBrgt: 0,
+    VolValue: 0,
     SlpTmr: 0,
-    AutoProg: 0,
     Vol: 0,
   // add other sliders here with their current values if needed
 };
-let currentDeviceName = "UPDI ProFlasher"; 
+let currentDeviceName = "Folax"; 
 
 let ext_storage_msg = [
     "Invalid external storage format",

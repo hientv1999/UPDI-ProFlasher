@@ -490,7 +490,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     }
     LOGLN("OK!");
     
-    if (g_updi.config->flash_pagesize > UPDI_BUFFER_SIZE || g_updi.config->eeprom_pagesize > UPDI_BUFFER_SIZE) return UPDI_error::PAGESIZE_TOO_BIG;
+    if (g_updi.config->flash_pagesize > BUFFER_SIZE || g_updi.config->eeprom_pagesize > BUFFER_SIZE) return UPDI_error::PAGESIZE_TOO_BIG;
     
     // chip erase
     prog_perc = 15;
@@ -511,7 +511,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
         prog_text_idx = static_cast<uint8_t>(UPDI_error::WRITE_HEX_FAIL);
         prog_perc = 20;
         pagesize = g_updi.config->flash_pagesize;
-        bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
+        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
         programmingSize = min(g_updi.config->flash_size, (uint32_t)fw->hexSize);
         updiDataPointer = 0;
         bufferSize = 0;
@@ -583,7 +583,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
         prog_text_idx = static_cast<uint8_t>(UPDI_error::WRITE_EEP_FAIL);
         prog_perc = 80;
         pagesize = g_updi.config->eeprom_pagesize;
-        bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
+        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
         programmingSize = min(g_updi.config->eeprom_size, (uint32_t)fw->eepSize);
         updiDataPointer = 0;
         bufferSize = 0;
@@ -654,7 +654,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
         prog_text_idx = static_cast<uint8_t>(UPDI_error::WRITE_USR_FAIL);
         prog_perc = 88;
         pagesize = g_updi.config->eeprom_pagesize;
-        bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
+        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
         programmingSize = min(g_updi.config->eeprom_pagesize, (uint32_t)fw->usrSize);       // userrow size = 1 EEPROM page
         updiDataPointer = 0;
         bufferSize = 0;
@@ -848,7 +848,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_perc = 20;
     pagesize = g_updi.config->flash_pagesize;
     maxReadSize = g_updi.config->flash_size;
-    bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
+    bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
     updiDataPointer = 0;
     bufferReadPointer = 0;
     while (updiDataPointer <maxReadSize) {
@@ -894,7 +894,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_perc = 60;
     pagesize = g_updi.config->eeprom_pagesize;
     maxReadSize = g_updi.config->eeprom_size;
-    bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
+    bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
     updiDataPointer = 0;
     bufferReadPointer = 0;
     while (updiDataPointer < maxReadSize) {
@@ -940,7 +940,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_perc = 90;
     pagesize = g_updi.config->eeprom_pagesize;
     maxReadSize = g_updi.config->eeprom_pagesize;
-    bufferChunkSize = (UPDI_BUFFER_SIZE / pagesize) * pagesize;
+    bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
     updiDataPointer = 0;
     bufferReadPointer = 0;
     while (updiDataPointer < maxReadSize) {

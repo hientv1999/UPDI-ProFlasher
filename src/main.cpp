@@ -5,6 +5,7 @@
 #include <HardwareSerial.h>
 #include <FastLED.h>
 #include "SparkFun_LIS2DH12.h"
+#include "MCP4017.hpp"
 #include "UPDI.h"
 #include "Button.h"
 #include "screen.hpp"
@@ -18,26 +19,15 @@
 
 CRGB leds[1];
 SPARKFUN_LIS2DH12 accel;
+MCP4017 pot(128, 50000);
 Storage* storage;
 
-String formatWithColons(uint32_t number) {
-  String formattedString = String(number); // Convert number to string
-  String result = "";
-  int length = formattedString.length();
-  int count = 0;
-
-  // Loop through the string in reverse
-  for (int i = length - 1; i >= 0; i--) {
-      result = formattedString[i] + result; // Append current character to result
-      count++;
-
-      // Add a colon every 3 digits, but not at the start
-      if (count % 3 == 0 && i != 0) {
-          result = "," + result; // Add colon
-      }
+float readVolt(uint8_t pin){
+  uint16_t adcReading = 0;
+  for (uint8_t i = 0; i < 10; i++) {
+      adcReading += analogRead(pin);
   }
-
-  return result;
+  return float(adcReading)/10/4096*3.3;
 }
 
 void sleepTimerCallback(TimerHandle_t xTimer){
@@ -100,8 +90,22 @@ void serverEvent(ServerEvent event){
 }
 
 void programming_task(void *arg){
+  if (!allow_access_storage || !pot_connection) vTaskDelete(NULL);
   enter_prog = true;
-  ON_UPDI();
+  DISABLE_VOUT();
+  if (readVolt(VOUT_FB)*2 < 1.0){
+    LOGLN("Activate Vout");
+    if (!pot.setResistance(68000/(prog_volt/0.5-1))) vTaskDelete(NULL);
+    float meas_prog_volt = readVolt(VOUT_FB)*2;
+    if (abs(meas_prog_volt - prog_volt) < 0.1){
+      ENABLE_VOUT();
+      LOGF("Vout set to %.2fV\n", meas_prog_volt);
+    } else {
+      LOGF("Vout set to %.2fV, but read %.2fV\n", prog_volt, meas_prog_volt);
+      vTaskDelete(NULL);
+    }
+  }
+  
   vTaskDelay(pdMS_TO_TICKS(100));
   LOGLN("start programming task");
   xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
@@ -131,18 +135,13 @@ void programming_task(void *arg){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::FAILED), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
   }
-  // OFF_UPDI();
+  DISABLE_VOUT();
   enter_prog = false;
   vTaskDelete(NULL);
 }
 
 void update_batt(){
-  int adcReading = 0;
-  for (int i = 0; i < 10; i++) {
-      adcReading += analogRead(BATT_ADC);
-  }
-  batt_voltage = 0.1 * (adcReading / 10.0 * 3.3 / 4095 * 15.1 / 10) + (1-0.1)*batt_voltage;
-  
+  batt_voltage = 0.1 * (readVolt(BATT_ADC) * 1.51) + (1-0.1)*batt_voltage;
   const float* levels = charging ? battLevelsCharging : battLevels;
   int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
   for (int i = 0; i < levelsCount; i++) {
@@ -794,7 +793,6 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
       strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);   
       change_detected = true;
     } else {
-      ADD_SCREEN(screenWindow::BUSY);
       if (!storage->isFirmwareExistAndDecoded(firmwareList[i])){
         LOGF("Firmware %s data corrupted\n", firmwareList[i].fwName);
         storage->deleteFirmware(&firmwareList[i]);
@@ -830,6 +828,7 @@ void getSelectedFirmware(){
 
 void storage_task(void *arg){
   LOGLN("start storage task");
+  ADD_SCREEN(screenWindow::BUSY);
   ELF_parser *elf = new ELF_parser(storage);
   prepareFirmwares(elf, firmwareList);
   // prepare dump firmware
@@ -853,6 +852,7 @@ void storage_task(void *arg){
   if (!prog_fw_exist && !prog_mode){
     wifi_mode = true;
   }
+  
   while (current_screen == screenWindow::WELCOME){
     vTaskDelay(pdMS_TO_TICKS(50));
   }
@@ -968,7 +968,7 @@ void storage_task(void *arg){
 
 void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen != screenWindow::WELCOME){
-    if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog && allow_access_storage){
+    if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
       // start programming
       xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
     } 
@@ -1054,10 +1054,8 @@ void endProgCb(void *button_handle, void *usr_data){
               if (current_screen == screenWindow::FINISH_PROGRAM){
                 ADD_SCREEN(screenWindow::HOME_SCREEN);
               } else {
-                if (allow_access_storage){
-                  // start programming
-                  xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
-                }
+                // start programming
+                xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
               }
             } 
           }
@@ -1209,7 +1207,7 @@ void tiltCb(void *button_handle, void *usr_data){
 void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
   Serial.begin(115200);
-  pinMode(UPDI_EN, OUTPUT);
+  pinMode(VOUT_EN, OUTPUT);
   pinMode(EN_PERI, OUTPUT);
   pinMode(BUZZER, OUTPUT);
   pinMode(BATT_FULL, INPUT);
@@ -1219,7 +1217,6 @@ void setup() {
   pinMode(CARD_DETECT, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT);
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
-  ON_UPDI();
   LOGLN("--------------");
   ext_card_plug = (digitalRead(CARD_DETECT) == LOW);
   ext_card_status = SDStatus::NO_CARD;
@@ -1235,7 +1232,6 @@ void setup() {
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);
   screenQueue = xQueueCreate(10, sizeof(screenWindow));
-   
   Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
   // start gyro
   accel_connection = accel.begin();
@@ -1261,7 +1257,13 @@ void setup() {
   } else {
     LOGLN("Accelerator failed to init");
   }
-  
+  // start potentiometer
+  pot_connection = pot.begin();
+  if (pot_connection){
+    LOGLN("Potentiometer initialized");
+  } else {
+    LOGLN("Potentiometer failed to init");
+  }
   esp_sleep_wakeup_cause_t  wakeup_reason = esp_sleep_get_wakeup_cause();
   device_standby = false;
   usb_connected = (digitalRead(USB_DETECT) == HIGH);
@@ -1269,11 +1271,7 @@ void setup() {
   if (!charging){
     battery_level = 100;
   }
-  int adcReading = 0;
-  for (int i = 0; i < 10; i++) {
-      adcReading += analogRead(BATT_ADC);
-  }
-  batt_voltage = adcReading / 10.0 * 3.3 / 4095 * 15.1 / 10;
+  batt_voltage = readVolt(BATT_ADC) * 15.1;
   update_batt();// get first batt level
   if (!charging && battery_level <= 0){
     sleepTimerCallback(NULL);
@@ -1333,9 +1331,10 @@ void setup() {
   xTaskCreate(battery_task, "battery_task", 2304, NULL, 2, &battery_taskTH);
 
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over
-  xTaskCreate(storage_task, "storage_task", 4096, NULL, 2, &storage_taskTH);
   wifi_mode = false;
   skip = false;
+  xTaskCreate(storage_task, "storage_task", 4096, NULL, 2, &storage_taskTH);
+  
   vTaskDelete(NULL);
 }
 

@@ -7,7 +7,7 @@
 
 #define FW_VERSION        "1.0.1"
 
-#define DEVICE_NAME_DEFAULT     "UPDI-ProFlasher"
+#define DEVICE_NAME_DEFAULT     "UPDI Programmer"
 
 #define WIFI_PASS               "Fun@Bailey123"
 #define WIFI_CHANNEL            1
@@ -39,7 +39,7 @@
 #define PROG_BTN          0
 #define LED_DATA          2
 #define BUZZER            4
-#define UPDI_EN           5
+#define VOUT_EN           5
 #define DO                12
 #define DI                13
 #define SCK               14
@@ -70,7 +70,7 @@
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
 
-#define UPDI_BUFFER_SIZE    16384     // bigger may work but introduce instability to website on ESP32-WROOM
+#define BUFFER_SIZE    16384     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len
@@ -96,13 +96,13 @@
 
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
-const float presetVolt[3] = {1.2, 3.3, 5.0};
+const float presetVolt[3] = {1.8, 3.3, 5.0};
 #define TEMPERATURE_OFFSET            15
 #define MAX_PROGRAMMABLE_TEMPERATURE  50
 #define MAX_OPERATING_TEMPERATURE     60
 
 #define DEFAULT_ENGR_MODE             false
-#define DEFAULT_PROG_MODE             1
+#define DEFAULT_PROG_MODE             0
 #define DEFAULT_PROG_PROTOCOL         0
 #define DEFAULT_PROG_VOLT_SELECT      0
 #define DEFAULT_CUS_VOLT              3.3
@@ -112,13 +112,9 @@ const float presetVolt[3] = {1.2, 3.3, 5.0};
 #define DEFAULT_AUTO_PROG_DELAY       500
 #define DEFAULT_AUDIO_VOLUME          9
 
-#define ON_UPDI()  digitalWrite(UPDI_EN, HIGH)
-#define OFF_UPDI() digitalWrite(UPDI_EN, LOW)
-#define POWER_CYCLE()  do { \
-  OFF_UPDI(); \
-  delay(100); \
-  ON_UPDI(); \
-} while(0)
+#define ENABLE_VOUT()  digitalWrite(VOUT_EN, HIGH)
+#define DISABLE_VOUT() digitalWrite(VOUT_EN, LOW)
+
 
 
 enum class SDStatus {
@@ -238,7 +234,7 @@ const ProtocolPinLayout prog_protocol_layouts[] = {
     LOGLN(static_cast<int>(window)); \
     screenWindow event = (window); \
     newest_screen = (window); \
-    xQueueSend(screenQueue, &event, portMAX_DELAY); \
+    xQueueSend(screenQueue, &event, 0); \
   } \
 } while (0)
 

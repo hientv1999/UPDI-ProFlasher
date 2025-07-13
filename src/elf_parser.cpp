@@ -70,7 +70,7 @@ bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const c
 
             while (read_amount > 0) {
                 esp_task_wdt_reset();
-                uint32_t read_chunk = min(static_cast<uint32_t>(UPDI_BUFFER_SIZE), read_amount);
+                uint32_t read_chunk = min(static_cast<uint32_t>(BUFFER_SIZE), read_amount);
 
                 if (!storage->readFileBuffer(currentFolderName, currentElfFileName,
                     read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer),

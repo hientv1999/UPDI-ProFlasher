@@ -302,7 +302,7 @@ bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_
         return false;
     }
 
-    if (readAmount > UPDI_BUFFER_SIZE) {
+    if (readAmount > BUFFER_SIZE) {
         LOGLN("Read amount is too big!");
         file.close();
         return false;

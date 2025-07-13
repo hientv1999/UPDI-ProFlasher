@@ -24,7 +24,7 @@ extern uint8_t process_perc, upload_perc;
 extern SDStatus ext_card_status;
 extern QueueHandle_t screenQueue;
 extern screenWindow newest_screen;
-extern uint8_t updiBuffer[UPDI_BUFFER_SIZE];
+extern uint8_t updiBuffer[BUFFER_SIZE];
 extern TimerHandle_t sleepTimer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern char localIP[MAX_IP_LEN+1];

@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>UPDI ProFlasher</title>
+    <title>Folax</title>
     <link rel="icon" href="favicon.png" type="image/x-icon">
 
     <script>
@@ -20,8 +20,8 @@
 <body style="visibility: hidden;">
 
   <header style="position: sticky; top: 0; z-index: 1000; display: flex; justify-content: space-between; align-items: center; padding: 10px">
-    <img src="logo.svg" alt="Sure Grip Controls's Logo" style="height:50px; margin-right:20px">
-    <h1 id="page-title" style="margin: 0;">UPDI ProFlasher</h1>
+    <img src="logo.svg" alt="Sure Grip Controls's Logo" style="height:35px; margin-right:20px">
+    <h1 id="page-title" style="margin: 0;">Folax</h1>
 </header>
 
   <nav style="position: sticky; top: 70px; z-index: 999">
@@ -147,16 +147,48 @@
       <span class="slider round"></span>
     </label>
 
-    <!-- Programming Voltage Dropdown menu -->
+    <!-- Mode Dropdown menu -->
     <h3>
-      Programming Voltage
-      <span class="info-icon" tabindex="0" data-tooltip="Auto Detect raises voltage until programmable">ℹ</span>
+      Mode
+      <span class="info-icon" tabindex="0" data-tooltip="Operating Mode">ℹ</span>
+    </h3>
+    <select id="ProgMode" onchange="updateSelect(this)">
+      <option value="0">Program</option>
+      <option value="1">Dump</option>
+    </select>
+
+    <!-- Protocol Dropdown menu -->
+    <h3>
+      Operating Protocol
+      <span class="info-icon" tabindex="0" data-tooltip="Programming/Dumping Protocol">ℹ</span>
+    </h3>
+    <select id="ProgProtocol" onchange="updateSelect(this)">
+      <option value="0">UPDI</option>
+      <!-- <option value="1">UART(ESP32)</option>
+      <option value="2">SWD(STM32)</option>
+      <option value="3">SWD(NRF52)</option> -->
+    </select>
+
+    <!-- Operating Clock Control Slider -->
+    <h3>
+      Operating Clock
+      <span class="info-icon" tabindex="0" data-tooltip="Set the programming/dumping clock">ℹ</span>
+    </h3>
+    <div class="slider-container">
+        <input type="range" min="1" max="80" step="1" value="1" class="slider-range" id="ProgClk" onchange="updateSlider(this, 1, 80, '00KHz')">
+        <span class="slider-value" id="ProgClkValue">100KHz</span>
+    </div>
+
+    <!-- Output Voltage Dropdown menu -->
+    <h3>
+      Output Voltage
+      <span class="info-icon" tabindex="0" data-tooltip="Auto disable if programmed device is externally powered">ℹ</span>
     </h3>
     <select id="ProgVolt" onchange="updateSelect(this)">
-      <option value="1">1.8V</option>
-      <option value="2">3.3V</option>
-      <option value="3">5.0V</option>
-      <option value="4">Custom</option>
+      <option value="0">1.8V</option>
+      <option value="1">3.3V</option>
+      <option value="2">5.0V</option>
+      <option value="3">Custom</option>
     </select>
 
     <!-- Custom Voltage Control Slider -->
@@ -169,19 +201,9 @@
         <span class="slider-value" id="CusVoltValue">1.2V</span>
     </div>
 
-    <!-- UPDI Clock Control Slider -->
+    <!-- Auto Program Trigger Delay Control Slider -->
     <h3>
-      UPDI Clock
-      <span class="info-icon" tabindex="0" data-tooltip="Set the UPDI programming clock">ℹ</span>
-    </h3>
-    <div class="slider-container">
-        <input type="range" min="1" max="80" step="1" value="1" class="slider-range" id="ProgClk" onchange="updateSlider(this, 1, 80, '00KHz')">
-        <span class="slider-value" id="UPDIClkValue">100KHz</span>
-    </div>
-
-    <!-- Auto Program Delay Control Slider -->
-    <h3>
-      Auto Program Delay
+      Auto Program Trigger Delay
       <span class="info-icon" tabindex="0" data-tooltip="Delay in ms before triggering auto programming">ℹ</span>
     </h3>
     <div class="slider-container">
@@ -233,7 +255,7 @@
       Device Name
       <span class="info-icon" tabindex="0" data-tooltip="Changes the device and WiFi names">ℹ</span>
     </h3>
-    <input type="text" id="deviceName" placeholder="Enter device name" value="UPDI ProFlasher"
+    <input type="text" id="deviceName" placeholder="Enter device name" value="Folax"
        onkeypress="if(event.key==='Enter'){ updateDeviceName(this.value); }"
        onblur="updateDeviceName(this.value)">
 
