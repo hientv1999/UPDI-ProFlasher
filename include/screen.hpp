@@ -12,6 +12,7 @@
 #define OLED_ADDR 0x3C  
 #define CHAR_HEIGHT 16
 
+extern SemaphoreHandle_t wireSemaphore;
 extern bool screen_flipped, wifi_mode, engineer_mode, usb_connected, charging, ext_card_plug;
 extern SDStatus ext_card_status;
 extern int8_t battery_level;

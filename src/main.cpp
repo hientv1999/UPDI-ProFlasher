@@ -27,7 +27,8 @@ float readVolt(uint8_t pin){
   for (uint8_t i = 0; i < 10; i++) {
       adcReading += analogRead(pin);
   }
-  return float(adcReading)/10/4096*3.3;
+
+  return ADC_CALIBRATE(float(adcReading)/10/4096*3.3);
 }
 
 void sleepTimerCallback(TimerHandle_t xTimer){
@@ -90,44 +91,76 @@ void serverEvent(ServerEvent event){
 }
 
 void programming_task(void *arg){
-  if (!allow_access_storage || !pot_connection) vTaskDelete(NULL);
-  enter_prog = true;
-  DISABLE_VOUT();
-  if (readVolt(VOUT_FB)*2 < 1.0){
-    LOGLN("Activate Vout");
-    if (!pot.setResistance(68000/(prog_volt/0.5-1))) vTaskDelete(NULL);
-    float meas_prog_volt = readVolt(VOUT_FB)*2;
-    if (abs(meas_prog_volt - prog_volt) < 0.1){
-      ENABLE_VOUT();
-      LOGF("Vout set to %.2fV\n", meas_prog_volt);
-    } else {
-      LOGF("Vout set to %.2fV, but read %.2fV\n", prog_volt, meas_prog_volt);
-      vTaskDelete(NULL);
-    }
-  }
-  
-  vTaskDelay(pdMS_TO_TICKS(100));
   LOGLN("start programming task");
-  xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
-  Serial2.setPins(RX_UDPI, TX_UPDI);
-  UPDI updi(&Serial2, prog_clk_100KHz*100000, storage);
-  
-  ADD_SCREEN(screenWindow::PROGRAM);
-  if (prog_mode){
-    prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
-    last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-    ADD_SCREEN(screenWindow::FINISH_PROGRAM);
-  } else {
-    prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
-    last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-    ADD_SCREEN(screenWindow::FINISH_PROGRAM);
-    if (last_programming_status){
-      xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+  enter_prog = true;
+  last_programming_status = false;
+  if (allow_access_storage){
+    bool power_good = false;
+    float meas_prog_volt = VOUT(readVolt(VOUT_FB));
+    if (meas_prog_volt < prog_volt*0.9){ // tolerance +/-10%
+      LOGLN("use onboard supply");
+      ENABLE_VOUT();
+      uint8_t pot_steps = pot.getStep(R_POT(prog_volt));
+      xSemaphoreTake(wireSemaphore, portMAX_DELAY);
+      pot_connection = pot.setResistance(pot_steps);
+      xSemaphoreGive(wireSemaphore);
+      meas_prog_volt = VOUT(readVolt(VOUT_FB));
+      float volt_error = meas_prog_volt - prog_volt;
+      float last_steps = pot_steps;
+      while (pot_connection){ // 50mV tolerance
+        vTaskDelay(pdMS_TO_TICKS(1));
+        if (volt_error > 0.0f){
+          pot_steps++ ;  // higher resistor decrease voltage
+        } else {
+          pot_steps-- ; // lower resistor increase voltage
+        }
+        xSemaphoreTake(wireSemaphore, portMAX_DELAY);
+        pot_connection = pot.setResistance(pot_steps);
+        xSemaphoreGive(wireSemaphore);
+        meas_prog_volt = VOUT(readVolt(VOUT_FB));
+        LOGF("Vout set to %.3fV, read as %.3fV\n", prog_volt, meas_prog_volt);
+        if (abs(meas_prog_volt - prog_volt) > volt_error){
+          pot_steps = last_steps;
+          break;
+        }
+        last_steps = pot_steps;
+        volt_error = meas_prog_volt - prog_volt;
+        
+      }
+      if (pot_connection){
+        xSemaphoreTake(wireSemaphore, portMAX_DELAY);
+        pot_connection = pot.setResistance(pot_steps);
+        xSemaphoreGive(wireSemaphore);
+        meas_prog_volt = VOUT(readVolt(VOUT_FB));
+        LOGF("Vout set to %.3fV, read as %.3fV\n", prog_volt, meas_prog_volt);
+        power_good = true;
+      }
     } else {
-      xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+      LOGF("Vout already at %.3fV\n", meas_prog_volt);
+      power_good = true;
     }
+    if (power_good){
+      LOGLN("start programming task");
+      xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
+      Serial2.setPins(RX_UDPI, TX_UPDI);
+      UPDI updi(&Serial2, prog_clk_100KHz*100000, storage);
+      ADD_SCREEN(screenWindow::PROGRAM);
+      if (prog_mode){
+        prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+        last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+      } else {
+        prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
+        last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+        if (last_programming_status){
+          xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+        } else {
+          xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+        }
+      }
+    }
+    DISABLE_VOUT();
   }
-  
+  ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   if (last_programming_status){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::SUCCESS), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::SUCCESS), eSetValueWithOverwrite);
@@ -135,13 +168,12 @@ void programming_task(void *arg){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::FAILED), eSetValueWithOverwrite);
     xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::FAIL), eSetValueWithOverwrite);
   }
-  DISABLE_VOUT();
   enter_prog = false;
   vTaskDelete(NULL);
 }
 
 void update_batt(){
-  batt_voltage = 0.1 * (readVolt(BATT_ADC) * 1.51) + (1-0.1)*batt_voltage;
+  batt_voltage = 0.1 * VBAT(readVolt(BATT_ADC)) + (1-0.1)*batt_voltage;
   const float* levels = charging ? battLevelsCharging : battLevels;
   int levelsCount = sizeof(battLevels) / sizeof(battLevels[0]);
   for (int i = 0; i < levelsCount; i++) {
@@ -185,10 +217,12 @@ void screen_task(void *arg){
     switch (current_screen){   
       case screenWindow::WELCOME:
         screen->setOrientation(screen_flipped);
+        screen->refresh();
         long_frame = SCREEN_WIDTH/2;
         xTaskNotify(audio_taskTH, static_cast<uint32_t>(audioSFX::STARTUP), eSetValueWithOverwrite);
         while (long_frame > 0){
           screen->displayPointToLine(long_frame);
+          screen->refresh();
           long_frame -= 4;
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -196,6 +230,7 @@ void screen_task(void *arg){
           screen->clearDisplay();
           screen->printScrollVerticalTextInRestrictedArea(deviceName, 0, SCREEN_WIDTH, 0, SCREEN_HEIGHT, cursor1);
           screen->displayLineToRect(long_frame);
+          screen->refresh();
           long_frame += 4;
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -333,6 +368,7 @@ void screen_task(void *arg){
 
       case screenWindow::UPDATE_ORIENTATION:
         screen->setOrientation(screen_flipped);
+        screen->refresh();
         while(!get_next_screen()){
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -489,7 +525,11 @@ void screen_task(void *arg){
         // wait until next screen
         while(!get_next_screen()){
           screen->drawStatusBar();
-          screen->printScrollVerticalTextInRestrictedArea(error_updi_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          if (pot_connection){
+            screen->printScrollVerticalTextInRestrictedArea(error_updi_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          } else {
+            screen->printScrollVerticalTextInRestrictedArea("Power Supply Failed" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+          }          
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
@@ -572,19 +612,20 @@ void screen_task(void *arg){
         while (frame > 0){
           screen->printScrollHorizontalTextInRestrictedArea("Goodbye", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
           screen->displayLineToRect(frame);
+          screen->refresh();
           frame -= 4;
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         while (frame < SCREEN_WIDTH/2){
           screen->printScrollHorizontalTextInRestrictedArea("Goodbye", 0, SCREEN_WIDTH, SCREEN_HEIGHT/2, cursor1);
           screen->displayPointToLine(frame);
+          screen->refresh();
           frame += 4;
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
         }
         screen->clearDisplay();
         screen->turnOffScreen();
         xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::OFF), eSetValueWithOverwrite);
-        if (accel_connection) accel.setDataRate(LIS2DH12_POWER_DOWN);
         digitalWrite(EN_PERI, LOW);
         esp_sleep_enable_ext0_wakeup(static_cast<gpio_num_t>(PROG_BTN), LOW);
         if (usb_connected){
@@ -624,7 +665,9 @@ void battery_task(void *arg){
     }
     // check temp
     if (accel_connection){
+      xSemaphoreTake(wireSemaphore, portMAX_DELAY);
       device_temperature = accel.getTemperature() + TEMPERATURE_OFFSET;
+      xSemaphoreGive(wireSemaphore);
       LOGF("Temperature: %.2fC\n", device_temperature);
       if (device_temperature >= MAX_OPERATING_TEMPERATURE){
         alert = alertType::CRITICAL_TEMPERATURE;
@@ -866,7 +909,7 @@ void storage_task(void *arg){
     ADD_SCREEN(screenWindow::WIFI_UNCONNECTED);
   } else {
     // programmer mode
-    LOGLN("ready to program");
+    LOGLN("ready to go");
     ADD_SCREEN(screenWindow::HOME_SCREEN);
   }
   uint32_t storage_notify_value;
@@ -1177,7 +1220,9 @@ void sdcardUnplugcb(void *button_handle, void *usr_data){
 void tiltCb(void *button_handle, void *usr_data){
   if (accel_connection){
     LOGLN("tilt detect");
+    xSemaphoreTakeFromISR(wireSemaphore, NULL);
     int16_t rawY = accel.getRawY();
+    xSemaphoreGiveFromISR(wireSemaphore, NULL);
     // LOGLN(rawY);
     bool trigger_flip = false;
     if (rawY > 6000){
@@ -1217,6 +1262,7 @@ void setup() {
   pinMode(CARD_DETECT, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT);
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
+  DISABLE_VOUT(); // disable VOUT
   LOGLN("--------------");
   ext_card_plug = (digitalRead(CARD_DETECT) == LOW);
   ext_card_status = SDStatus::NO_CARD;
@@ -1232,7 +1278,9 @@ void setup() {
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);
   screenQueue = xQueueCreate(10, sizeof(screenWindow));
-  Wire.begin(SDA_SCREEN, SCL_SCREEN, 400000ul);
+  wireSemaphore = xSemaphoreCreateMutex();
+  Wire.begin(SDA_SCREEN, SCL_SCREEN, 100000ul);
+  Wire.setTimeOut(10);
   // start gyro
   accel_connection = accel.begin();
   if (accel_connection){
@@ -1271,7 +1319,7 @@ void setup() {
   if (!charging){
     battery_level = 100;
   }
-  batt_voltage = readVolt(BATT_ADC) * 15.1;
+  batt_voltage = VBAT(readVolt(BATT_ADC));
   update_batt();// get first batt level
   if (!charging && battery_level <= 0){
     sleepTimerCallback(NULL);

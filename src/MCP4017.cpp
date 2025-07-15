@@ -6,9 +6,13 @@ bool MCP4017::begin() {
     return (Wire.endTransmission() == 0);
 }
 
-bool MCP4017::setResistance(double Rout){
-    if (Rout < WIPEROHMS) Rout = WIPEROHMS; // prevent negative resistance
-	uint8_t steps = (int)((_maxSteps * (Rout - WIPEROHMS)) / _maxOhm);
+uint8_t MCP4017::getStep(float Rout) {
+	if (Rout < WIPEROHMS) Rout = WIPEROHMS; // prevent negative resistance
+	if (Rout > _maxOhm) Rout = _maxOhm; // prevent over resistance
+	return (int)((_maxSteps * (Rout - WIPEROHMS)) / _maxOhm);
+}
+
+bool MCP4017::setResistance(uint8_t steps){
 	Wire.beginTransmission(MCP4017ADDRESS);
 	Wire.write(steps);
 	return (Wire.endTransmission() == 0);

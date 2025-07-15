@@ -96,7 +96,6 @@ void Screen::setOrientation(const bool flipped){
     } else {
         display->setRotation(0);
     }
-    display->display();
 }
 
 
@@ -105,7 +104,9 @@ void Screen::clearDisplay(){
 }
 
 void Screen::refresh(){
+    xSemaphoreTake(wireSemaphore, portMAX_DELAY);
     display->display();
+    xSemaphoreGive(wireSemaphore);
 }
 
 void Screen::setContrast(const uint8_t val){
@@ -114,10 +115,12 @@ void Screen::setContrast(const uint8_t val){
 
 
 void Screen::turnOffScreen(){
+    xSemaphoreTake(wireSemaphore, portMAX_DELAY);
     Wire.beginTransmission(0x3C);
     Wire.write(0x00);
     Wire.write(SH110X_DISPLAYOFF);
     Wire.endTransmission();
+    xSemaphoreGive(wireSemaphore);
 }
 
 String Screen::formatNumberWithCommas(uint32_t number){
@@ -286,14 +289,13 @@ void Screen::printScrollVerticalTextInRestrictedArea(const char* text, const int
 void Screen::displayPointToLine(uint16_t &frame){
     display->clearDisplay();
     display->drawRoundRect(frame,SCREEN_HEIGHT/2-1, (SCREEN_WIDTH/2-frame)*2, 3, 5, SH110X_WHITE);
-    display->display();
 }
 
 void Screen::displayLineToRect(uint16_t &frame){
     display->fillRect(0, 0, SCREEN_WIDTH, SCREEN_HEIGHT/2-frame, SH110X_BLACK);
     display->fillRect(0, SCREEN_HEIGHT/2+frame+1, SCREEN_WIDTH, SCREEN_HEIGHT/2-frame, SH110X_BLACK);
     display->drawRoundRect(-1, SCREEN_HEIGHT/2-1-frame, SCREEN_WIDTH+2, 3+frame*2, 5, SH110X_WHITE);
-    display->display();
+    
 }
 
 void Screen::displayBusy(uint8_t &frame){

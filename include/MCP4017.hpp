@@ -17,7 +17,8 @@ class MCP4017 {
         }
 
         bool begin();
-        bool setResistance(double Rout);
+        uint8_t getStep(float Rout);
+        bool setResistance(uint8_t steps);
         
  
 

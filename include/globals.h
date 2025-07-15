@@ -69,6 +69,8 @@ TaskHandle_t audio_taskTH;
 TaskHandle_t battery_taskTH;
 TaskHandle_t storage_taskTH;
 
+SemaphoreHandle_t wireSemaphore = NULL;
+
 bool long_press = false;
 screenWindow current_screen = screenWindow::WELCOME;
 screenWindow newest_screen = screenWindow::SLEEP;

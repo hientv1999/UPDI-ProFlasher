@@ -64,6 +64,11 @@
 #define SD_SPI_FREQ       40000000      
 #define INTERFACE_PIN_COUNT 7 
 
+#define ADC_CALIBRATE(x) ((x)*0.9993 + 0.1297)
+#define VBAT(x) ((x)*1.51) 
+#define VOUT(x) ((x)*2.0)
+#define R_POT(volt) (68000/((volt)/0.5-1))
+
 #define SCREEN_REFRESH_INTERVAL_MS      25
 #define CHARGE_STATUS_TIMER_PERIOD_MS   1000
 #define CHECK_BATT_PERIOD_MS            60000
@@ -102,19 +107,18 @@ const float presetVolt[3] = {1.8, 3.3, 5.0};
 #define MAX_OPERATING_TEMPERATURE     60
 
 #define DEFAULT_ENGR_MODE             false
-#define DEFAULT_PROG_MODE             0
+#define DEFAULT_PROG_MODE             1
 #define DEFAULT_PROG_PROTOCOL         0
 #define DEFAULT_PROG_VOLT_SELECT      0
 #define DEFAULT_CUS_VOLT              3.3
-#define DEFAULT_PROG_CLK              8
+#define DEFAULT_PROG_CLK              9
 #define DEFAULT_BRIGHTNESS            50
 #define DEFAULT_SLEEP_TIMER           5
 #define DEFAULT_AUTO_PROG_DELAY       500
-#define DEFAULT_AUDIO_VOLUME          9
+#define DEFAULT_AUDIO_VOLUME          1
 
 #define ENABLE_VOUT()  digitalWrite(VOUT_EN, HIGH)
 #define DISABLE_VOUT() digitalWrite(VOUT_EN, LOW)
-
 
 
 enum class SDStatus {

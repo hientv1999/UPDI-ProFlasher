@@ -32,3 +32,7 @@ This project is a **UPDI (Unified Program and Debug Interface) standalone progra
 - Access to Wi-Fi for OTA updates and firmware switching.
 - Compatible OLED display.
 - Hex file and eep file to upload to AVR MCU
+
+### Additional Notes:
+- Sleep current: ~0.22mA
+- Standby current (no WiFi): 58.3mA
