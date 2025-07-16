@@ -29,6 +29,7 @@ uint8_t prog_clk_100KHz;
 uint8_t prog_volt_idx;
 float cusVolt;
 float prog_volt;
+uint8_t pot_steps;
 uint8_t led_brightness;
 uint8_t screen_brightness;
 uint8_t sleep_timer;

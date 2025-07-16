@@ -8,15 +8,17 @@
 #include "storage.hpp"
 #include "elf_parser.hpp"
 #include "ArduinoJson.h"
+#include "MCP4017.hpp"
 #include <Update.h>
 
 extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];
 extern char selected_fw_name[MAX_FIRMWARE_NAME+1];
 extern uint8_t firmwareCount, selected_fw_id;
-
+extern MCP4017 pot;
 extern bool engineer_mode;
 extern float cusVolt, prog_volt;
 extern uint8_t prog_mode, prog_protocol, prog_clk_100KHz, prog_volt_idx, led_brightness, screen_brightness, sleep_timer, audio_volume; 
+extern uint8_t pot_steps;
 extern uint16_t auto_prog_delay_ms;
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;

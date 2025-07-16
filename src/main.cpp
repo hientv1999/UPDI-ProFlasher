@@ -100,7 +100,6 @@ void programming_task(void *arg){
     if (meas_prog_volt < prog_volt*0.9){ // tolerance +/-10%
       LOGLN("use onboard supply");
       ENABLE_VOUT();
-      uint8_t pot_steps = pot.getStep(R_POT(prog_volt));
       xSemaphoreTake(wireSemaphore, portMAX_DELAY);
       pot_connection = pot.setResistance(pot_steps);
       xSemaphoreGive(wireSemaphore);
@@ -965,6 +964,7 @@ void storage_task(void *arg){
         } else {
           prog_volt = cusVolt;
         }
+        pot_steps = pot.getStep(R_POT(prog_volt));
         if (!prog_mode){
           // prepare dump firmware
           memset(&dump_fw, 0, sizeof(dump_fw));
@@ -1013,7 +1013,7 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
       // start programming
-      xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+      xTaskCreate(programming_task, "programming_task", 4096, NULL, 2, &programming_taskTH);
     } 
   }
 }
@@ -1090,6 +1090,7 @@ void endProgCb(void *button_handle, void *usr_data){
                 } else {
                   prog_volt = cusVolt;
                 }
+                pot_steps = pot.getStep(R_POT(prog_volt));
               break;
             }            
           } else {
@@ -1098,7 +1099,7 @@ void endProgCb(void *button_handle, void *usr_data){
                 ADD_SCREEN(screenWindow::HOME_SCREEN);
               } else {
                 // start programming
-                xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
+                xTaskCreate(programming_task, "programming_task", 4096, NULL, 2, &programming_taskTH);
               }
             } 
           }
@@ -1278,7 +1279,8 @@ void setup() {
   battLevelTimer = xTimerCreate("Batt Timer", pdMS_TO_TICKS(CHECK_BATT_PERIOD_MS), pdTRUE, (void *) 0, battTimerCallback);
   xTimerStart(battLevelTimer, 0);
   screenQueue = xQueueCreate(10, sizeof(screenWindow));
-  wireSemaphore = xSemaphoreCreateMutex();
+  wireSemaphore = xSemaphoreCreateBinary();
+  xSemaphoreGive(wireSemaphore);
   Wire.begin(SDA_SCREEN, SCL_SCREEN, 100000ul);
   Wire.setTimeOut(10);
   // start gyro

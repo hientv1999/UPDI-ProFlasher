@@ -390,6 +390,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             } else {
                 prog_volt = cusVolt;
             }
+            pot_steps = pot.getStep(R_POT(prog_volt));
             valid = true;
         }
 
