@@ -829,9 +829,8 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
       if (!elf->extract(&firmwareList[i], process_perc)){
         LOGLN("ELF file data is broken");
         storage->deleteFirmware(&firmwareList[i]);
-      } else {
-        storage->cleanELF(firmwareList[i]);
-      }   
+      }
+      storage->cleanELF(firmwareList[i]);
       strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);   
       change_detected = true;
     } else {
@@ -1148,6 +1147,8 @@ void usbPlugCb(void *button_handle, void *usr_data){
     } else {
       ADD_SCREEN(screenWindow::USB_PLUG);
     }
+    BaseType_t xHigherPriorityTaskWoken = pdFALSE;
+    xTaskNotifyFromISR(battery_taskTH, 1, eSetValueWithOverwrite, &xHigherPriorityTaskWoken);
     if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
   }
 }

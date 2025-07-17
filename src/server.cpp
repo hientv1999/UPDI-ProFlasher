@@ -157,9 +157,8 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         if (!elf_parser->extract(&upload_fw, process_perc)){
             doc["error"] = "Uploaded file data is broken";
             storage->deleteFirmware(&upload_fw);
-        } else {
-            storage->cleanELF(upload_fw);
-        }
+        } 
+        storage->cleanELF(upload_fw);
         strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
         storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);

@@ -75,14 +75,14 @@
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
 
-#define BUFFER_SIZE    16384     // bigger may work but introduce instability to website on ESP32-WROOM
+#define BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len
 */ 
 
 #define MAX_FIRMWARE_COUNT  100
-#define MAX_FIRMWARE_NAME   16
+#define MAX_FIRMWARE_NAME   32
 #define MAX_ELF_FILE_NAME   (MAX_FIRMWARE_NAME+5)
 #define MAX_CHIP_NAME       16
 #define MAX_SECTION_NAME    32
