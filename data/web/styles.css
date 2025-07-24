@@ -67,8 +67,10 @@ nav a.active {
 .first-row {
     background-color: #444; /* Grey color for the first row */
 }
-.file-list tr:hover {
+@media (hover: hover) and (pointer: fine) {
+  .file-list tr:hover {
     background-color: #262626;
+  }
 }
 .file-list tr.selected {
     background-color: #4caf50; /* Green selected */

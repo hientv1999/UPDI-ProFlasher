@@ -541,7 +541,7 @@ void Screen::displayLoading(uint8_t &frame){
     display->fillRect(0 ,16, 48, SCREEN_HEIGHT-16, SH110X_BLACK);
     for (uint8_t i = 0; i < 8; i++) {
         // Calculate distance from current dot 'i' to 'frame' (active dot) in circular manner
-        uint8_t dist = (frame/4 - i + 8) % 8;
+        uint8_t dist = (frame/2 - i + 8) % 8;
         if (dist == 0) {
             // Active big dot
             float angle = 2 * PI * i / 8;
@@ -558,7 +558,7 @@ void Screen::displayLoading(uint8_t &frame){
         }
         // else hidden (do nothing)
     }
-    frame = (++frame) % 32;
+    frame = (++frame) % 16;
 }
 
 

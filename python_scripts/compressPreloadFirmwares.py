@@ -122,7 +122,7 @@ def process_name(raw_name):
             processed_name.append(bytes([byte]))
     return processed_name
 
-def compress_ELF(fw_name):
+def decompress_ELF(fw_name):
     # Read the ELF header
     elf_file_path = f"{base_dir}/{fw_name}.elf"
     short_fw_name = fw_name[:min(len(fw_name), MAX_FIRMWARE_NAME)]
@@ -150,4 +150,4 @@ for root, dirs, files in os.walk(base_dir):
             basename, _ = os.path.splitext(name)
             print("-" * 50)
             print("Processing ELF file:", basename)
-            compress_ELF(basename)
+            decompress_ELF(basename)
