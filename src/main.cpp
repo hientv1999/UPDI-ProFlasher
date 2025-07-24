@@ -99,40 +99,43 @@ void programming_task(void *arg){
     float meas_prog_volt = VOUT(readVolt(VOUT_FB));
     if (meas_prog_volt < prog_volt*0.9){ // tolerance +/-10%
       LOGLN("use onboard supply");
+      short_detected = false;
       ENABLE_VOUT();
-      xSemaphoreTake(wireSemaphore, portMAX_DELAY);
-      pot_connection = pot.setResistance(pot_steps);
-      xSemaphoreGive(wireSemaphore);
-      meas_prog_volt = VOUT(readVolt(VOUT_FB));
-      float volt_error = meas_prog_volt - prog_volt;
-      float last_steps = pot_steps;
-      while (pot_connection){ // 50mV tolerance
+      uint8_t adjust_counter = 0;
+      float volt_error = 0;
+      uint8_t last_steps;
+      while ((pot_connection = pot.setResistance(pot_steps)) && adjust_counter <= 50){
         vTaskDelay(pdMS_TO_TICKS(1));
-        if (volt_error > 0.0f){
+        meas_prog_volt = VOUT(readVolt(VOUT_FB));
+        if (meas_prog_volt < SHORT_VOLT_DETECT){
+          // this is definitely a short happening
+          short_detected = true;
+          LOGLN("Shorted detected, disable supply");
+          break;
+        }
+        LOGF("Vout read as %.3fV\n", meas_prog_volt);
+        if (meas_prog_volt - prog_volt > 0.0f){
           pot_steps++ ;  // higher resistor decrease voltage
         } else {
           pot_steps-- ; // lower resistor increase voltage
+          LOGLN(pot_steps);
         }
-        xSemaphoreTake(wireSemaphore, portMAX_DELAY);
-        pot_connection = pot.setResistance(pot_steps);
-        xSemaphoreGive(wireSemaphore);
-        meas_prog_volt = VOUT(readVolt(VOUT_FB));
-        LOGF("Vout set to %.3fV, read as %.3fV\n", prog_volt, meas_prog_volt);
-        if (abs(meas_prog_volt - prog_volt) > volt_error){
-          pot_steps = last_steps;
+        if ((meas_prog_volt - prog_volt)*volt_error < 0.0f){
+          if (abs((meas_prog_volt - prog_volt)) > abs(volt_error)){
+            // this means we went pass the best point
+            pot_steps = last_steps;
+            if ((pot_connection = pot.setResistance(pot_steps))){
+              vTaskDelay(pdMS_TO_TICKS(1));
+              meas_prog_volt = VOUT(readVolt(VOUT_FB));
+            }
+          }
+          LOGF("Final Vout read as %.3fV\n", meas_prog_volt);
+          power_good = true;
           break;
         }
-        last_steps = pot_steps;
         volt_error = meas_prog_volt - prog_volt;
-        
-      }
-      if (pot_connection){
-        xSemaphoreTake(wireSemaphore, portMAX_DELAY);
-        pot_connection = pot.setResistance(pot_steps);
-        xSemaphoreGive(wireSemaphore);
-        meas_prog_volt = VOUT(readVolt(VOUT_FB));
-        LOGF("Vout set to %.3fV, read as %.3fV\n", prog_volt, meas_prog_volt);
-        power_good = true;
+        last_steps = pot_steps;
+        adjust_counter++;
       }
     } else {
       LOGF("Vout already at %.3fV\n", meas_prog_volt);
@@ -527,7 +530,11 @@ void screen_task(void *arg){
           if (pot_connection){
             screen->printScrollVerticalTextInRestrictedArea(error_updi_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           } else {
-            screen->printScrollVerticalTextInRestrictedArea("Power Supply Failed" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            if (short_detected){
+              screen->printScrollVerticalTextInRestrictedArea("Short detected" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            } else {
+              screen->printScrollVerticalTextInRestrictedArea("Power Supply Failed" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            }
           }          
           screen->refresh();
           vTaskDelayUntil(&xLastWakeTime, pdMS_TO_TICKS(SCREEN_REFRESH_INTERVAL_MS));
@@ -1284,6 +1291,7 @@ void setup() {
   xSemaphoreGive(wireSemaphore);
   Wire.begin(SDA_SCREEN, SCL_SCREEN, 100000ul);
   Wire.setTimeOut(10);
+  LOGLN("--------------");
   // start gyro
   accel_connection = accel.begin();
   if (accel_connection){

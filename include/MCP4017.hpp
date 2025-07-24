@@ -6,6 +6,8 @@
 #define WIPEROHMS 75 //the aproximate amount of extra resistance/error added by the wiper
 #define MCP4017ADDRESS 0x2F 
 
+extern SemaphoreHandle_t wireSemaphore;
+
 class MCP4017 {
     private:
         int _maxSteps;

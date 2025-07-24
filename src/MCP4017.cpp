@@ -13,9 +13,12 @@ uint8_t MCP4017::getStep(float Rout) {
 }
 
 bool MCP4017::setResistance(uint8_t steps){
+	xSemaphoreTake(wireSemaphore, portMAX_DELAY);
 	Wire.beginTransmission(MCP4017ADDRESS);
 	Wire.write(steps);
-	return (Wire.endTransmission() == 0);
+	bool result = (Wire.endTransmission() == 0);
+	xSemaphoreGive(wireSemaphore);
+	return result;
 }
 
 

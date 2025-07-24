@@ -16,7 +16,8 @@ size_t usedInternal, totalInternal;
 uint64_t usedExternal, totalExternal;
 char external_card_type[10] = "";
 
-uint8_t prog_text_idx;
+uint8_t prog_text_idx = 0;
+bool short_detected = false;
 uint8_t process_perc, prog_perc, upload_perc;
 
 QueueHandle_t screenQueue;

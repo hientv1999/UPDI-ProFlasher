@@ -99,6 +99,8 @@
 #define MIN_PROG_VOLTAGE    1.2
 #define MAX_PROG_VOLTAGE    5.5
 
+#define SHORT_VOLT_DETECT   0.2 // 200mV
+
 const float battLevels[10] = {3.27, 3.68, 3.72, 3.76, 3.80, 3.84, 3.89, 3.94, 4.02, 4.10};
 const float battLevelsCharging[10] = {3.80, 3.85, 3.89, 3.93, 3.98, 4.02, 4.06, 4.10, 4.15, 4.20};
 const float presetVolt[3] = {1.8, 3.3, 5.0};
