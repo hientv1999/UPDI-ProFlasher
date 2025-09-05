@@ -1,8 +1,9 @@
-#ifndef UPDI_H
-#define UPDI_H
+#ifndef UPDI_HPP
+#define UPDI_HPP
 
 #include "config.hpp"
 #include "storage.hpp"
+#include "protocols.hpp"
 
 enum class UPDI_error{
   NO_RESPONSE,
@@ -29,6 +30,7 @@ enum class UPDI_error{
   SUCCESS,
 };
 
+extern char* error_updi_text[];
 
 enum class UPDI_task {
   GET_SIGNATURE,
@@ -163,27 +165,21 @@ extern uint8_t prog_perc;
   11 // 3 fuses are marked 'reserved': the 4th, 5th, and 10th (0-based #3, #4,
      // and #9)
 #define AVR_FUSE_BASE 0x1280
-#define AVR_FUSE_WDTCFG 0x1280 // watch dog timer
-#define AVR_FUSE_BODCFG 0x1281 // brown out detection
-#define AVR_FUSE_OSCCFG 0x1282 // oscillator frequency
-#define AVR_FUSE_RESV3 0x1283  // must be 0xFF
-#define AVR_FUSE_RESV4 0x1284
-#define AVR_FUSE_SYSCFG0 0x1285
-#define AVR_FUSE_SYSCFG1 0x1286
-#define AVR_FUSE_APPEND 0x1287
-#define AVR_FUSE_BOOTEND 0x1288
-#define AVR_FUSE_RESV9 0x1289
-#define AVR_FUSE_LOCK 0x128A
+// #define AVR_FUSE_WDTCFG 0x1280 // watch dog timer
+// #define AVR_FUSE_BODCFG 0x1281 // brown out detection
+// #define AVR_FUSE_OSCCFG 0x1282 // oscillator frequency
+// #define AVR_FUSE_RESV3 0x1283  // must be 0xFF
+// #define AVR_FUSE_RESV4 0x1284
+// #define AVR_FUSE_SYSCFG0 0x1285
+// #define AVR_FUSE_SYSCFG1 0x1286
+// #define AVR_FUSE_APPEND 0x1287
+// #define AVR_FUSE_BOOTEND 0x1288
+// #define AVR_FUSE_RESV9 0x1289
+// #define AVR_FUSE_LOCK 0x128A
 
 #define AVR_PAGESIZE_MAX 256 // it is probably 128 but I have not checked all possible chips
 
-/*! Detailed info about chip */
-typedef struct {
-  uint16_t signature; ///< all signatures begin with 0x1E and then 2 bytes
-  char shortname[8];  ///< short name
-  char longname[MAX_CHIP_NAME];  ///< long name
-  uint8_t config;     ///< config byte
-} DeviceIdentification;
+
 
 // AVR configurations
 #define AVR8X_TINY_2X 0
@@ -194,14 +190,6 @@ typedef struct {
 #define AVR8X_MEGA_321 5
 #define AVR8X_MEGA_480 6
 
-/*! Device configuration struct */
-typedef struct {
-  uint32_t flash_start;     ///< Flash mem offset start (e.g. 0x8000)
-  uint32_t flash_size;      ///< Flash size in bytes
-  uint16_t flash_pagesize;   ///< Page size in bytes
-  uint32_t eeprom_size;     ///< EEPROM size in bytes
-  uint32_t eeprom_pagesize; ///< EEPROM page in bytes
-} DeviceConfiguration;
 
 /*! data read from chip */
 typedef struct {
@@ -224,8 +212,8 @@ typedef struct {
 } DeviceDetails;
 
 typedef struct {
-  DeviceIdentification *device; ///< Device info
-  DeviceConfiguration *config;  ///< device config
+  Device_ID *device; ///< Device info
+  Device_Config *config;  ///< device config
   DeviceDetails details;        ///< this is data read from device
   uint8_t fuses[AVR_NUM_FUSES]; ///< Fuse memory
 } UPDIData;

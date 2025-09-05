@@ -29,32 +29,10 @@ char* prog_mode_text[] = {
 };
 
 char* prog_protocol_text[]= {
-  "UPDI"
+  "UPDI",
+  "ISP"
 };
 
-char* error_updi_text[] = {
-  "No response",
-  "Unlock failed",
-  "Enter NVM failed",
-  "Get chip failed",
-  "Wrong chip",
-  "Erase chip failed",
-  "Write hex failed",
-  "Reading hex failed",
-  "Verify hex failed",
-  "Write eep failed",
-  "Reading eep failed",
-  "Verify eep failed",
-  "Write usr failed",
-  "Reading usr failed",
-  "Verify usr failed",
-  "Reading fuses failed",
-  "Write fuses failed",
-  "Verify fuses failed",
-  "Pagesize too big",
-  "Corrupted file",
-  "Saving failed",
-  "OK",
-};
+
 
 #endif

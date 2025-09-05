@@ -3,7 +3,7 @@
 
 #include "config.hpp"
 SPIClass spi = SPIClass(VSPI);
-
+SPIClass spi2 = SPIClass(HSPI);
 
 byte updiBuffer[BUFFER_SIZE];
 fw_detail firmwareList[MAX_FIRMWARE_COUNT];
@@ -87,5 +87,6 @@ TimerHandle_t autoProgTimer;
 bool screen_flipped = false;
 bool accel_connection = false;
 bool pot_connection = false;
+
 
 #endif

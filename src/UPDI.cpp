@@ -1,39 +1,66 @@
-#include "UPDI.h"
+#include "UPDI.hpp"
+#include "protocols.hpp"
 
-DeviceIdentification g_updi_devices[] = {
+char* error_updi_text[] = {
+  "No response",
+  "Unlock failed",
+  "Enter NVM failed",
+  "Get chip failed",
+  "Wrong chip",
+  "Erase chip failed",
+  "Write hex failed",
+  "Reading hex failed",
+  "Verify hex failed",
+  "Write eep failed",
+  "Reading eep failed",
+  "Verify eep failed",
+  "Write usr failed",
+  "Reading usr failed",
+  "Verify usr failed",
+  "Reading fuses failed",
+  "Write fuses failed",
+  "Verify fuses failed",
+  "Pagesize too big",
+  "Corrupted file",
+  "Saving failed",
+  "OK",
+};
+
+Device_ID g_updi_devices[] = {
     //	signature, short id, descriptive name, config
-    {0x9123, "t202", "ATtiny202", AVR8X_TINY_2X},
-    {0x9122, "t204", "ATtiny204", AVR8X_TINY_2X},
-    {0x9121, "t212", "ATtiny212", AVR8X_TINY_2X},
-    {0x9120, "t214", "ATtiny214", AVR8X_TINY_2X},
-    {0x9223, "t402", "ATtiny402", AVR8X_TINY_4X},
-    {0x9226, "t404", "ATtiny404", AVR8X_TINY_4X},
-    {0x9225, "t406", "ATtiny406", AVR8X_TINY_4X},
-    {0x9223, "t412", "ATtiny412", AVR8X_TINY_4X},
-    {0x9222, "t414", "ATtiny414", AVR8X_TINY_4X},
-    {0x9221, "t416", "ATtiny416", AVR8X_TINY_4X},
-    {0x9220, "t417", "ATtiny417", AVR8X_TINY_4X},
-    {0x9325, "t804", "ATtiny804", AVR8X_TINY_8X},
-    {0x9324, "t806", "ATtiny806", AVR8X_TINY_8X},
-    {0x9323, "t807", "ATtiny807", AVR8X_TINY_8X},
-    {0x9322, "t814", "ATtiny814", AVR8X_TINY_8X},
-    {0x9321, "t816", "ATtiny816", AVR8X_TINY_8X},
-    {0x9320, "t817", "ATtiny817", AVR8X_TINY_8X},
-    {0x9425, "t1604", "ATtiny1604", AVR8X_TINY_16X},
-    {0x9424, "t1606", "ATtiny1606", AVR8X_TINY_16X},
-    {0x9423, "t1607", "ATtiny1607", AVR8X_TINY_16X},
-    {0x9422, "t1614", "ATtiny1614", AVR8X_TINY_16X},
-    {0x9421, "t1616", "ATtiny1616", AVR8X_TINY_16X},
-    {0x9420, "t1617", "ATtiny1617", AVR8X_TINY_16X},
-    {0x9552, "m3208", "ATmega3208", AVR8X_MEGA_320},
-    {0x9553, "m3209", "ATmega3209", AVR8X_MEGA_320},
-    {0x9520, "t3214", "ATtiny3214", AVR8X_MEGA_321},
-    {0x9521, "t3216", "ATtiny3216", AVR8X_MEGA_321},
-    {0x9522, "t3217", "ATtiny3217", AVR8X_MEGA_321},
-    {0x9650, "m4808", "ATmega4808", AVR8X_MEGA_480},
-    {0x9651, "m4809", "ATmega4809", AVR8X_MEGA_480}};
+    {0x9123, "ATtiny202", AVR8X_TINY_2X},
+    {0x9122, "ATtiny204", AVR8X_TINY_2X},
+    {0x9121, "ATtiny212", AVR8X_TINY_2X},
+    {0x9120, "ATtiny214", AVR8X_TINY_2X},
+    {0x9223, "ATtiny402", AVR8X_TINY_4X},
+    {0x9226, "ATtiny404", AVR8X_TINY_4X},
+    {0x9225, "ATtiny406", AVR8X_TINY_4X},
+    {0x9223, "ATtiny412", AVR8X_TINY_4X},
+    {0x9222, "ATtiny414", AVR8X_TINY_4X},
+    {0x9221, "ATtiny416", AVR8X_TINY_4X},
+    {0x9220, "ATtiny417", AVR8X_TINY_4X},
+    {0x9325, "ATtiny804", AVR8X_TINY_8X},
+    {0x9324, "ATtiny806", AVR8X_TINY_8X},
+    {0x9323, "ATtiny807", AVR8X_TINY_8X},
+    {0x9322, "ATtiny814", AVR8X_TINY_8X},
+    {0x9321, "ATtiny816", AVR8X_TINY_8X},
+    {0x9320, "ATtiny817", AVR8X_TINY_8X},
+    {0x9425, "ATtiny1604", AVR8X_TINY_16X},
+    {0x9424, "ATtiny1606", AVR8X_TINY_16X},
+    {0x9423, "ATtiny1607", AVR8X_TINY_16X},
+    {0x9422, "ATtiny1614", AVR8X_TINY_16X},
+    {0x9421, "ATtiny1616", AVR8X_TINY_16X},
+    {0x9420, "ATtiny1617", AVR8X_TINY_16X},
+    {0x9552, "ATmega3208", AVR8X_MEGA_320},
+    {0x9553, "ATmega3209", AVR8X_MEGA_320},
+    {0x9520, "ATtiny3214", AVR8X_MEGA_321},
+    {0x9521, "ATtiny3216", AVR8X_MEGA_321},
+    {0x9522, "ATtiny3217", AVR8X_MEGA_321},
+    {0x9650, "ATmega4808", AVR8X_MEGA_480},
+    {0x9651, "ATmega4809", AVR8X_MEGA_480}
+};
 
-DeviceConfiguration g_device_configs[] = {
+Device_Config g_updi_device_configs[] = {
     // flash address, flash size, flash page size, eeprom size, eeprom page size
     {0x8000, 2 * 1024, 64, 64, 32},    
     {0x8000, 4 * 1024, 64, 128, 32},
@@ -41,25 +68,8 @@ DeviceConfiguration g_device_configs[] = {
     {0x8000, 16 * 1024, 64, 256, 32},
     {0x4000, 32 * 1024, 128, 256, 64}, 
     {0x8000, 32 * 1024, 128, 256, 64},
-    {0x4000, 48 * 1024, 128, 256, 64}};
-
-bool chipNameMatches(const char *canonicalName, const char *fullName) {
-    size_t lenCan = strlen(canonicalName);
-    if (lenCan == 0) return false;
-    // Scan fullName for a matching substring
-    for (const char *p = fullName; *p; p++) {
-        size_t i = 0;
-        while (i < lenCan &&
-               p[i] &&
-               tolower((unsigned char)p[i]) == tolower((unsigned char)canonicalName[i])) {
-            i++;
-        }
-        if (i == lenCan) {
-            return true;  // full match found
-        }
-    }
-    return false;
-}
+    {0x4000, 48 * 1024, 128, 256, 64}
+};
 
 int UPDI::updi_serial_read_wait() {
     uint32_t timeout = millis() + 250;
@@ -334,12 +344,12 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
             if (!updi_read_data(AVR_SYSCFG_ADDRESS, &g_updi.details.dev_rev, 1)) return false;
             // our data lookup uses the 16 bit value of the chip type (ignoring the leading 0x1E)
             uint16_t signature = ((g_updi.details.signature_bytes[1] << 8) + g_updi.details.signature_bytes[2]);
-            uint8_t max_LUT = sizeof(g_updi_devices) / sizeof(DeviceIdentification);
+            uint8_t max_LUT = sizeof(g_updi_devices) / sizeof(Device_ID);
             uint8_t device_idx;
             for (device_idx = 0; device_idx < max_LUT; device_idx++) {
                 if (g_updi_devices[device_idx].signature == signature) {
                     g_updi.device = &g_updi_devices[device_idx];
-                    g_updi.config = &g_device_configs[g_updi.device->config];
+                    g_updi.config = &g_updi_device_configs[g_updi.device->config];
                     break;
                 }
             }
@@ -483,9 +493,9 @@ UPDI_error UPDI::program(const fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::MISMATCHED_SIGNATURE);
     prog_perc = 12;
     LOG(" - Checking signature...");
-    if (!chipNameMatches(fw->chipName, g_updi.device->longname) && !chipNameMatches(g_updi.device->longname, fw->chipName)){
+    if (!chipNameMatches(fw->chipName, g_updi.device->name) && !chipNameMatches(g_updi.device->name, fw->chipName)){
       LOGLN("Failed!");
-      LOGF("This chip is %s. The firmware is for %s\n", g_updi.device->longname, fw->chipName);
+      LOGF("This chip is %s. The firmware is for %s\n", g_updi.device->name, fw->chipName);
       return UPDI_error::MISMATCHED_SIGNATURE;
     }
     LOGLN("OK!");
@@ -838,7 +848,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         LOGLN("Failed!");
         return UPDI_error::SIGNATURE_FAIL;
     }
-    strcpy(fw->chipName, g_updi.device->longname);
+    strcpy(fw->chipName, g_updi.device->name);
     if (!storage->writeChunkFirmwareFile(fw->fwName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return UPDI_error::SAVE_FAIL;
     LOGLN("OK!");
     
