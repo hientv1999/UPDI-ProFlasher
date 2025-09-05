@@ -1262,7 +1262,7 @@ void tiltCb(void *button_handle, void *usr_data){
 void setup() {
   WRITE_PERI_REG(RTC_CNTL_BROWN_OUT_REG, 0);
   Serial.begin(115200);
-  pinMode(VOUT_EN, OUTPUT);
+  pinMode(VOUT_DISABLE, OUTPUT);
   pinMode(EN_PERI, OUTPUT);
   pinMode(BUZZER, OUTPUT);
   pinMode(BATT_FULL, INPUT);

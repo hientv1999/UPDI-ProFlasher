@@ -37,7 +37,7 @@
 #define FUSE_FILE               "fuse.bin"
 #define LOCKBIT_FILE            "lock.bin"
 #define PROG_BTN          0
-#define VOUT_EN           2
+#define VOUT_DISABLE      2
 #define BUZZER            4
 #define LED_DATA          5
 #define DO                12
@@ -119,8 +119,8 @@ const float presetVolt[3] = {1.8, 3.3, 5.0};
 #define DEFAULT_AUTO_PROG_DELAY       500
 #define DEFAULT_AUDIO_VOLUME          1
 
-#define ENABLE_VOUT()  digitalWrite(VOUT_EN, HIGH)
-#define DISABLE_VOUT() digitalWrite(VOUT_EN, LOW)
+#define ENABLE_VOUT()  digitalWrite(VOUT_DISABLE, LOW)
+#define DISABLE_VOUT() digitalWrite(VOUT_DISABLE, HIGH)
 
 
 enum class SDStatus {
