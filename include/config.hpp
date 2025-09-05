@@ -37,9 +37,9 @@
 #define FUSE_FILE               "fuse.bin"
 #define LOCKBIT_FILE            "lock.bin"
 #define PROG_BTN          0
-#define LED_DATA          2
+#define VOUT_EN           2
 #define BUZZER            4
-#define VOUT_EN           5
+#define LED_DATA          5
 #define DO                12
 #define DI                13
 #define SCK               14
@@ -108,10 +108,10 @@ const float presetVolt[3] = {1.8, 3.3, 5.0};
 #define MAX_PROGRAMMABLE_TEMPERATURE  50
 #define MAX_OPERATING_TEMPERATURE     60
 
-#define DEFAULT_ENGR_MODE             false
+#define DEFAULT_ENGR_MODE             true
 #define DEFAULT_PROG_MODE             1
 #define DEFAULT_PROG_PROTOCOL         0
-#define DEFAULT_PROG_VOLT_SELECT      0
+#define DEFAULT_PROG_VOLT_SELECT      1
 #define DEFAULT_CUS_VOLT              3.3
 #define DEFAULT_PROG_CLK              9
 #define DEFAULT_BRIGHTNESS            50

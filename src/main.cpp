@@ -96,6 +96,7 @@ void programming_task(void *arg){
   last_programming_status = false;
   if (allow_access_storage){
     bool power_good = false;
+    // bool power_good = true;   // temporary fix for broken hardware
     float meas_prog_volt = VOUT(readVolt(VOUT_FB));
     if (meas_prog_volt < prog_volt*0.9){ // tolerance +/-10%
       LOGLN("use onboard supply");
@@ -1271,6 +1272,7 @@ void setup() {
   pinMode(CARD_DETECT, INPUT_PULLUP);
   pinMode(ACC_INT, INPUT);
   digitalWrite(EN_PERI, HIGH);    // enable peripherals
+  vTaskDelay(pdMS_TO_TICKS(100));
   DISABLE_VOUT(); // disable VOUT
   LOGLN("--------------");
   ext_card_plug = (digitalRead(CARD_DETECT) == LOW);
@@ -1293,7 +1295,7 @@ void setup() {
   Wire.setTimeOut(10);
   LOGLN("--------------");
   // start gyro
-  accel_connection = accel.begin();
+  accel_connection = accel.begin(ACCEL_DEFAULT_ADR, Wire);
   if (accel_connection){
     accel.setDataRate(LIS2DH12_POWER_DOWN);
     accel.setInt1(false);         // enable interrupt on high X/Y
