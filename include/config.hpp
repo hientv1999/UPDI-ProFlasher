@@ -75,6 +75,7 @@
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
 
+#define PAGE_SIZE      256       
 #define BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
@@ -93,8 +94,6 @@
 #define MIN_CLOCK_100KHZ    1
 #define MAX_CLOCK_100KHZ    80
 
-#define MIN_CLOCK_UPDI      1
-#define MAX_CLOCK_UPDI      9
 
 #define MIN_PROG_VOLTAGE    1.2
 #define MAX_PROG_VOLTAGE    5.5

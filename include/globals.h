@@ -5,6 +5,7 @@
 SPIClass spi = SPIClass(VSPI);
 SPIClass spi2 = SPIClass(HSPI);
 
+byte pageBuffer[PAGE_SIZE];
 byte updiBuffer[BUFFER_SIZE];
 fw_detail firmwareList[MAX_FIRMWARE_COUNT];
 fw_detail dump_fw;

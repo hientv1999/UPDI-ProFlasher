@@ -45,6 +45,9 @@ enum class UPDI_task {
 
 extern uint8_t prog_text_idx;
 extern uint8_t prog_perc;
+extern byte pageBuffer[PAGE_SIZE];
+
+#define UPDI_MAX_PAGE_SIZE 256
 
 #define UPDI_BREAK 0x00
 
@@ -159,10 +162,8 @@ extern uint8_t prog_perc;
 
 
 // FUSE definitions
-#define AVR_FUSE_UNINITIALIZED                                                 \
-  0xFF // TODO need to find a value that is guaranteed to never be used
-#define AVR_NUM_FUSES                                                          \
-  11 // 3 fuses are marked 'reserved': the 4th, 5th, and 10th (0-based #3, #4,
+#define AVR_FUSE_UNINITIALIZED 0xFF // TODO need to find a value that is guaranteed to never be used
+#define AVR_NUM_FUSES 11 
      // and #9)
 #define AVR_FUSE_BASE 0x1280
 // #define AVR_FUSE_WDTCFG 0x1280 // watch dog timer
@@ -193,39 +194,40 @@ extern uint8_t prog_perc;
 
 /*! data read from chip */
 typedef struct {
-  uint8_t family[7];             ///< Family name
-  uint8_t reserve1;              ///< Reserved 
-  uint8_t nvm_version[3];        ///< NVM version
-  uint8_t ocd_version[3];        ///< OCD version
-  uint8_t reserve2;              ///< Reserved
-  uint8_t dbg_osc_freq;          ///< Debug freq
-  uint8_t signature_bytes[3]; ///< Chip signature bytes
-  uint8_t uid[10];            ///< UID
-  int8_t temp_sense0;         ///< Temperature sensor calibration 0
-  int8_t temp_sense1;         ///< Temperature sensor calibration 1
-  int8_t error_16v3;          ///< Errors
-  int8_t error_16v5;          ///< Errors
-  int8_t error_20v3;          ///< Errors
-  int8_t error_20v5;          ///< Errors
-  uint8_t dev_rev;            ///< Devices rev
-  uint8_t updi_rev;            ///< UPDI rev
-} DeviceDetails;
+  uint8_t family[7];              ///< Family name
+  uint8_t reserve1;               ///< Reserved 
+  uint8_t nvm_version[3];         ///< NVM version
+  uint8_t ocd_version[3];         ///< OCD version
+  uint8_t reserve2;               ///< Reserved
+  uint8_t dbg_osc_freq;           ///< Debug freq
+  uint8_t signature_bytes[3];     ///< Chip signature bytes
+  uint8_t fuses[AVR_NUM_FUSES];   ///< Fuse memory
+  uint8_t uid[10];                ///< UID
+  int8_t temp_sense0;             ///< Temperature sensor calibration 0
+  int8_t temp_sense1;             ///< Temperature sensor calibration 1
+  int8_t error_16v3;              ///< Errors
+  int8_t error_16v5;              ///< Errors
+  int8_t error_20v3;              ///< Errors
+  int8_t error_20v5;              ///< Errors
+  uint8_t dev_rev;                ///< Devices rev
+  uint8_t updi_rev;               ///< UPDI rev
+} Device_UPDI_Data;
 
 typedef struct {
-  Device_ID *device; ///< Device info
+  Device_Info *info; ///< Device info
   Device_Config *config;  ///< device config
-  DeviceDetails details;        ///< this is data read from device
-  uint8_t fuses[AVR_NUM_FUSES]; ///< Fuse memory
-} UPDIData;
+  Device_UPDI_Data data;        ///< this is data read from device
+} UPDI_Profile;
 
+#define MIN_CLOCK_UPDI      1
+#define MAX_CLOCK_UPDI      9
 
 class UPDI {
 private:
     HardwareSerial *uart;
     uint32_t max_baud;
     Storage* storage;
-    byte pageBuffer[256];
-    UPDIData g_updi;
+    UPDI_Profile device;
     int updi_serial_read_wait();
     bool updi_serial_send(const uint8_t *data, const uint16_t size);
     bool updi_serial_send_receive(const uint8_t *data, const uint16_t size, uint8_t *buff, const uint32_t len);
@@ -259,7 +261,10 @@ private:
     bool updi_run_tasks(UPDI_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
 public:
     explicit UPDI(HardwareSerial *serial, uint32_t baud_rate, Storage* storagePtr)
-        : uart(serial), max_baud(baud_rate), storage(storagePtr) {}
+        : uart(serial), max_baud(baud_rate), storage(storagePtr) {
+          if (baud_rate > 100000*MIN_CLOCK_UPDI) baud_rate = 100000*MIN_CLOCK_UPDI;
+          if (baud_rate < 100000*MAX_CLOCK_UPDI) baud_rate = 100000*MAX_CLOCK_UPDI;
+        }
 
     UPDI_error program(const fw_detail* fw);
     UPDI_error dump(fw_detail* fw);

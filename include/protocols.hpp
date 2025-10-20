@@ -8,7 +8,7 @@ typedef struct {
   uint16_t signature; ///< all signatures begin with 0x1E and then 2 bytes
   char name[MAX_CHIP_NAME];  ///< long name
   uint8_t config;     ///< config byte
-} Device_ID;
+} Device_Info;
 
 /*! Device configuration struct */
 typedef struct {
@@ -20,5 +20,6 @@ typedef struct {
 } Device_Config;
 
 bool chipNameMatches(const char *canonicalName, const char *fullName);
+
 
 #endif // PROTOCOLS_HPP
