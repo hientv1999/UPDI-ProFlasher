@@ -84,7 +84,13 @@ bool ISP::isp_run_tasks(ISP_task tasks, uint8_t *data, uint32_t address, uint32_
             break;
 
         case ISP_task::READ_HEX:
-
+            if (data == NULL) return false;
+            if (size > device.config->flash_pagesize) return false;
+            uint8_t err_count = 0;
+            while (!isp_read_data(address, data, size)){
+                err_count ++;
+                if (err_count > 4) return false;
+            }
             break;  
 
         case ISP_task::WRITE_HEX:
@@ -132,6 +138,9 @@ bool ISP::isp_run_tasks(ISP_task tasks, uint8_t *data, uint32_t address, uint32_
 
 ISP_error ISP::program(const fw_detail* fw){
     memset(pageBuffer, 0, ISP_MAX_PAGE_SIZE);
+    uint32_t dataPointer, pagesize, programmingSize;
+    uint16_t bufferChunkSize;
+    size_t bufferSize, bufferReadPointer;
     bool is_erased = false;
     LOGLN("------------------------------");
     LOG("Firmware ");
@@ -193,13 +202,156 @@ ISP_error ISP::program(const fw_detail* fw){
     if (device.config->flash_pagesize > BUFFER_SIZE || device.config->eeprom_pagesize > BUFFER_SIZE) return ISP_error::PAGESIZE_TOO_BIG;
     
     // chip erase
+    prog_perc = 15;
     if (!is_erased){
         prog_text_idx = static_cast<uint8_t>(ISP_error::ERASE_FAIL);
-        prog_perc = 15;
         LOG(" - Erasing chip...");
         if (!isp_run_tasks(ISP_task::CHIP_ERASE)){
             LOGLN("Failed!");
             return ISP_error::ERASE_FAIL;
+        }
+        LOGLN("OK!");
+    }
+
+    if (fw->hexSize > 0){
+        // write hex
+        LOG(" - Writing hex to chip...");
+        prog_text_idx = static_cast<uint8_t>(ISP_error::WRITE_HEX_FAIL);
+        prog_perc = 20;
+        pagesize = device.config->flash_pagesize;
+        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+        programmingSize = min(device.config->flash_size, (uint32_t)fw->hexSize);
+        dataPointer = 0;
+        bufferSize = 0;
+        bufferReadPointer = 0;
+
+        while (dataPointer < programmingSize) {
+            uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
+            if (bufferReadPointer + chunkSize > bufferSize){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                    LOGLN("Failed!");
+                    return ISP_error::CORRUPTED_FILE;
+                }  
+                bufferReadPointer = 0;
+            }
+            uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+            for (size_t i = 0; i < chunkSize; i++) {
+                if (pagePtr[i] != 0xFF){
+                    // this is not a blank page, so you can write it
+                    if (!isp_run_tasks(ISP_task::WRITE_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)){
+                        LOGLN("Failed!");
+                        return ISP_error::WRITE_HEX_FAIL;
+                    }  
+                    break;
+                }
+            }
+            dataPointer += chunkSize;
+            bufferReadPointer += chunkSize;
+            prog_perc = 20 + (uint8_t)(((uint64_t)30 * dataPointer) / programmingSize);
+        }
+        LOGLN("OK!");
+
+        // verify hex
+        LOG(" - Verifying hex...");
+        prog_perc = 50;
+        dataPointer = 0;
+        bufferSize = 0;
+        bufferReadPointer = 0;
+        while (dataPointer < programmingSize) {
+            if (bufferReadPointer == bufferSize){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                    LOGLN("Failed!");
+                    return ISP_error::CORRUPTED_FILE;
+                }  
+                bufferReadPointer = 0;
+            }
+            uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
+            prog_text_idx = static_cast<uint8_t>(ISP_error::READ_HEX_FAIL);
+            if (!isp_run_tasks(ISP_task::READ_HEX, pageBuffer, device.config->flash_start + dataPointer, chunkSize)){
+                LOGLN("Failed!");
+                return ISP_error::READ_HEX_FAIL;
+            }
+            prog_text_idx = static_cast<uint8_t>(ISP_error::VERIFY_HEX_FAIL);
+            for (size_t i = 0; i < chunkSize; i++) {
+                if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]){
+                    LOGLN("Failed!");
+                    return ISP_error::VERIFY_HEX_FAIL;
+                }  
+            }
+            dataPointer += chunkSize;
+            bufferReadPointer += chunkSize;
+            prog_perc = 50 + (uint8_t)(((uint64_t)30 * dataPointer) / programmingSize);
+        }
+        LOGLN("OK!");
+    }
+
+    if (fw->eepSize > 0){
+        // Write eeprom
+        LOG(" - Writing eeprom to chip...");
+        prog_text_idx = static_cast<uint8_t>(ISP_error::WRITE_EEP_FAIL);
+        prog_perc = 80;
+        pagesize = device.config->eeprom_pagesize;
+        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+        programmingSize = min(device.config->eeprom_size, (uint32_t)fw->eepSize);
+        dataPointer = 0;
+        bufferSize = 0;
+        bufferReadPointer = 0;
+        while (dataPointer < programmingSize) {
+            uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
+            if (bufferReadPointer + chunkSize > bufferSize){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                    LOGLN("Failed!");
+                    return ISP_error::CORRUPTED_FILE;
+                }  
+                bufferReadPointer = 0;
+            }
+            uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+            for (size_t i = 0; i < chunkSize; i++) {
+                if (pagePtr[i] != 0xFF){
+                    // this is not a blank page, so you can write it
+                    if (!isp_run_tasks(ISP_task::WRITE_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
+                        LOGLN("Failed!");
+                        return ISP_error::WRITE_EEP_FAIL;
+                    }  
+                    break;
+                }
+            }
+            dataPointer += chunkSize;
+            bufferReadPointer += chunkSize;
+            prog_perc = 80 + (uint8_t)(((uint64_t)4 * dataPointer) / programmingSize);
+        }
+        LOGLN("OK!");
+        
+        // Verify EEPROM
+        LOG(" - Verifying eeprom...");
+        prog_perc = 84;
+        dataPointer = 0;
+        bufferSize = 0;
+        bufferReadPointer = 0;
+        while (dataPointer < programmingSize) {
+            if (bufferReadPointer == bufferSize){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                    LOGLN("Failed!");
+                    return ISP_error::CORRUPTED_FILE;
+                }  
+                bufferReadPointer = 0;
+            }
+            uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
+            prog_text_idx = static_cast<uint8_t>(ISP_error::READ_EEP_FAIL);
+            if (!isp_run_tasks(ISP_task::READ_EEP, pageBuffer, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
+                LOGLN("Failed!");
+                return ISP_error::READ_EEP_FAIL;
+            }  
+            prog_text_idx = static_cast<uint8_t>(ISP_error::VERIFY_EEP_FAIL);
+            for (size_t i = 0; i < chunkSize; i++) {
+                if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]){
+                    LOGLN("Failed!");
+                    return ISP_error::VERIFY_EEP_FAIL;
+                }  
+            }
+            dataPointer += chunkSize;
+            bufferReadPointer += chunkSize;
+            prog_perc = 84 + (uint8_t)(((uint64_t)4 * dataPointer) / programmingSize);
         }
         LOGLN("OK!");
     }
