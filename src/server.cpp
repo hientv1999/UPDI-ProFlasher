@@ -51,7 +51,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         }
         if (fwName.length() > MAX_FIRMWARE_NAME){
             // If the file name is too long, send an error response
-            request->send(400, "application/json", "{\"error\":\"Maximum file name is 32 characters\"}");
+            request->send(400, "application/json", "{\"error\":\"Maximum file name is 16 characters\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         } 
@@ -364,15 +364,10 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
         // UDPI Clock
         if (doc[PROG_CLK].is<int>()) {
             uint8_t num = doc[PROG_CLK];
-            switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    if (num > MAX_CLOCK_UPDI) num = MAX_CLOCK_UPDI;
-                    if (num < MIN_CLOCK_UPDI) num = MIN_CLOCK_UPDI;
-                  break;
-
-                  default:
-                    break;
-                }
+            uint8_t maxFreq = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz;
+            uint8_t minFreq = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreqKHz;
+            if (num > maxFreq) num = maxFreq;
+            if (num < minFreq) num = minFreq;
             prog_clk_100KHz = num;
             storage->updateInt(PROG_CLK, prog_clk_100KHz);
             valid = true;

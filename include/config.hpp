@@ -48,7 +48,7 @@
 #define ACC_INT           17
 #define SDA_SCREEN        18
 #define SCL_SCREEN        19
-#define RX_UDPI           21
+#define RX_UPDI           21
 #define TX_UPDI           22
 #define PROG_AUTO         23      
 #define IO25              25
@@ -83,7 +83,7 @@
 */ 
 
 #define MAX_FIRMWARE_COUNT  100
-#define MAX_FIRMWARE_NAME   32
+#define MAX_FIRMWARE_NAME   16
 #define MAX_ELF_FILE_NAME   (MAX_FIRMWARE_NAME+5)
 #define MAX_CHIP_NAME       16
 #define MAX_SECTION_NAME    32
@@ -166,6 +166,7 @@ enum class settingsWindow {
 
 enum class protocolType {
   UPDI,
+  ISP,
   ENUM_MAX
 };
 
@@ -220,18 +221,33 @@ typedef struct {
 typedef struct {
   const char* const* pinLabels;   // Array of pin label strings
   const uint8_t* pinSelected;     // Indexes of active pins
-  uint8_t pinCount;               // Number of selected pins
+  uint8_t pinCount;               // Number of selected pins  
+  uint8_t minFreqKHz;           // Minimum clock frequency in 100kHz units  
+  uint8_t maxFreqKHz;           // Maximum clock frequency in 100kHz units
 } ProtocolPinLayout ;
 
 
-const ProtocolPinLayout prog_protocol_layouts[] = {
+const ProtocolPinLayout prog_protocol_settings[] = {
   // UPDI
   {
     .pinLabels = (const char* const[]){"GND", "Trig", "VDD", "UPDI"},
     .pinSelected = (const uint8_t[]){0, 1, 2, 3},
-    .pinCount = 4
-  }
+    .pinCount = 4,
+    .minFreqKHz = 1, 
+    .maxFreqKHz = 9 
+  },
+  // ISP
+  {
+    .pinLabels = (const char* const[]){"RESET", "SCK", "MISO", "MOSI"},
+    .pinSelected = (const uint8_t[]){3, 4, 5, 6},
+    .pinCount = 4,
+    .minFreqKHz = 1,
+    .maxFreqKHz = 33
+  },
+  
 };
+
+
 
 #define ADD_SCREEN(window) do { \
   if ((window) != newest_screen) { \

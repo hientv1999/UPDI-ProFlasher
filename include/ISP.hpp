@@ -78,8 +78,6 @@ typedef struct {
   Device_ISP_Data details;        ///< this is data read from device
 } ISP_Profile;
 
-#define MIN_CLOCK_ISP      1
-#define MAX_CLOCK_ISP      33
 
 class ISP {
     private:
@@ -92,15 +90,18 @@ class ISP {
         bool isp_run_tasks(ISP_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     
         public:
-        explicit ISP(SPIClass *bus, uint32_t freq, Storage* storagePtr)
-          : spi_bus(bus), freq(freq), storage(storagePtr) {
-            if (freq > 100000*MIN_CLOCK_ISP) freq = 100000*MIN_CLOCK_ISP;
-            if (freq < 100000*MAX_CLOCK_ISP) freq = 100000*MAX_CLOCK_ISP;
+        explicit ISP(SPIClass *bus, uint32_t baud_100KHz, Storage* storagePtr){
+            spi_bus = bus;
+            uint8_t maxFreq = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].maxFreqKHz;
+            uint8_t minFreq = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].minFreqKHz;
+            if (baud_100KHz > maxFreq) freq = 100000*maxFreq;
+            if (baud_100KHz < minFreq) freq = 100000*minFreq;
+            storage = storagePtr;
         }
         ~ISP() {
         if (spi_bus) {
             spi_bus->end();
-            digitalWrite(RX_UDPI, true);
+            digitalWrite(RX_UPDI, true);
             vTaskDelay(pdMS_TO_TICKS(5));
         }
     }

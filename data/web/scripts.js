@@ -176,6 +176,11 @@ function updateClkSliderOnProtocolChange() {
             new_min = 1;                
             new_max = 9;
         break;
+
+        case 1:
+            new_min = 1;
+            new_max = 33;
+        break;
     }
     if (currentParamValues['ProgClk'] < new_min) {
         currentParamValues['ProgClk'] = new_min; // Reset to minimum if out of range
@@ -430,12 +435,11 @@ function checkFileRequirement(file, external_storage) {
     const baseName = fileName.slice(0, -4);
     
     // Check file extension and name length
-    if (fileName.startsWith)
     if (fileName.startsWith("dump")) {
         showAlert('Failed to upload file', 'File name starting with "dump" is reversed');
         return false;
     }
-    if (fileName.length > 16) {
+    if (baseName.length > 16) {
         showAlert('Failed to upload file', 'Maximum file name is 16 characters');
         return false;
     }

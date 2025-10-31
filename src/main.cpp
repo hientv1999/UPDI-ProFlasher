@@ -7,6 +7,7 @@
 #include "SparkFun_LIS2DH12.h"
 #include "MCP4017.hpp"
 #include "UPDI.hpp"
+#include "ISP.hpp"
 #include "Button.h"
 #include "screen.hpp"
 #include "config.hpp"
@@ -143,23 +144,47 @@ void programming_task(void *arg){
       power_good = true;
     }
     if (power_good){
-      LOGLN("start programming task");
       xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
-      Serial2.setPins(RX_UDPI, TX_UPDI);
-      UPDI updi(&Serial2, prog_clk_100KHz*100000, storage);
-      ADD_SCREEN(screenWindow::PROGRAM);
-      if (prog_mode){
-        prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
-        last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-      } else {
-        prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
-        last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-        if (last_programming_status){
-          xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
-        } else {
-          xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+      switch (static_cast<protocolType>(prog_protocol)){
+        case protocolType::UPDI:
+        {
+          UPDI updi(&Serial2, prog_clk_100KHz, storage);
+          ADD_SCREEN(screenWindow::PROGRAM);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+            last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
+            last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+            if (last_programming_status){
+              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+            } else {
+              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+            }
+          }
         }
+        break;
+
+        case protocolType::ISP:
+        {
+          ISP isp(&spi2, prog_clk_100KHz, storage);
+          ADD_SCREEN(screenWindow::PROGRAM);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(isp.program(&firmwareList[selected_fw_id]));
+            last_programming_status = (prog_text_idx == static_cast<uint8_t>(ISP_error::SUCCESS));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(isp.dump(&dump_fw));
+            last_programming_status = (prog_text_idx == static_cast<uint8_t>(ISP_error::SUCCESS));
+            if (last_programming_status){
+              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+            } else {
+              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+            }
+          }
+        }
+        break;
       }
+      
     }
     DISABLE_VOUT();
   }
@@ -445,11 +470,7 @@ void screen_task(void *arg){
                 } else {
                   screen->printScrollHorizontalTextInRestrictedArea((String(prog_clk_100KHz*100) + "KHz").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
                 }
-                switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    screen->drawSlider(prog_clk_100KHz, MIN_CLOCK_UPDI, MAX_CLOCK_UPDI);
-                    break;
-                }
+                screen->drawSlider(prog_clk_100KHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreqKHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz);
                 break;
 
             case settingsWindow::VOLTAGE:
@@ -1005,7 +1026,7 @@ void storage_task(void *arg){
 
       case storageAction::DELETE_DUMP:
         storage->deleteFirmware(&dump_fw);
-        ADD_SCREEN(current_screen_holder);
+        // ADD_SCREEN(current_screen_holder);
       break;
 
       default:
@@ -1068,25 +1089,15 @@ void endProgCb(void *button_handle, void *usr_data){
               case settingsWindow::PROTOCOL:
                 prog_protocol = (prog_protocol + 1) % static_cast<uint8_t>(protocolType::ENUM_MAX);
                 // guard the clock
-                switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    if (prog_clk_100KHz > MAX_CLOCK_UPDI) prog_clk_100KHz = MAX_CLOCK_UPDI;
-                  break;
-
-                  default:
-                    break;
+                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz){
+                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz;
                 }
               break;
 
               case settingsWindow::CLOCK:
                 prog_clk_100KHz++;
-                switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    if (prog_clk_100KHz > MAX_CLOCK_UPDI) prog_clk_100KHz = MIN_CLOCK_UPDI;
-                  break;
-
-                  default:
-                    break;
+                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz){
+                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreqKHz;
                 }
               break;
 

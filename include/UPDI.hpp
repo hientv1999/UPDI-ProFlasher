@@ -219,13 +219,11 @@ typedef struct {
   Device_UPDI_Data data;        ///< this is data read from device
 } UPDI_Profile;
 
-#define MIN_CLOCK_UPDI      1
-#define MAX_CLOCK_UPDI      9
 
 class UPDI {
 private:
     HardwareSerial *uart;
-    uint32_t max_baud;
+    uint32_t freq;
     Storage* storage;
     UPDI_Profile device;
     int updi_serial_read_wait();
@@ -260,11 +258,20 @@ private:
     #define is_locked() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_LOCKSTATUS))
     bool updi_run_tasks(UPDI_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
 public:
-    explicit UPDI(HardwareSerial *serial, uint32_t baud_rate, Storage* storagePtr)
-        : uart(serial), max_baud(baud_rate), storage(storagePtr) {
-          if (baud_rate > 100000*MIN_CLOCK_UPDI) baud_rate = 100000*MIN_CLOCK_UPDI;
-          if (baud_rate < 100000*MAX_CLOCK_UPDI) baud_rate = 100000*MAX_CLOCK_UPDI;
-        }
+    explicit UPDI(HardwareSerial *serial, uint32_t baud_100KHz, Storage* storagePtr){
+      uart = serial;
+      uart->setPins(RX_UPDI, TX_UPDI);
+      uint8_t maxFreq = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].maxFreqKHz;
+      uint8_t minFreq = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].minFreqKHz;
+      freq = baud_100KHz * 100000;
+      if (baud_100KHz > maxFreq) freq = maxFreq*100000; else if (baud_100KHz < minFreq) freq = minFreq*100000;
+      storage = storagePtr;
+    }
+    ~UPDI(){
+      if (uart) {
+        uart->end();
+      }
+    }
 
     UPDI_error program(const fw_detail* fw);
     UPDI_error dump(fw_detail* fw);

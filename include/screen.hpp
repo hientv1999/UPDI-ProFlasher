@@ -83,7 +83,7 @@ class Screen {
         void displayUpload(uint8_t &frame);
         void displayLoading(uint8_t &frame);
         void displayAlert(const char* text, uint16_t &cursor);
-        void displayClock(uint8_t &frame, uint8_t prog_clk_100KHz);
+        // void displayClock(uint8_t &frame, uint8_t prog_clk_100KHz);
         // static icon
         void drawStatusBar();
         void drawProgressBar(const uint8_t left_x, const uint8_t top_y, const uint8_t width, const uint8_t height, const uint8_t perc);

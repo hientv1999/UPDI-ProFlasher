@@ -575,42 +575,42 @@ void Screen::displayAlert(const char* text, uint16_t &cursor){
     display->drawRoundRect(left_x-2, top_y-6, right_x - left_x+4, bottom_y - top_y+12, 6, SH110X_WHITE);
 }
 
-void Screen::displayClock(uint8_t &frame, uint8_t prog_clk_100KHz){
-    display->fillRect(0, 16, SCREEN_WIDTH, 16, SH110X_BLACK);
-    const uint8_t barY = 16;
-    const uint8_t barHeight = 16;
-    const uint8_t topY = barY + 2;
-    const uint8_t botY = barY + barHeight - 2;
+// void Screen::displayClock(uint8_t &frame, uint8_t prog_clk_100KHz){
+//     display->fillRect(0, 16, SCREEN_WIDTH, 16, SH110X_BLACK);
+//     const uint8_t barY = 16;
+//     const uint8_t barHeight = 16;
+//     const uint8_t topY = barY + 2;
+//     const uint8_t botY = barY + barHeight - 2;
 
-    prog_clk_100KHz = constrain(prog_clk_100KHz, MIN_CLOCK_100KHZ, MAX_CLOCK_100KHZ);
-    uint8_t pulseW = MAX_CLOCK_100KHZ - prog_clk_100KHz;  // pulse width in pixels
-    uint8_t cycleW = 2 * pulseW;
+//     prog_clk_100KHz = constrain(prog_clk_100KHz, MIN_CLOCK_100KHZ, MAX_CLOCK_100KHZ);
+//     uint8_t pulseW = MAX_CLOCK_100KHZ - prog_clk_100KHz;  // pulse width in pixels
+//     uint8_t cycleW = 2 * pulseW;
 
-    uint8_t phase = frame % cycleW;
+//     uint8_t phase = frame % cycleW;
 
-    // Draw full waveform in the bar width
-    for (uint8_t x = 0; x < SCREEN_WIDTH; x++) {
-        // Position within the wave cycle, shifted by phase (animation)
-        uint8_t posInCycle = (x + phase) % cycleW;
-        if (posInCycle == 0) {
-            // Rising edge vertical line
-            display->drawLine(x, botY, x, topY, SH110X_WHITE);
-        }
-        else if (posInCycle == pulseW) {
-            // Falling edge vertical line
-            display->drawLine(x, topY, x, botY, SH110X_WHITE);
-        }
-        // Draw horizontal high pulse
-        if (posInCycle > 0 && posInCycle < pulseW) {
-            display->drawPixel(x, topY, SH110X_WHITE);
-        }
-        // Draw horizontal low pulse
-        else if (posInCycle > pulseW && posInCycle < cycleW) {
-            display->drawPixel(x, botY, SH110X_WHITE);
-        }
-    }
-    frame ++;
-}
+//     // Draw full waveform in the bar width
+//     for (uint8_t x = 0; x < SCREEN_WIDTH; x++) {
+//         // Position within the wave cycle, shifted by phase (animation)
+//         uint8_t posInCycle = (x + phase) % cycleW;
+//         if (posInCycle == 0) {
+//             // Rising edge vertical line
+//             display->drawLine(x, botY, x, topY, SH110X_WHITE);
+//         }
+//         else if (posInCycle == pulseW) {
+//             // Falling edge vertical line
+//             display->drawLine(x, topY, x, botY, SH110X_WHITE);
+//         }
+//         // Draw horizontal high pulse
+//         if (posInCycle > 0 && posInCycle < pulseW) {
+//             display->drawPixel(x, topY, SH110X_WHITE);
+//         }
+//         // Draw horizontal low pulse
+//         else if (posInCycle > pulseW && posInCycle < cycleW) {
+//             display->drawPixel(x, botY, SH110X_WHITE);
+//         }
+//     }
+//     frame ++;
+// }
 
 void Screen::drawStatusBar(){
     display->fillRect(0, 0, SCREEN_WIDTH, 16, SH110X_BLACK);
@@ -732,13 +732,14 @@ void Screen::drawCheckmark(uint8_t x, uint8_t y){
 }
 
 void Screen::drawPinLayout(protocolType protocol){
-    ProtocolPinLayout layout = prog_protocol_layouts[static_cast<uint8_t>(protocol)];
+    ProtocolPinLayout layout = prog_protocol_settings[static_cast<uint8_t>(protocol)];
     // Top-left corner of 28x32 image
     uint8_t lx = (SCREEN_WIDTH/2-28)/2;
     uint8_t ty = 20;
     // splitter
     display->drawFastVLine(SCREEN_WIDTH/2, 16, SCREEN_HEIGHT-16, SH110X_WHITE);
     if (screen_flipped){
+        display->fillRect(0, 16, SCREEN_WIDTH/2, SCREEN_HEIGHT-16, SH110X_BLACK);
         lx += SCREEN_WIDTH/2;
         // Draw wires
         const int spacing = (SCREEN_HEIGHT - INTERFACE_PIN_COUNT * 3) / (INTERFACE_PIN_COUNT - 1);
@@ -752,13 +753,14 @@ void Screen::drawPinLayout(protocolType protocol){
         // Pin labels
         const uint8_t label_spacing = (SCREEN_HEIGHT - 17) / layout.pinCount;
         for (uint8_t i = 0; i < layout.pinCount; i++) {
-            uint8_t y = 17 + label_spacing / 2 + (layout.pinCount - 1 - layout.pinSelected[i]) * label_spacing;
+            uint8_t y = 17 + label_spacing / 2 + (layout.pinCount - 1 - i) * label_spacing;
             // Print label on right side
             display->setCursor(31, y - 4);
-            display->print(layout.pinLabels[layout.pinSelected[i]]);
+            display->print(layout.pinLabels[i]);
             display->drawLine(9, 1 + (INTERFACE_PIN_COUNT - 1 - layout.pinSelected[i]) * (3 + spacing), 23, y, SH110X_WHITE);
         }
     } else {
+        display->fillRect(SCREEN_WIDTH/2+1, 16, SCREEN_WIDTH/2, SCREEN_HEIGHT-16, SH110X_BLACK);
         // Draw wires
         const int spacing = (SCREEN_HEIGHT - INTERFACE_PIN_COUNT*3)/(INTERFACE_PIN_COUNT - 1);
         for (uint8_t i = 0; i < INTERFACE_PIN_COUNT; i++) {
@@ -772,9 +774,9 @@ void Screen::drawPinLayout(protocolType protocol){
         const uint8_t label_spacing = (SCREEN_HEIGHT-17) / layout.pinCount;
         for (uint8_t i = 0; i < layout.pinCount; i++){
             // Print pin label
-            uint8_t y = 17 + label_spacing / 2 + layout.pinSelected[i] * label_spacing;
+            uint8_t y = 17 + label_spacing / 2 + i * label_spacing;
             display->setCursor(SCREEN_WIDTH/2+2, y-4);
-            display->print(layout.pinLabels[layout.pinSelected[i]]);
+            display->print(layout.pinLabels[i]);
             display->drawLine(SCREEN_WIDTH - 32, y, SCREEN_WIDTH-9, 1 + layout.pinSelected[i]*(3+spacing), SH110X_WHITE);  // long wire
         }
     }

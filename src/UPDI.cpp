@@ -286,24 +286,24 @@ bool UPDI::updi_unlock() {
 bool UPDI::updi_init() {
     uart->setTimeout(10);
     // go very slow to double break
-    uart->begin(min((uint32_t)max_baud, (uint32_t)2000), SERIAL_8E2);    // ensure BREAK character duration is longer than 24.6ms
+    uart->begin(min((uint32_t)freq, (uint32_t)2000), SERIAL_8E2);    // ensure BREAK character duration is longer than 24.6ms
     uint8_t data[2] = {UPDI_BREAK, UPDI_BREAK};
     if (!updi_serial_send(data, 2)) return false;
     // we can go a bit faster now
-    uart->begin(min((uint32_t)max_baud, (uint32_t)225000), SERIAL_8E2);
+    uart->begin(min((uint32_t)freq, (uint32_t)225000), SERIAL_8E2);
     if (!udpi_store_ctrl_stat(UPDI_CS_CTRLB, 1 << UPDI_CTRLB_CCDETDIS_BIT)) return false;  // collision and contention detection disable
     if (!udpi_store_ctrl_stat(UPDI_CS_CTRLA, 1 << UPDI_CTRLA_IBDLY_BIT)) return false;     // inter-byte delay enable
     // we are on Autobahn now
     uint8_t config;
-    if (max_baud > 450000) {
+    if (freq > 450000) {
         config = 0x01; // set 16mhz for 0.3-0.9Mbps
-    } else if (max_baud > 225000){
+    } else if (freq > 225000){
         config = 0x02; // set 16mhz for 0.15-0.45Mbps
     } else {
         config = 0x03; // set 16mhz for 0.075-0.225Mbps
     }
     if (!udpi_store_ctrl_stat(UPDI_ASI_CTRLA, config)) return false;
-    uart->begin(max_baud, SERIAL_8E2); // reset baud to max
+    uart->begin(freq, SERIAL_8E2); // reset baud to max
     device.data.updi_rev = (updi_load_ctrl_stat(UPDI_CS_STATUSA) >> 4);
     return device.data.updi_rev;
 }
@@ -795,10 +795,12 @@ UPDI_error UPDI::program(const fw_detail* fw){
         }
         LOGLN("OK!");
     }    
+
+    LOGLN(" - Resetting target MCU...");
+    updi_apply_reset();
     prog_perc = 100;
     LOG("\nTook (ms): "); 
     LOGLN(xTaskGetTickCount()-stamp);
-    updi_apply_reset();
     return UPDI_error::SUCCESS;
 }
 
@@ -826,7 +828,10 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::UNLOCK_FAIL);
     prog_perc = 3;
     LOG(" - Checking lock status...");
-    if (is_locked()) return UPDI_error::UNLOCK_FAIL;
+    if (is_locked()){
+        LOG("Chip is locked, cannot read...");
+        return UPDI_error::UNLOCK_FAIL;
+    } 
     LOGLN("OK!");
 
     // ensure chip is in NVM progmode
@@ -863,7 +868,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
-    while (dataPointer <maxReadSize) {
+    while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
             if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)) {
@@ -1008,6 +1013,10 @@ UPDI_error UPDI::dump(fw_detail* fw){
     fw->fuseSize = dataPointer;
     LOGLN("OK!");
 
+    LOGLN(" - Resetting target MCU...");
     updi_apply_reset();
+    prog_perc = 100;
+    LOG("\nTook (ms): "); 
+    LOGLN(xTaskGetTickCount()-stamp);
     return UPDI_error::SUCCESS;
 }
