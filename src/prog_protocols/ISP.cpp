@@ -1,4 +1,5 @@
-#include "ISP.hpp"
+#include "prog_protocols/ISP.hpp"
+
 
 char* error_isp_text[] = {
   "No response",
@@ -57,7 +58,7 @@ uint8_t ISP::spi_transaction(uint8_t a, uint8_t b, uint8_t c, uint8_t d){
     return spi_bus->transfer(d);
 }
 
-bool ISP::isp_run_tasks(ISP_task tasks, uint8_t *data, uint32_t address, uint32_t size){
+bool ISP::run_tasks(ISP_task tasks, uint8_t *data, uint32_t address, uint32_t size){
     TickType_t start_wait = xTaskGetTickCount();
     while (spi_transaction(0xF0, 0x00, 0x00, 0x00) & 0x01 == 1) {
         if (xTaskGetTickCount() - start_wait > pdMS_TO_TICKS(10)) {
@@ -178,9 +179,6 @@ ISP_error ISP::program(const fw_detail* fw){
     LOGLN("------------------------------");
     LOG("Firmware ");
     LOGLN(fw->fwName);
-    spi_bus->begin(IO25, IO26, IO27);
-    spi_bus->setFrequency(freq);
-    spi_bus->setHwCs(false);
     // Enter program mode
     prog_perc = 0;
     LOG(" - Initializing ISP connection...");
@@ -209,7 +207,7 @@ ISP_error ISP::program(const fw_detail* fw){
     LOG(" - Checking lock status...");
     if (spi_transaction(0x58, 0x00, 0x00, 0x00) != 0xFF){
         LOG("Chip is locked, trying to erase...");
-        if (!isp_run_tasks(ISP_task::CHIP_ERASE)) {
+        if (!run_tasks(ISP_task::CHIP_ERASE)) {
             LOGLN("Failed!");
             return ISP_error::UNLOCK_FAIL;
         }
@@ -221,7 +219,7 @@ ISP_error ISP::program(const fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(ISP_error::SIGNATURE_FAIL);
     prog_perc = 5;
     LOG(" - Reading signature...");
-    if (!isp_run_tasks(ISP_task::GET_SIGNATURE)){
+    if (!run_tasks(ISP_task::GET_SIGNATURE)){
         LOGLN("Failed!");
         return ISP_error::SIGNATURE_FAIL;
     }
@@ -244,7 +242,7 @@ ISP_error ISP::program(const fw_detail* fw){
     if (!is_erased){
         prog_text_idx = static_cast<uint8_t>(ISP_error::ERASE_FAIL);
         LOG(" - Erasing chip...");
-        if (!isp_run_tasks(ISP_task::CHIP_ERASE)){
+        if (!run_tasks(ISP_task::CHIP_ERASE)){
             LOGLN("Failed!");
             return ISP_error::ERASE_FAIL;
         }
@@ -276,7 +274,7 @@ ISP_error ISP::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!isp_run_tasks(ISP_task::WRITE_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)){
+                    if (!run_tasks(ISP_task::WRITE_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)){
                         LOGLN("Failed!");
                         return ISP_error::WRITE_HEX_FAIL;
                     }  
@@ -305,7 +303,7 @@ ISP_error ISP::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(ISP_error::READ_HEX_FAIL);
-            if (!isp_run_tasks(ISP_task::READ_HEX, pageBuffer, device.config->flash_start + dataPointer, chunkSize)){
+            if (!run_tasks(ISP_task::READ_HEX, pageBuffer, device.config->flash_start + dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return ISP_error::READ_HEX_FAIL;
             }
@@ -347,7 +345,7 @@ ISP_error ISP::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!isp_run_tasks(ISP_task::WRITE_EEP, pagePtr, dataPointer, chunkSize)){
+                    if (!run_tasks(ISP_task::WRITE_EEP, pagePtr, dataPointer, chunkSize)){
                         LOGLN("Failed!");
                         return ISP_error::WRITE_EEP_FAIL;
                     }  
@@ -376,7 +374,7 @@ ISP_error ISP::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(ISP_error::READ_EEP_FAIL);
-            if (!isp_run_tasks(ISP_task::READ_EEP, pageBuffer, dataPointer, chunkSize)){
+            if (!run_tasks(ISP_task::READ_EEP, pageBuffer, dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return ISP_error::READ_EEP_FAIL;
             }  
@@ -399,7 +397,7 @@ ISP_error ISP::program(const fw_detail* fw){
         LOG(" - Reading fuses...");
         prog_text_idx = static_cast<uint8_t>(ISP_error::READ_FUSE_FAIL);
         prog_perc = 88;
-        if (!isp_run_tasks(ISP_task::READ_FUSES, device.details.fuses, 0, ISP_NUM_FUSES)){
+        if (!run_tasks(ISP_task::READ_FUSES, device.details.fuses, 0, ISP_NUM_FUSES)){
             LOGLN("Failed!");
             return ISP_error::READ_FUSE_FAIL;
         }
@@ -438,7 +436,7 @@ ISP_error ISP::program(const fw_detail* fw){
                 LOG("\t");
             }
         }
-        if (!isp_run_tasks(ISP_task::WRITE_FUSES, updiBuffer, 0, ISP_NUM_FUSES)){
+        if (!run_tasks(ISP_task::WRITE_FUSES, updiBuffer, 0, ISP_NUM_FUSES)){
             LOGLN("Failed!");
             return ISP_error::WRITE_FUSE_FAIL;
         }
@@ -448,7 +446,7 @@ ISP_error ISP::program(const fw_detail* fw){
         LOG(" - Verifying fuses...");
         prog_text_idx = static_cast<uint8_t>(ISP_error::VERIFY_FUSE_FAIL);
         prog_perc = 96;
-        if (!isp_run_tasks(ISP_task::READ_FUSES, device.details.fuses, 0, ISP_NUM_FUSES)){
+        if (!run_tasks(ISP_task::READ_FUSES, device.details.fuses, 0, ISP_NUM_FUSES)){
             LOGLN("Failed!");
             return ISP_error::READ_FUSE_FAIL;
         }
@@ -479,9 +477,6 @@ ISP_error ISP::dump(fw_detail* fw){
     size_t bufferSize, bufferReadPointer;
     LOGLN("------------------------------");
     LOG("Dumping Firmware ");
-    spi_bus->begin(IO25, IO26, IO27);
-    spi_bus->setFrequency(freq);
-    spi_bus->setHwCs(false);
     // check ISP connection
     prog_text_idx = static_cast<uint8_t>(ISP_error::NO_RESPONSE);
     prog_perc = 0;
@@ -519,7 +514,7 @@ ISP_error ISP::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(ISP_error::SIGNATURE_FAIL);
     prog_perc = 10;
     LOG(" - Reading signature...");
-    if (!isp_run_tasks(ISP_task::GET_SIGNATURE)){
+    if (!run_tasks(ISP_task::GET_SIGNATURE)){
         LOGLN("Failed!");
         return ISP_error::SIGNATURE_FAIL;
     }
@@ -547,7 +542,7 @@ ISP_error ISP::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!isp_run_tasks(ISP_task::READ_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)) {
+        if (!run_tasks(ISP_task::READ_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return ISP_error::READ_HEX_FAIL;
         }
@@ -593,7 +588,7 @@ ISP_error ISP::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!isp_run_tasks(ISP_task::READ_EEP, pagePtr, dataPointer, pagesize)) {
+        if (!run_tasks(ISP_task::READ_EEP, pagePtr, dataPointer, pagesize)) {
             LOGLN("Failed!");
             return ISP_error::READ_EEP_FAIL;
         }
@@ -624,7 +619,7 @@ ISP_error ISP::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(ISP_error::READ_FUSE_FAIL);
     prog_perc = 90;
     // Read fuses
-    if (!isp_run_tasks(ISP_task::READ_FUSES, device.details.fuses, 0, ISP_NUM_FUSES)) {
+    if (!run_tasks(ISP_task::READ_FUSES, device.details.fuses, 0, ISP_NUM_FUSES)) {
         LOGLN("Failed!");
         return ISP_error::READ_FUSE_FAIL;
     }

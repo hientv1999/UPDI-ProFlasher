@@ -1,4 +1,4 @@
-#include "protocols.hpp"
+#include "prog_protocols/protocols.hpp"
 
 bool chipNameMatches(const char *canonicalName, const char *fullName) {
     size_t lenCan = strlen(canonicalName);

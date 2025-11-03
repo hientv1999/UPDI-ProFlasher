@@ -1,5 +1,5 @@
-#include "UPDI.hpp"
-#include "protocols.hpp"
+#include "prog_protocols/UPDI.hpp"
+
 
 char* error_updi_text[] = {
   "No response",
@@ -208,7 +208,7 @@ bool UPDI::updi_read_data(const uint32_t address, uint8_t *buf, const uint32_t s
     return updi_load_pointer_inc(buf, size);
 }
 
-bool UPDI::updi_write_data(const uint32_t address, uint8_t *data, const uint32_t len){
+bool UPDI::updi_write_data(const uint32_t address, const uint8_t *data, const uint32_t len){
     if (len == 1) {
         if (!updi_store_byte(address, data[0])) return false;
     } else if (len == 2) {
@@ -332,7 +332,7 @@ bool UPDI::updi_wait_flash_ready(){
     return false;
 }
 
-bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t size){
+bool UPDI::run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t size){
     switch (tasks){
         case UPDI_task::GET_SIGNATURE:
         {    
@@ -367,15 +367,9 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
             break;
 
         case UPDI_task::READ_HEX:
-        {
             if (data == NULL) return false;
             if (size > device.config->flash_pagesize) return false;
-            uint8_t err_count = 0;
-            while (!updi_read_data(address, data, size)){
-                err_count ++;
-                if (err_count > 4) return false;
-            }
-        }
+            if (!updi_read_data(address, data, size)) return false;
             break;
 
         case UPDI_task::WRITE_HEX:
@@ -385,15 +379,9 @@ bool UPDI::updi_run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint
             break;
 
         case UPDI_task::READ_EEP:
-        {
             if (data == NULL) return false;
             if (size > device.config->eeprom_pagesize) return false;
-            uint8_t err_count = 0;
-            while (!updi_read_data(address, data, size)){
-                err_count ++;
-                if (err_count > 4) return false;
-            }
-        }
+            if (!updi_read_data(address, data, size)) return false;
             break;
 
         case UPDI_task::WRITE_EEP:
@@ -484,7 +472,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::SIGNATURE_FAIL);
     prog_perc = 9;
     LOG(" - Reading signature...");
-    if (!updi_run_tasks(UPDI_task::GET_SIGNATURE)){
+    if (!run_tasks(UPDI_task::GET_SIGNATURE)){
         LOGLN("Failed!");
         return UPDI_error::SIGNATURE_FAIL;
     }
@@ -508,7 +496,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     if (!is_erased){
         prog_text_idx = static_cast<uint8_t>(UPDI_error::ERASE_FAIL);
         LOG(" - Erasing chip...");
-        if (!updi_run_tasks(UPDI_task::CHIP_ERASE)){
+        if (!run_tasks(UPDI_task::CHIP_ERASE)){
             LOGLN("Failed!");
             return UPDI_error::ERASE_FAIL;
         }
@@ -541,7 +529,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!updi_run_tasks(UPDI_task::WRITE_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)){
+                    if (!run_tasks(UPDI_task::WRITE_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)){
                         LOGLN("Failed!");
                         return UPDI_error::WRITE_HEX_FAIL;
                     }  
@@ -570,7 +558,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_HEX_FAIL);
-            if (!updi_run_tasks(UPDI_task::READ_HEX, pageBuffer, device.config->flash_start + dataPointer, chunkSize)){
+            if (!run_tasks(UPDI_task::READ_HEX, pageBuffer, device.config->flash_start + dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return UPDI_error::READ_HEX_FAIL;
             }
@@ -612,7 +600,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!updi_run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
+                    if (!run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
                         LOGLN("Failed!");
                         return UPDI_error::WRITE_EEP_FAIL;
                     }  
@@ -641,7 +629,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_EEP_FAIL);
-            if (!updi_run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
+            if (!run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return UPDI_error::READ_EEP_FAIL;
             }  
@@ -684,7 +672,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!updi_run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
+                    if (!run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
                         LOGLN("Failed!");
                         return UPDI_error::WRITE_USR_FAIL;
                     }  
@@ -713,7 +701,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_USR_FAIL);
-            if (!updi_run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
+            if (!run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return UPDI_error::READ_USR_FAIL;
             }  
@@ -736,7 +724,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
         LOG(" - Reading fuses...");
         prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_FUSE_FAIL);
         prog_perc = 92;
-        if (!updi_run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
+        if (!run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::READ_FUSE_FAIL;
         }
@@ -775,7 +763,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
                 LOG("\t");
             }
         }
-        if (!updi_run_tasks(UPDI_task::WRITE_FUSES, updiBuffer, 0, AVR_NUM_FUSES)){
+        if (!run_tasks(UPDI_task::WRITE_FUSES, updiBuffer, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::WRITE_FUSE_FAIL;
         }
@@ -785,7 +773,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
         LOG(" - Verifying fuses...");
         prog_text_idx = static_cast<uint8_t>(UPDI_error::VERIFY_FUSE_FAIL);
         prog_perc = 98;
-        if (!updi_run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
+        if (!run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::READ_FUSE_FAIL;
         }
@@ -851,7 +839,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::SIGNATURE_FAIL);
     prog_perc = 9;
     LOG(" - Reading signature...");
-    if (!updi_run_tasks(UPDI_task::GET_SIGNATURE)){
+    if (!run_tasks(UPDI_task::GET_SIGNATURE)){
         LOGLN("Failed!");
         return UPDI_error::SIGNATURE_FAIL;
     }
@@ -879,7 +867,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!updi_run_tasks(UPDI_task::READ_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)) {
+        if (!run_tasks(UPDI_task::READ_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return UPDI_error::READ_HEX_FAIL;
         }
@@ -925,7 +913,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!updi_run_tasks(UPDI_task::READ_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, pagesize)) {
+        if (!run_tasks(UPDI_task::READ_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return UPDI_error::READ_EEP_FAIL;
         }
@@ -971,7 +959,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!updi_run_tasks(UPDI_task::READ_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, pagesize)) {
+        if (!run_tasks(UPDI_task::READ_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return UPDI_error::READ_USR_FAIL;
         }
@@ -1002,7 +990,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_FUSE_FAIL);
     prog_perc = 90;
     // Read fuses
-    if (!updi_run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)) {
+    if (!run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)) {
         LOGLN("Failed!");
         return UPDI_error::READ_FUSE_FAIL;
     }

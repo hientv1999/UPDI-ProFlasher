@@ -75,7 +75,7 @@
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
 
-#define PAGE_SIZE      256       
+#define PAGE_SIZE      4096       
 #define BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
@@ -167,6 +167,7 @@ enum class settingsWindow {
 enum class protocolType {
   UPDI,
   ISP,
+  NRF_SWD,
   ENUM_MAX
 };
 
@@ -244,7 +245,14 @@ const ProtocolPinLayout prog_protocol_settings[] = {
     .minFreqKHz = 1,
     .maxFreqKHz = 33
   },
-  
+  // NRF_SWD
+  {
+    .pinLabels = (const char* const[]){"GND", "VDD", "SWDIO", "SWCLK"},
+    .pinSelected = (const uint8_t[]){0, 2, 3, 4},
+    .pinCount = 4,
+    .minFreqKHz = 1,
+    .maxFreqKHz = 32
+  }
 };
 
 

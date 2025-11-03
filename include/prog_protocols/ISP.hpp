@@ -87,24 +87,31 @@ class ISP {
         ISP_Profile device;
         uint8_t spi_transaction(uint8_t a, uint8_t b, uint8_t c, uint8_t d);
         
-        bool isp_run_tasks(ISP_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
+        bool run_tasks(ISP_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     
         public:
-        explicit ISP(SPIClass *bus, uint32_t baud_100KHz, Storage* storagePtr){
+        explicit ISP(SPIClass *bus, uint8_t baud_100KHz, Storage* storagePtr){
             spi_bus = bus;
-            uint8_t maxFreq = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].maxFreqKHz;
-            uint8_t minFreq = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].minFreqKHz;
-            if (baud_100KHz > maxFreq) freq = 100000*maxFreq;
-            if (baud_100KHz < minFreq) freq = 100000*minFreq;
+            spi_bus->begin(IO25, IO26, IO27);
+            spi_bus->setFrequency(freq);
+            spi_bus->setHwCs(false);
+            uint8_t maxFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].maxFreqKHz;
+            uint8_t minFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].minFreqKHz;
+            if (baud_100KHz > maxFreqKHz) freq = 100000*maxFreqKHz;
+            if (baud_100KHz < minFreqKHz) freq = 100000*minFreqKHz;
             storage = storagePtr;
         }
         ~ISP() {
-        if (spi_bus) {
-            spi_bus->end();
-            digitalWrite(RX_UPDI, true);
-            vTaskDelay(pdMS_TO_TICKS(5));
+          if (spi_bus) {
+              spi_bus->end();
+          }
+          digitalWrite(RX_UPDI, true);
+          vTaskDelay(pdMS_TO_TICKS(5));
+          pinMode(RX_UPDI, INPUT);
+          pinMode(IO25, INPUT);
+          pinMode(IO26, INPUT);
+          pinMode(IO27, INPUT);
         }
-    }
         ISP_error program(const fw_detail* fw);
         ISP_error dump(fw_detail* fw);
     };

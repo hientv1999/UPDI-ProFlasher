@@ -6,8 +6,8 @@
 #include <FastLED.h>
 #include "SparkFun_LIS2DH12.h"
 #include "MCP4017.hpp"
-#include "UPDI.hpp"
-#include "ISP.hpp"
+#include "prog_protocols/UPDI.hpp"
+#include "prog_protocols/ISP.hpp"
 #include "Button.h"
 #include "screen.hpp"
 #include "config.hpp"

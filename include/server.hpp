@@ -10,7 +10,6 @@
 #include "ArduinoJson.h"
 #include "MCP4017.hpp"
 #include <Update.h>
-#include "UPDI.hpp"
 
 extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];
 extern char selected_fw_name[MAX_FIRMWARE_NAME+1];

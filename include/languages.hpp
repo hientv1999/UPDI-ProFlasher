@@ -30,7 +30,8 @@ char* prog_mode_text[] = {
 
 char* prog_protocol_text[]= {
   "UPDI",
-  "ISP"
+  "ISP",
+  "NRF SWD"
 };
 
 
