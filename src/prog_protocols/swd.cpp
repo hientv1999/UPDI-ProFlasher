@@ -1,26 +1,13 @@
 #include "prog_protocols/swd.hpp"
 
-uint32_t SWD::init(){ //Returns the ID
-  write(0xffffffff, 32);
-  write(0xffffffff, 32);
-  write(0xe79e, 16);
-  write(0xffffffff, 32);
-  write(0xffffffff, 32);
-  write(0, 32);
-  write(0, 32);
-
-  dpidr_t idcode; 
-  DP_Read(DP_IDCODE, &idcode.id);
-  LOGF("SWD revision: %d\n", idcode.fields.version);
-  LOGF("SWD part number: 0x%02X\n", idcode.fields.partno);
-  LOGF("SWD reserved: %d\n", idcode.fields.res0);
-  if (idcode.fields.minimal) LOGF("MINDP  implementation\n");
-    else LOGF("Full implementation\n");
-  if (idcode.fields.version == 0x1) LOGLN("JTA-DP");
-    else LOGLN("SW-DP");
-  LOGF("SWD Continuation code: %d\n", idcode.fields.continuation);
-  LOGF("SWD identity: %s\n", get_jedec_vendor_name(idcode.fields.identity));
-  return idcode.id;
+void SWD::pulse_clock() {
+  rmt_item32_t item;
+  item.level0 = 0;
+  item.duration0 = 1; 
+  item.level1 = 1;
+  item.duration1 = 1; 
+  rmt_write_items(RMT_CHANNEL_0, &item, 1, true);
+  rmt_wait_tx_done(RMT_CHANNEL_0, portMAX_DELAY);
 }
 
 bool SWD::calc_parity(uint32_t in_data){
@@ -32,27 +19,21 @@ bool SWD::calc_parity(uint32_t in_data){
   return in_data;
 }
 
-void SWD::turn(bool WR){ //1 = Write 0 = Read
-  digitalWrite(swdio, HIGH);
-  pinMode(swdio, INPUT_PULLUP);
-  digitalWrite(swclk, LOW);
-  delayMicroseconds(2);
-  digitalWrite(swclk, HIGH);
-  delayMicroseconds(2);
-  if (WR) pinMode(swdio, OUTPUT);
+void SWD::turn(bool WR) {
+  // Generate a short clock pulse before switching
+  digitalWrite(swdio, HIGH);       // pull SWDIO high briefly
+  pinMode(swdio, INPUT_PULLUP);    // prepare for read
+  pulse_clock();                    // generate SWCLK pulse
+  if (WR) pinMode(swdio, OUTPUT);  // set SWDIO as output for write
   turn_state = WR;
 }
-
 
 void SWD::write(uint32_t in_data, uint8_t bits){
   if (!turn_state) turn(1);
   while (bits--){
     digitalWrite(swdio, in_data & 1);
-    digitalWrite(swclk, LOW);
-    delayMicroseconds(2);
+    pulse_clock();
     in_data >>= 1;
-    digitalWrite(swclk, HIGH);
-    delayMicroseconds(2);
   }
 }
 
@@ -62,11 +43,8 @@ uint32_t SWD::read(uint8_t bits){
   if (turn_state) turn(0);
   while (bits--){
     if (digitalRead(swdio)) out_data |= input_bit;
-    digitalWrite(swclk, LOW);
-    delayMicroseconds(2);
+    pulse_clock();
     input_bit <<= 1;
-    digitalWrite(swclk, HIGH);
-    delayMicroseconds(2);
   }
   return out_data;
 }
@@ -92,6 +70,29 @@ bool SWD::transfer(unsigned port_address, bool APorDP, bool RW, uint32_t* p_data
   }
   write(0, 32);
   return false;
+}
+
+uint32_t SWD::init(){ //Returns the ID
+  write(0xffffffff, 32);
+  write(0xffffffff, 32);
+  write(0xe79e, 16);
+  write(0xffffffff, 32);
+  write(0xffffffff, 32);
+  write(0, 32);
+  write(0, 32);
+
+  dpidr_t idcode; 
+  DP_Read(DP_IDCODE, &idcode.id);
+  LOGF("SWD revision: %d\n", idcode.fields.version);
+  LOGF("SWD part number: 0x%02X\n", idcode.fields.partno);
+  LOGF("SWD reserved: %d\n", idcode.fields.res0);
+  if (idcode.fields.minimal) LOGF("MINDP  implementation\n");
+    else LOGF("Full implementation\n");
+  if (idcode.fields.version == 0x1) LOGLN("JTA-DP");
+    else LOGLN("SW-DP");
+  LOGF("SWD Continuation code: %d\n", idcode.fields.continuation);
+  LOGF("SWD identity: %s\n", get_jedec_vendor_name(idcode.fields.identity));
+  return idcode.id;
 }
 
 bool SWD::AP_Write(unsigned addr, uint32_t data){

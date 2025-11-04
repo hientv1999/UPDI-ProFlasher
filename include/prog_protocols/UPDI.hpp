@@ -264,7 +264,9 @@ public:
       uint8_t maxFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].maxFreq_100KHz;
       uint8_t minFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].minFreq_100KHz;
       freq = baud_100KHz * 100000;
-      if (baud_100KHz > maxFreq_100KHz) freq = maxFreq_100KHz * 100000; else if (baud_100KHz < minFreq_100KHz) freq = minFreq_100KHz * 100000;
+      if (baud_100KHz > maxFreq_100KHz) freq = maxFreq_100KHz * 100000;
+        else if (baud_100KHz < minFreq_100KHz) freq = 100000*minFreq_100KHz;
+        else freq = 100000*baud_100KHz;
       storage = storagePtr;
     }
     ~UPDI(){

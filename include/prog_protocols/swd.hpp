@@ -3,6 +3,7 @@
 
 #include "config.hpp"
 #include "protocols.hpp"
+#include "driver/rmt.h"
 
 typedef union {
     uint32_t id;
@@ -47,7 +48,8 @@ class SWD {
     private:
         uint8_t swclk;
         uint8_t swdio;
-        bool turn_state = 0;
+        bool turn_state;
+        void pulse_clock();
         bool calc_parity(uint32_t in_data);
         void turn(bool WR);
         void write(uint32_t data, uint8_t bits);
@@ -55,13 +57,28 @@ class SWD {
         bool transfer(unsigned port_address, bool APorDP, bool RW, uint32_t* p_data);
         
     public:
-        explicit SWD(uint8_t swclk_pin, uint8_t swdio_pin){
-            swclk = swclk_pin;
-            swdio = swdio_pin;
-            pinMode(swclk, OUTPUT);
+        explicit SWD(uint8_t swclk_pin, uint8_t swdio_pin, uint32_t freq)
+            : swclk(swclk_pin), swdio(swdio_pin), turn_state(false) {
+            // Configure SWCLK as RMT output
+            rmt_config_t rmt_tx;
+            rmt_tx.rmt_mode = RMT_MODE_TX;
+            rmt_tx.channel = RMT_CHANNEL_0;
+            rmt_tx.gpio_num = gpio_num_t(swclk_pin);
+            uint32_t tick_raw = 80000000 / (2 * freq);
+            if (tick_raw > 255) tick_raw = 255;
+            if (tick_raw == 0 ) tick_raw = 1;
+            rmt_tx.clk_div = tick_raw; // half period per tick
+            rmt_tx.mem_block_num = 1;
+            rmt_tx.tx_config.loop_en = false;
+            rmt_tx.tx_config.carrier_en = false;
+            rmt_tx.tx_config.idle_output_en = true;
+            rmt_tx.tx_config.idle_level = RMT_IDLE_LEVEL_LOW;
+            rmt_config(&rmt_tx);
+            rmt_driver_install(rmt_tx.channel, 0, 0);    
             pinMode(swdio, INPUT_PULLUP);
         }
         ~SWD(){
+            rmt_driver_uninstall(RMT_CHANNEL_0);
             pinMode(swclk, INPUT);
             pinMode(swdio, INPUT);
         }

@@ -8,6 +8,7 @@
 #include "MCP4017.hpp"
 #include "prog_protocols/UPDI.hpp"
 #include "prog_protocols/ISP.hpp"
+#include "prog_protocols/NRF_SWD.hpp"
 #include "Button.h"
 #include "screen.hpp"
 #include "config.hpp"
@@ -183,6 +184,24 @@ void programming_task(void *arg){
           }
         }
         break;
+
+        case protocolType::NRF_SWD:
+        {
+          NRF_SWD nrf_swd(prog_clk_100KHz, storage);
+          ADD_SCREEN(screenWindow::PROGRAM);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(nrf_swd.program(&firmwareList[selected_fw_id]));
+            last_programming_status = (prog_text_idx == static_cast<uint8_t>(NRF_SWD_error::SUCCESS));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(nrf_swd.dump(&dump_fw));
+            last_programming_status = (prog_text_idx == static_cast<uint8_t>(NRF_SWD_error::SUCCESS));
+            if (last_programming_status){
+              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+            } else {
+              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+            }
+          }
+        }
       }
       
     }

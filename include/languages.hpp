@@ -4,8 +4,8 @@
 #include <map>
 
 enum class Language {
-    English, 
-    Vietnamese
+  English, 
+  Vietnamese
 };
 
 std::map<Language, const char**> translations; 
@@ -33,7 +33,6 @@ char* prog_protocol_text[]= {
   "ISP",
   "NRF SWD"
 };
-
 
 
 #endif
