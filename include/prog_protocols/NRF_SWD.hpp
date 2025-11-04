@@ -43,22 +43,13 @@ typedef struct {
 enum class NRF_SWD_error{
   NO_RESPONSE,
   UNLOCK_FAIL,
-  ENTER_PROG_FAIL,
+  HALT_FAIL,
   SIGNATURE_FAIL,
   MISMATCHED_SIGNATURE,
   ERASE_FAIL,
-  WRITE_HEX_FAIL,
-  READ_HEX_FAIL,
-  VERIFY_HEX_FAIL,
-  WRITE_EEP_FAIL,
-  READ_EEP_FAIL,
-  VERIFY_EEP_FAIL,
-  WRITE_USR_FAIL,
-  READ_USR_FAIL,
-  VERIFY_USR_FAIL,
-  READ_FUSE_FAIL,
-  WRITE_FUSE_FAIL,
-  VERIFY_FUSE_FAIL,
+  WRITE_FLASH_FAIL,
+  READ_FLASH_FAIL,
+  VERIFY_FLASH_FAIL,
   PAGESIZE_TOO_BIG,
   CORRUPTED_FILE,
   SAVE_FAIL,
@@ -68,12 +59,15 @@ enum class NRF_SWD_error{
 extern char* error_nrf_swd_text[];
 
 enum class NRF_SWD_task {
+  INITIALIZE,
+  HALT,
   GET_SIGNATURE,
   CHIP_ERASE,
-  READ_HEX,
-  WRITE_HEX,
-  READ_FUSES,
-  WRITE_FUSES,
+  ERASE_PAGE,
+  ERASE_FLASH,
+  READ_FLASH,
+  WRITE_FLASH,
+  RESET
 };
 /* ---------- FICR ----------*/
 #define NRF_FICR_BASE               0x10000000UL
@@ -154,18 +148,15 @@ class NRF_SWD {
         uint32_t freq;
         Storage* storage;
         const char* map_lookup(uint32_t val, const Map *map, size_t map_size, const char *default_label);
-        void write_port(bool APorDP, uint8_t address, uint32_t value);
+        bool write_port(bool APorDP, uint8_t address, uint32_t value);
         uint32_t read_port(bool APorDP, uint8_t address);
-        void port_selection(bool new_port);
-        bool read_lock_state();
-        void halt();
-        bool begin();
-        void soft_reset();
+        bool port_selection(bool new_port);
+        bool is_unlocked();
         bool read_register(const uint32_t address, uint32_t* value);
         bool write_register(const uint32_t address, const uint32_t value);
         bool read_bank(const uint32_t address, uint8_t *buffer, const uint32_t size);
         bool write_bank(const uint32_t address, const uint8_t *buffer, const uint32_t size);
-        bool run_tasks(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
+        bool run_task(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     
 
     public:

@@ -19,6 +19,14 @@ typedef struct {
   uint32_t eeprom_pagesize; ///< EEPROM page in bytes
 } Device_Config;
 
+typedef struct {
+    uint16_t id;
+    const char *name;
+} jedec_vendor_t;
+
+extern const jedec_vendor_t jedec_vendors[];
+
+const char* get_jedec_vendor_name(uint16_t jedec_id);
 bool chipNameMatches(const char *canonicalName, const char *fullName);
 
 

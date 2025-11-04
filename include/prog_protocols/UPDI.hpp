@@ -33,6 +33,9 @@ enum class UPDI_error{
 extern char* error_updi_text[];
 
 enum class UPDI_task {
+  INITIALIZE,
+  UNLOCK,
+  ENTER_PROGMODE,
   GET_SIGNATURE,
   CHIP_ERASE,
   READ_HEX,
@@ -41,6 +44,7 @@ enum class UPDI_task {
   WRITE_EEP,
   READ_FUSES,
   WRITE_FUSES,
+  RESET
 };
 
 extern uint8_t prog_text_idx;
@@ -247,16 +251,12 @@ private:
     bool updi_write_nvm(const uint32_t address, uint8_t *data, const uint32_t len, const bool use_word_acess);
 
     bool updi_set_repeat(uint16_t repeats);
-    bool updi_apply_reset();
-    bool updi_unlock();
-    bool updi_init();
-    bool updi_enter_NVMprogmode();
     bool updi_wait_flash_ready();
     #define is_in_NVMprogmode() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_NVMPROG))
     #define is_in_UROWprogmode() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_UROWPROG))
     #define is_in_reset() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_RSTSYS))
     #define is_locked() (updi_load_ctrl_stat(UPDI_ASI_SYS_STATUS) & (1 << UPDI_ASI_SYS_STATUS_LOCKSTATUS))
-    bool run_tasks(UPDI_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
+    bool run_task(UPDI_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
 public:
     explicit UPDI(HardwareSerial *serial, uint8_t baud_100KHz, Storage* storagePtr){
       uart = serial;

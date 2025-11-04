@@ -2,30 +2,19 @@
 
 char* error_nrf_swd_text[] = {
   "No response",
-  "Pagesize too big",
-  "Enter prog mode failed",
+  "Unlock failed",
+  "Halt failed",
   "Get chip failed",
   "Wrong chip",
   "Erase chip failed",
-  "Write hex failed",
-  "Reading hex failed",
-  "Verify hex failed",
-  "Write eep failed",
-  "Reading eep failed",
-  "Verify eep failed",
-  "Write usr failed",
-  "Reading usr failed",
-  "Verify usr failed",
-  "Reading fuses failed",
-  "Write fuses failed",
-  "Verify fuses failed",
+  "Write flash failed",
+  "Reading flash failed",
+  "Verify flash failed",
   "Pagesize too big",
   "Corrupted file",
   "Saving failed",
   "OK",
 };
-
-
 
 static const Map part_map[] = {
   {0x52840, "nRF52840"},
@@ -68,12 +57,13 @@ const char* NRF_SWD::map_lookup(uint32_t val, const Map *map, size_t map_size, c
   return default_label;
 }
 
-void NRF_SWD::write_port(bool APorDP, uint8_t address, uint32_t value){
+bool NRF_SWD::write_port(bool APorDP, uint8_t address, uint32_t value){
   uint32_t temp = 0;
-  if (APorDP) swd.AP_Write(address, value);
-  else swd.DP_Write(address, value);
-  swd.DP_Read(DP_RDBUFF, temp);
-  swd.DP_Read(DP_RDBUFF, temp);
+  if (APorDP) if (!swd.AP_Write(address, value)) return false;
+    else if (!swd.DP_Write(address, value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
+  return true;
 }
 
 uint32_t NRF_SWD::read_port(bool APorDP, uint8_t address){
@@ -85,23 +75,16 @@ uint32_t NRF_SWD::read_port(bool APorDP, uint8_t address){
   return temp;
 }
 
-void NRF_SWD::port_selection(bool new_port){
-  swd.DP_Write(DP_SELECT, new_port ? 0x01000000 : 0x00); //Select AP
+bool NRF_SWD::port_selection(bool new_port){
+  return swd.DP_Write(DP_SELECT, new_port ? 0x01000000 : 0x00); //Select AP
 }
 
-bool NRF_SWD::read_lock_state(){
+bool NRF_SWD::is_unlocked(){
   uint32_t temp;
-  port_selection(1);
+  if (!port_selection(1)) return false;
   temp = read_port(1, AP_NRF_APPROTECTSTATUS);
-  port_selection(0);
+  if (!port_selection(0)) return false;
   return temp & 1;
-}
-
-void NRF_SWD::halt(){
-  swd.AP_Write(AP_CSW, 0xa2000002);
-  swd.AP_Write(AP_TAR, 0xe000edf0);
-  uint32_t retry = 500;
-  while (retry--) swd.AP_Write(AP_DRW, 0xA05F0003);
 }
 
 bool NRF_SWD::read_register(const uint32_t address, uint32_t* value){
@@ -111,24 +94,6 @@ bool NRF_SWD::read_register(const uint32_t address, uint32_t* value){
   if (!swd.DP_Read(DP_RDBUFF, *value)) return false;
   if (!swd.DP_Read(DP_RDBUFF, *value)) return false;
   return true;
-}
-
-bool NRF_SWD::begin(){
-  uint32_t temp = swd.init();
-  write_port(0, DP_ABORT, 0x1E); // Clear all errors
-  write_port(0, DP_CTRLSTAT, 0x50000000);
-  return temp == 0x2ba01477;
-  // if (read_lock_state()){ //nRF is unlocked so we can talk to the debugging interface
-  //   halt();
-  // }
-}
-
-void NRF_SWD::soft_reset(){
-  port_selection(1);
-  write_port(1, AP_NRF_RESET, 1);
-  delay(100);
-  write_port(1, AP_NRF_RESET, 0);
-  port_selection(0);
 }
 
 bool NRF_SWD::write_register(const uint32_t address, const uint32_t value){
@@ -190,10 +155,26 @@ bool NRF_SWD::write_bank(const uint32_t address, const uint8_t *buffer, const ui
   return true;
 }
 
-bool NRF_SWD::run_tasks(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint32_t size){
+bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint32_t size){
+  uint32_t temp = 0;
+  TickType_t timeout = xTaskGetTickCount();
   switch (tasks){
+    case NRF_SWD_task::INITIALIZE:
+      temp = swd.init();
+      if (!write_port(0, DP_ABORT, 0x1E)) return false; // Clear all errors
+      if (!write_port(0, DP_CTRLSTAT, 0x50000000)) return false;
+      if (temp != 0x2ba01477) return false;
+      break;
+
+    case NRF_SWD_task::HALT:
+      if (!swd.AP_Write(AP_CSW, 0xa2000002)) return false;
+      if (!swd.AP_Write(AP_TAR, 0xe000edf0)) return false;
+      temp = 500;
+      while (temp--) if (!swd.AP_Write(AP_DRW, 0xA05F0003)) return false;
+      break;
+    
     case NRF_SWD_task::GET_SIGNATURE:
-    {  memset(&device, 0, sizeof(NRF_SWD_Profile)); // clear out any prior data
+      memset(&device, 0, sizeof(NRF_SWD_Profile)); // clear out any prior data
       if (!read_register(NRF_FICR_CODEPAGESIZE, &device.data.codepage_size)) return false;
       if (!read_register(NRF_FICR_CODESIZE, &device.data.codesize)) return false;
       device.data.flash_size = device.data.codepage_size * device.data.codesize;
@@ -235,7 +216,6 @@ bool NRF_SWD::run_tasks(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uin
           device.data.info_variant & 0xFF);
       LOGF("RAM size: %s\n", map_lookup(device.data.info_ram, ram_map, sizeof(ram_map)/sizeof(ram_map[0]), "Unknown"));
       LOGF("Flash size: %s\n", map_lookup(device.data.info_flash, flash_map, sizeof(flash_map)/sizeof(flash_map[0]), "Unknown"));
-      uint32_t temp;
       if (!read_register(0x0000300C, &temp)) return false;
       device.data.sd_info_area = temp & 0xffff;
       for (uint8_t i=0; i<=12; i++){
@@ -243,47 +223,151 @@ bool NRF_SWD::run_tasks(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uin
         LOGF("Device FW%d: 0x%08X\n", i, temp);
       }
       if (!read_register(NRF_UICR_APPROTECT, &device.data.ucir_lock)) return false;
-    }
       break;
 
     case NRF_SWD_task::CHIP_ERASE:
-      port_selection(1);
-      write_port(1, AP_NRF_ERASEALL, 1);
+      if (!port_selection(1)) return false;
+      if (!write_port(1, AP_NRF_ERASEALL, 1)) return false;
       delayMicroseconds(100);
       while (read_port(1, AP_NRF_ERASEALLSTATUS));
-      write_port(1, AP_NRF_ERASEALL, 0);
-      port_selection(0);
-      soft_reset();
-      if (!begin()) return false;
+      if (!write_port(1, AP_NRF_ERASEALL, 0)) return false;
+      if (!port_selection(0)) return false;
+      if (!run_task(NRF_SWD_task::RESET)) return false;
+      if (!run_task(NRF_SWD_task::INITIALIZE)) return false;
       break;
 
-    case NRF_SWD_task::READ_HEX:
+    
+    case NRF_SWD_task::ERASE_PAGE:
+      // Enable erase
+      write_register(NRF_NVMC_CONFIG, 2);
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > 100) return false;
+      }
+      // Erase page
+      if (!write_register(NRF_NVMC_ERASEPAGE, address)) return false;
+      timeout = xTaskGetTickCount();
+      temp = 0;
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > 500) return false;
+      }
+      // Disable erase
+      if (!write_register(NRF_NVMC_CONFIG, 0)) return false;
+      timeout = xTaskGetTickCount();
+      temp = 0;
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > 100) return false;
+      }
+      break;
+
+    case NRF_SWD_task::ERASE_FLASH:
+      // Enable erase
+      write_register(NRF_NVMC_CONFIG, 2);
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > 100) return false;
+      }
+      // Erase page
+      if (!write_register(NRF_NVMC_ERASEALL, address)) return false;
+      timeout = xTaskGetTickCount();
+      temp = 0;
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > 1000) return false;
+      }
+      // Disable erase
+      if (!write_register(NRF_NVMC_CONFIG, 0)) return false;
+      timeout = xTaskGetTickCount();
+      temp = 0;
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > 100) return false;
+      }
+      break;
+
+    case NRF_SWD_task::READ_FLASH:
       if (data == NULL) return false;
       if (size > device.data.codepage_size) return false;
       if (!read_bank(address, data, size)) return false;
       break;
 
-    case NRF_SWD_task::WRITE_HEX:
+    case NRF_SWD_task::WRITE_FLASH:
       if (data == NULL) return false;
       if (size > NRF_SWD_MAX_PAGE_SIZE) return false;
       if (!write_bank(address, data, size)) return false;
       break;
 
-    case NRF_SWD_task::READ_FUSES:
-      // Implementation of READ_FUSES task
+    case NRF_SWD_task::RESET:
+      if (!port_selection(1)) return false;
+      if (!write_port(1, AP_NRF_RESET, 1)) return false;
+      vTaskDelay(pdMS_TO_TICKS(100));
+      if (!write_port(1, AP_NRF_RESET, 0)) return false;
+      if (!port_selection(0)) return false;
       break;
 
-    case NRF_SWD_task::WRITE_FUSES:
-      // Implementation of WRITE_FUSES task
-      break;
   }
   return true;
 }
 
 NRF_SWD_error NRF_SWD::program(const fw_detail* fw){
-  
+  // prepare variables
+  memset(pageBuffer, 0, NRF_SWD_MAX_PAGE_SIZE);
+  uint32_t dataPointer, pagesize, programmingSize;
+  uint16_t bufferChunkSize;
+  size_t bufferSize, bufferReadPointer;
+  bool is_erased = false;
+  LOGLN("------------------------------");
+  LOG("Firmware ");
+  LOGLN(fw->fwName);
+  TickType_t stamp = xTaskGetTickCount();
+  // check NRF SWD connection
+  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::NO_RESPONSE);
+  prog_perc = 0;
+  LOG(" - Checking NRF SWD connection...");
+  if (!run_task(NRF_SWD_task::INITIALIZE)){
+    LOGLN("Failed!");
+    return NRF_SWD_error::NO_RESPONSE;
+  } 
+  LOGLN("OK!");
+  // ensure chip is unlocked
+  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::UNLOCK_FAIL);
+  prog_perc = 3;
+  LOG(" - Checking lock status...");
+  if (!is_unlocked()){
+    LOG("Chip is locked, trying to erase...");
+    if (!run_task(NRF_SWD_task::CHIP_ERASE)){
+      LOGLN("Failed!");
+      return NRF_SWD_error::UNLOCK_FAIL;
+    }
+    is_erased = true;
+    LOGLN("OK!");
+  }
+  // ensure chip is halted
+  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::HALT_FAIL);
+  prog_perc = 6;
+  LOG(" - Halting the chip...");
+  if (!run_task(NRF_SWD_task::HALT)){
+    LOGLN("Failed!");
+    return NRF_SWD_error::HALT_FAIL;
+  }
+  LOGLN("OK!");
+
+  // check signature
+  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::SIGNATURE_FAIL);
+  prog_perc = 9;
+  LOG(" - Reading signature...");
+  if (!run_task(NRF_SWD_task::GET_SIGNATURE)){
+    LOGLN("Failed!");
+    return NRF_SWD_error::SIGNATURE_FAIL;
+  }
+  LOGLN("OK!");
+
+
+  return NRF_SWD_error::SUCCESS;
 }
 
 NRF_SWD_error NRF_SWD::dump(fw_detail* fw){
-    // Implementation of dumping logic
+  return NRF_SWD_error::SUCCESS;
 }

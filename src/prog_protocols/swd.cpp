@@ -9,9 +9,18 @@ uint32_t SWD::init(){ //Returns the ID
   write(0, 32);
   write(0, 32);
 
-  uint32_t idcode;
-  DP_Read(DP_IDCODE, idcode);
-  return idcode;
+  dpidr_t idcode; 
+  DP_Read(DP_IDCODE, idcode.id);
+  LOGF("SWD revision: %d\n", idcode.fields.version);
+  LOGF("SWD part number: 0x%02X\n", idcode.fields.partno);
+  LOGF("SWD reserved: %d\n", idcode.fields.res0);
+  if (idcode.fields.minimal) LOGF("MINDP  implementation\n");
+    else LOGF("Full implementation\n");
+  if (idcode.fields.version == 0x1) LOGLN("JTA-DP");
+    else LOGLN("SW-DP");
+  LOGF("SWD Continuation code: %d\n", idcode.fields.continuation);
+  LOGF("SWD identity: %s\n", get_jedec_vendor_name(idcode.fields.identity));
+  return idcode.id;
 }
 
 bool SWD::calc_parity(uint32_t in_data){

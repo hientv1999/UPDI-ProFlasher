@@ -266,62 +266,6 @@ bool UPDI::updi_set_repeat(uint16_t repeats) {
     return updi_serial_send(buf, 4);
 }
 
-bool UPDI::updi_apply_reset(){
-    if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, UPDI_RESET_REQ_VALUE)) return false;
-    return udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, 0x00);
-}
-
-bool UPDI::updi_unlock() {
-    if (!updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_CHIPERASE)) return false;
-    if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_CHIPERASE))) return false;
-    if (!updi_apply_reset()) return false;
-    // check if we are unlocked now
-    for (uint8_t i=0 ;i<1000; i++){
-        vTaskDelay(pdMS_TO_TICKS(1));
-        if (!is_locked()) return true;
-    }
-    return false;
-}
-
-bool UPDI::updi_init() {
-    uart->setTimeout(10);
-    // go very slow to double break
-    uart->begin(min((uint32_t)freq, (uint32_t)2000), SERIAL_8E2);    // ensure BREAK character duration is longer than 24.6ms
-    uint8_t data[2] = {UPDI_BREAK, UPDI_BREAK};
-    if (!updi_serial_send(data, 2)) return false;
-    // we can go a bit faster now
-    uart->begin(min((uint32_t)freq, (uint32_t)225000), SERIAL_8E2);
-    if (!udpi_store_ctrl_stat(UPDI_CS_CTRLB, 1 << UPDI_CTRLB_CCDETDIS_BIT)) return false;  // collision and contention detection disable
-    if (!udpi_store_ctrl_stat(UPDI_CS_CTRLA, 1 << UPDI_CTRLA_IBDLY_BIT)) return false;     // inter-byte delay enable
-    // we are on Autobahn now
-    uint8_t config;
-    if (freq > 450000) {
-        config = 0x01; // set 16mhz for 0.3-0.9Mbps
-    } else if (freq > 225000){
-        config = 0x02; // set 16mhz for 0.15-0.45Mbps
-    } else {
-        config = 0x03; // set 16mhz for 0.075-0.225Mbps
-    }
-    if (!udpi_store_ctrl_stat(UPDI_ASI_CTRLA, config)) return false;
-    uart->begin(freq, SERIAL_8E2); // reset baud to max
-    device.data.updi_rev = (updi_load_ctrl_stat(UPDI_CS_STATUSA) >> 4);
-    return device.data.updi_rev;
-}
-
-bool UPDI::updi_enter_NVMprogmode(){
-    // Enter NVMProg key
-    if (!updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_NVM)) return false;
-    // check if the key is accepted
-    if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_NVMPROG))) return false;
-    if (!updi_apply_reset()) return false;
-    // check if we are in prog mode now
-    for (uint8_t i=0 ;i<100; i++){
-        vTaskDelay(pdMS_TO_TICKS(1));
-        if (is_in_NVMprogmode()) return true;
-    }
-    return false;
-}
-
 bool UPDI::updi_wait_flash_ready(){
     TickType_t end = xTaskGetTickCount() + pdMS_TO_TICKS(10000);
     while (millis() < end) {
@@ -332,12 +276,62 @@ bool UPDI::updi_wait_flash_ready(){
     return false;
 }
 
-bool UPDI::run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t size){
+bool UPDI::run_task(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t size){
+    uint8_t config;
+    uint8_t buf[2];
     switch (tasks){
-        case UPDI_task::GET_SIGNATURE:
-        {    
-            memset(&device, 0, sizeof(UPDI_Profile)); // clear out any prior data
-            uint8_t buf[2] = {UPDI_PHY_SYNC, UPDI_KEY | UPDI_KEY_SIB | UPDI_SIB_16BYTES};
+        case UPDI_task::INITIALIZE:
+            uart->setTimeout(10);
+            // go very slow to double break
+            uart->begin(min((uint32_t)freq, (uint32_t)2000), SERIAL_8E2);    // ensure BREAK character duration is longer than 24.6ms
+            buf[0] = UPDI_BREAK;
+            buf[1] = UPDI_BREAK;
+            if (!updi_serial_send(buf, 2)) return false;
+            // we can go a bit faster now
+            uart->begin(min((uint32_t)freq, (uint32_t)225000), SERIAL_8E2);
+            if (!udpi_store_ctrl_stat(UPDI_CS_CTRLB, 1 << UPDI_CTRLB_CCDETDIS_BIT)) return false;  // collision and contention detection disable
+            if (!udpi_store_ctrl_stat(UPDI_CS_CTRLA, 1 << UPDI_CTRLA_IBDLY_BIT)) return false;     // inter-byte delay enable
+            // we are on Autobahn now
+            if (freq > 450000) {
+                config = 0x01; // set 16mhz for 0.3-0.9Mbps
+            } else if (freq > 225000){
+                config = 0x02; // set 16mhz for 0.15-0.45Mbps
+            } else {
+                config = 0x03; // set 16mhz for 0.075-0.225Mbps
+            }
+            if (!udpi_store_ctrl_stat(UPDI_ASI_CTRLA, config)) return false;
+            uart->begin(freq, SERIAL_8E2); // reset baud to max
+            device.data.updi_rev = (updi_load_ctrl_stat(UPDI_CS_STATUSA) >> 4);
+            break;
+
+        case UPDI_task::UNLOCK:
+            if (!updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_CHIPERASE)) return false;
+            if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_CHIPERASE))) return false;
+            if (!run_task(UPDI_task::RESET)) return false;
+            // check if we are unlocked now
+            for (uint8_t i=0 ;i<1000; i++){
+                vTaskDelay(pdMS_TO_TICKS(1));
+                if (!is_locked()) break;
+            }
+            break;
+
+        case UPDI_task::ENTER_PROGMODE:
+            // Enter NVMProg key
+            if (!updi_write_key(UPDI_KEY_64, (uint8_t *)UPDI_KEY_NVM)) return false;
+            // check if the key is accepted
+            if (!(updi_load_ctrl_stat(UPDI_ASI_KEY_STATUS) & (1 << UPDI_ASI_KEY_STATUS_NVMPROG))) return false;
+            if (!run_task(UPDI_task::RESET)) return false;
+            // check if we are in prog mode now
+            for (uint8_t i=0 ;i<100; i++){
+                vTaskDelay(pdMS_TO_TICKS(1));
+                if (is_in_NVMprogmode()) return true;
+            }
+            break;
+
+        case UPDI_task::GET_SIGNATURE: 
+        {   memset(&device, 0, sizeof(UPDI_Profile)); // clear out any prior data
+            buf[0] = UPDI_PHY_SYNC;
+            buf[1] = UPDI_KEY | UPDI_KEY_SIB | UPDI_SIB_8BYTES;
             if (!updi_serial_send_receive(buf, 2, device.data.family, 16)) return false;
             if (!updi_read_data(AVR_SIG_ADDRESS, device.data.signature_bytes, 13)) return false;
             if (!updi_read_data(AVR_SIG_ADDRESS + 0x20, (uint8_t *)&(device.data.temp_sense0), 6)) return false;
@@ -413,6 +407,11 @@ bool UPDI::run_tasks(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t 
             }
             break;
 
+        case UPDI_task::RESET:
+            if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, UPDI_RESET_REQ_VALUE)) return false;
+            if (!udpi_store_ctrl_stat(UPDI_ASI_RESET_REQ, 0x00)) return false;
+            break;
+
         default:
             return false;
             break;
@@ -431,24 +430,24 @@ UPDI_error UPDI::program(const fw_detail* fw){
     LOGLN("------------------------------");
     LOG("Firmware ");
     LOGLN(fw->fwName);
+    TickType_t stamp = xTaskGetTickCount();
     // check UPDI connection
     prog_text_idx = static_cast<uint8_t>(UPDI_error::NO_RESPONSE);
     prog_perc = 0;
     LOG(" - Checking UPDI connection...");
-    TickType_t stamp = xTaskGetTickCount();
     // initialize UPDI
-    if (!updi_init()){
+    if (!run_task(UPDI_task::INITIALIZE)){
         LOGLN("Failed!");
         return UPDI_error::NO_RESPONSE;
     }
     LOGLN("OK!");
-    // ensure chip is unlock
+    // ensure chip is unlocked
     prog_text_idx = static_cast<uint8_t>(UPDI_error::UNLOCK_FAIL);
     prog_perc = 3;
     LOG(" - Checking lock status...");
     if (is_locked()){
         LOG("Chip is locked, trying to erase...");
-        if (!updi_unlock()){
+        if (!run_task(UPDI_task::UNLOCK)){
             LOGLN("Failed!");
             return UPDI_error::UNLOCK_FAIL;
         }
@@ -461,7 +460,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     LOG(" - Checking NVM Prog mode...");
     if (!is_in_NVMprogmode()){
         LOG("Chip is not in NVM Prog Mode, trying to enter...");
-        if (!updi_enter_NVMprogmode()){
+        if (!run_task(UPDI_task::ENTER_PROGMODE)){
             LOGLN("Failed!");
             return UPDI_error::ENTER_PROG_FAIL;        
         }
@@ -472,7 +471,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::SIGNATURE_FAIL);
     prog_perc = 9;
     LOG(" - Reading signature...");
-    if (!run_tasks(UPDI_task::GET_SIGNATURE)){
+    if (!run_task(UPDI_task::GET_SIGNATURE)){
         LOGLN("Failed!");
         return UPDI_error::SIGNATURE_FAIL;
     }
@@ -496,7 +495,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     if (!is_erased){
         prog_text_idx = static_cast<uint8_t>(UPDI_error::ERASE_FAIL);
         LOG(" - Erasing chip...");
-        if (!run_tasks(UPDI_task::CHIP_ERASE)){
+        if (!run_task(UPDI_task::CHIP_ERASE)){
             LOGLN("Failed!");
             return UPDI_error::ERASE_FAIL;
         }
@@ -529,7 +528,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!run_tasks(UPDI_task::WRITE_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)){
+                    if (!run_task(UPDI_task::WRITE_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)){
                         LOGLN("Failed!");
                         return UPDI_error::WRITE_HEX_FAIL;
                     }  
@@ -558,7 +557,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_HEX_FAIL);
-            if (!run_tasks(UPDI_task::READ_HEX, pageBuffer, device.config->flash_start + dataPointer, chunkSize)){
+            if (!run_task(UPDI_task::READ_HEX, pageBuffer, device.config->flash_start + dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return UPDI_error::READ_HEX_FAIL;
             }
@@ -600,7 +599,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
+                    if (!run_task(UPDI_task::WRITE_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
                         LOGLN("Failed!");
                         return UPDI_error::WRITE_EEP_FAIL;
                     }  
@@ -629,7 +628,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_EEP_FAIL);
-            if (!run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
+            if (!run_task(UPDI_task::READ_EEP, pageBuffer, AVR_EEPROM_ADDR + dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return UPDI_error::READ_EEP_FAIL;
             }  
@@ -672,7 +671,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
-                    if (!run_tasks(UPDI_task::WRITE_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
+                    if (!run_task(UPDI_task::WRITE_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
                         LOGLN("Failed!");
                         return UPDI_error::WRITE_USR_FAIL;
                     }  
@@ -701,7 +700,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
             }
             uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
             prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_USR_FAIL);
-            if (!run_tasks(UPDI_task::READ_EEP, pageBuffer, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
+            if (!run_task(UPDI_task::READ_EEP, pageBuffer, AVR_USERSIG_ADDRESS + dataPointer, chunkSize)){
                 LOGLN("Failed!");
                 return UPDI_error::READ_USR_FAIL;
             }  
@@ -724,7 +723,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
         LOG(" - Reading fuses...");
         prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_FUSE_FAIL);
         prog_perc = 92;
-        if (!run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
+        if (!run_task(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::READ_FUSE_FAIL;
         }
@@ -763,7 +762,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
                 LOG("\t");
             }
         }
-        if (!run_tasks(UPDI_task::WRITE_FUSES, updiBuffer, 0, AVR_NUM_FUSES)){
+        if (!run_task(UPDI_task::WRITE_FUSES, updiBuffer, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::WRITE_FUSE_FAIL;
         }
@@ -773,7 +772,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
         LOG(" - Verifying fuses...");
         prog_text_idx = static_cast<uint8_t>(UPDI_error::VERIFY_FUSE_FAIL);
         prog_perc = 98;
-        if (!run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
+        if (!run_task(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
             LOGLN("Failed!");
             return UPDI_error::READ_FUSE_FAIL;
         }
@@ -785,7 +784,7 @@ UPDI_error UPDI::program(const fw_detail* fw){
     }    
 
     LOGLN(" - Resetting target MCU...");
-    updi_apply_reset();
+    run_task(UPDI_task::RESET);
     prog_perc = 100;
     LOG("\nTook (ms): "); 
     LOGLN(xTaskGetTickCount()-stamp);
@@ -800,13 +799,13 @@ UPDI_error UPDI::dump(fw_detail* fw){
     size_t bufferReadPointer;
     LOGLN("------------------------------");
     LOGLN("Dumping firmware");
+    TickType_t stamp = xTaskGetTickCount();
     // check UPDI connection
     prog_text_idx = static_cast<uint8_t>(UPDI_error::NO_RESPONSE);
     prog_perc = 0;
     LOG(" - Checking UPDI connection...");
-    TickType_t stamp = xTaskGetTickCount();
     // initialize UPDI
-    if (!updi_init()){
+    if (!run_task(UPDI_task::INITIALIZE)){
         LOGLN("Failed!");
         return UPDI_error::NO_RESPONSE;
     }
@@ -828,7 +827,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     LOG(" - Checking NVM Prog mode...");
     if (!is_in_NVMprogmode()){
         LOG("Chip is not in NVM Prog Mode, trying to enter...");
-        if (!updi_enter_NVMprogmode()){
+        if (!run_task(UPDI_task::ENTER_PROGMODE)){
             LOGLN("Failed!");
             return UPDI_error::ENTER_PROG_FAIL;        
         }
@@ -839,7 +838,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::SIGNATURE_FAIL);
     prog_perc = 9;
     LOG(" - Reading signature...");
-    if (!run_tasks(UPDI_task::GET_SIGNATURE)){
+    if (!run_task(UPDI_task::GET_SIGNATURE)){
         LOGLN("Failed!");
         return UPDI_error::SIGNATURE_FAIL;
     }
@@ -867,7 +866,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!run_tasks(UPDI_task::READ_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)) {
+        if (!run_task(UPDI_task::READ_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return UPDI_error::READ_HEX_FAIL;
         }
@@ -913,7 +912,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!run_tasks(UPDI_task::READ_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, pagesize)) {
+        if (!run_task(UPDI_task::READ_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return UPDI_error::READ_EEP_FAIL;
         }
@@ -959,7 +958,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
         }
         // Read one page from flash into updiBuffer
         uint8_t* pagePtr = updiBuffer + bufferReadPointer;
-        if (!run_tasks(UPDI_task::READ_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, pagesize)) {
+        if (!run_task(UPDI_task::READ_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return UPDI_error::READ_USR_FAIL;
         }
@@ -990,7 +989,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(UPDI_error::READ_FUSE_FAIL);
     prog_perc = 90;
     // Read fuses
-    if (!run_tasks(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)) {
+    if (!run_task(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)) {
         LOGLN("Failed!");
         return UPDI_error::READ_FUSE_FAIL;
     }
@@ -1002,7 +1001,7 @@ UPDI_error UPDI::dump(fw_detail* fw){
     LOGLN("OK!");
 
     LOGLN(" - Resetting target MCU...");
-    updi_apply_reset();
+    run_task(UPDI_task::RESET);
     prog_perc = 100;
     LOG("\nTook (ms): "); 
     LOGLN(xTaskGetTickCount()-stamp);

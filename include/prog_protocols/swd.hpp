@@ -2,8 +2,21 @@
 #define SWD_HPP
 
 #include "config.hpp"
+#include "protocols.hpp"
 
-
+typedef union {
+    uint32_t id;
+    struct {
+        uint8_t revision : 4;
+        uint8_t partno : 8;
+        uint8_t res0 : 3;
+        uint8_t minimal : 1;
+        uint8_t version : 4;
+        uint8_t continuation : 4;   // 0x4    for ARM
+        uint8_t identity : 7;
+        uint8_t rao : 1;           // this bit is always 1
+    } fields;
+} dpidr_t;
 
 #define AP_NRF_RESET 0x00
 #define AP_NRF_ERASEALL 0x04

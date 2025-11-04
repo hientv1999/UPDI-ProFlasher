@@ -87,7 +87,7 @@ class ISP {
         ISP_Profile device;
         uint8_t spi_transaction(uint8_t a, uint8_t b, uint8_t c, uint8_t d);
         
-        bool run_tasks(ISP_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
+        bool run_task(ISP_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     
         public:
         explicit ISP(SPIClass *bus, uint8_t baud_100KHz, Storage* storagePtr){
