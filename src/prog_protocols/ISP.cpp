@@ -26,7 +26,7 @@ char* error_isp_text[] = {
   "OK",
 };
 
-Device_Info isp_devices[] = {
+static Device_Info isp_devices[] = {
     {0x9007, "ATtiny13A",  AVR_TINY_1K },
     {0x910B, "ATtiny24A",  AVR_TINY_2K },
     {0x9207, "ATtiny44A",  AVR_TINY_4K },
@@ -40,7 +40,7 @@ Device_Info isp_devices[] = {
     {0x9703, "ATmega1280", AVR_MEGA_128K }
 };
 
-Device_Config isp_device_configs[] = {
+static Device_Config isp_device_configs[] = {
     {0x0000, 1 * 1024,   32, 64,  4},   // AVR_TINY_1K
     {0x0000, 2 * 1024,   32, 128, 4},   // AVR_TINY_2K
     {0x0000, 4 * 1024,   64, 256, 4},   // AVR_TINY_4K

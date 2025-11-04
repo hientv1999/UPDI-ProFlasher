@@ -26,7 +26,7 @@ char* error_updi_text[] = {
   "OK",
 };
 
-Device_Info updi_devices[] = {
+static Device_Info updi_devices[] = {
     //	signature, short id, descriptive name, config
     {0x9123, "ATtiny202", AVR8X_TINY_2X},
     {0x9122, "ATtiny204", AVR8X_TINY_2X},
@@ -60,7 +60,7 @@ Device_Info updi_devices[] = {
     {0x9651, "ATmega4809", AVR8X_MEGA_480}
 };
 
-Device_Config updi_device_configs[] = {
+static Device_Config updi_device_configs[] = {
     // flash address, flash size, flash page size, eeprom size, eeprom page size
     {0x8000, 2 * 1024, 64, 64, 32},    
     {0x8000, 4 * 1024, 64, 128, 32},

@@ -25,6 +25,49 @@ char* error_nrf_swd_text[] = {
   "OK",
 };
 
+
+
+static const Map part_map[] = {
+  {0x52840, "nRF52840"},
+  {0x52833, "nRF52833"},
+  {0x52832, "nRF52832"},
+  {0x52820, "nRF52820"},
+  {0x52811, "nRF52811"},
+  {0x52810, "nRF52810"},
+  {0x52805, "nRF52805"},
+};
+
+static const Map package_map[] = {
+  {0x2000, "QF"},
+  {0x2004, "QI"},
+  {0x2005, "CK"},
+};
+
+static const Map ram_map[] = {
+  {16, "16 KB"},
+  {32, "32 KB"},
+  {64, "64 KB"},
+  {128, "128 KB"},
+  {256, "256 KB"},
+};
+
+static const Map flash_map[] = {
+  {128, "128 KB"},
+  {256, "256 KB"},
+  {512, "512 KB"},
+  {1024, "1 MB"},
+  {2048, "2 MB"},
+};
+
+
+
+const char* NRF_SWD::map_lookup(uint32_t val, const Map *map, size_t map_size, const char *default_label){
+  for (size_t i = 0; i < map_size; i++) {
+    if (map[i].value == val) return map[i].label;
+  }
+  return default_label;
+}
+
 void NRF_SWD::write_port(bool APorDP, uint8_t address, uint32_t value){
   uint32_t temp = 0;
   if (APorDP) swd.AP_Write(address, value);
@@ -61,30 +104,23 @@ void NRF_SWD::halt(){
   while (retry--) swd.AP_Write(AP_DRW, 0xA05F0003);
 }
 
-uint32_t NRF_SWD::read_register(uint32_t address){
-  uint32_t temp = 0;
-  swd.AP_Write(AP_TAR, address);
-  swd.AP_Read(AP_DRW, temp);
-  swd.DP_Read(DP_RDBUFF, temp);
-  swd.DP_Read(DP_RDBUFF, temp);
-  return temp;
+bool NRF_SWD::read_register(const uint32_t address, uint32_t* value){
+  *value = 0;
+  if (!swd.AP_Write(AP_TAR, address)) return false;
+  if (!swd.AP_Read(AP_DRW, *value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, *value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, *value)) return false;
+  return true;
 }
 
-uint32_t NRF_SWD::begin(){
+bool NRF_SWD::begin(){
   uint32_t temp = swd.init();
   write_port(0, DP_ABORT, 0x1E); // Clear all errors
   write_port(0, DP_CTRLSTAT, 0x50000000);
-  if (temp == 0x2ba01477){ //if core id is readable the connection is working
-    device.data.connected = 1;
-    if (read_lock_state()){ //nRF is unlocked so we can talk to the debugging interface
-      halt();
-      device.data.connected = 2;
-    }
-  }
-  else {
-    device.data.connected = 0;
-  }
-  return temp;
+  return temp == 0x2ba01477;
+  // if (read_lock_state()){ //nRF is unlocked so we can talk to the debugging interface
+  //   halt();
+  // }
 }
 
 void NRF_SWD::soft_reset(){
@@ -95,11 +131,12 @@ void NRF_SWD::soft_reset(){
   port_selection(0);
 }
 
-void NRF_SWD::write_register(uint32_t address, uint32_t value){
+bool NRF_SWD::write_register(const uint32_t address, const uint32_t value){
   uint32_t temp = 0;
-  swd.AP_Write(AP_TAR, address);
-  swd.AP_Write(AP_DRW, value);
-  swd.DP_Read(DP_RDBUFF, temp);
+  if (!swd.AP_Write(AP_TAR, address)) return false;
+  if (!swd.AP_Write(AP_DRW, value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
+  return true;
 }
 
 bool NRF_SWD::read_bank(const uint32_t address, uint8_t *buffer, const uint32_t size){
@@ -123,27 +160,32 @@ bool NRF_SWD::read_bank(const uint32_t address, uint8_t *buffer, const uint32_t 
 }
 
 bool NRF_SWD::write_bank(const uint32_t address, const uint8_t *buffer, const uint32_t size){
-  uint32_t temp;
-  write_register(0x4001e504, 1); // NVIC Enable writing
+  uint32_t temp = 0;
+  if (!write_register(NRF_NVMC_CONFIG, 1)) return false; // NVIC Enable writing
   long timeout = millis();
-  while (read_register(0x4001e400) != 1){
-    if(millis()-timeout>100) return false;
+  while (temp != 1){
+    if (!read_register(NRF_NVMC_READY, &temp)) return false;
+    if(millis() - timeout > 100) return false;
   }
-  swd.AP_Write(AP_CSW, 0xa2000012);
-  swd.AP_Write(AP_TAR, address);
+  
+  if (!swd.AP_Write(AP_CSW, 0xa2000012)) return false;
+  if (!swd.AP_Write(AP_TAR, address)) return false;
   for (int posi = 0; posi < size; posi += 4){
     long end_micros = micros() + 400; //wait till writing of nRF memory is done without asking for ready state
     uint32_t i = posi / 4;
-    swd.AP_Write(AP_DRW, buffer[i] << 24 | buffer[i + 1] << 16 | buffer[i + 2] << 8 | buffer[i + 3]);
+    if (!swd.AP_Write(AP_DRW, buffer[i] << 24 | buffer[i + 1] << 16 | buffer[i + 2] << 8 | buffer[i + 3])) return false;
     while (micros() < end_micros);
   }
-  swd.AP_Write(AP_CSW, 0xa2000002);
-  swd.DP_Read(DP_RDBUFF, temp);
-  swd.DP_Read(DP_RDBUFF, temp);
-  write_register(0x4001e504, 0); // NVIC Diasble writing
+  if (!swd.AP_Write(AP_CSW, 0xa2000002)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
+  
+  temp = 0;
+  if (!write_register(NRF_NVMC_CONFIG, 0)) return false; // NVIC Disable writing
   timeout = millis();
-  while (read_register(0x4001e400) != 1){
-    if(millis()-timeout>100) return false;
+  while (temp != 1){
+    if (!read_register(NRF_NVMC_READY, &temp)) return false;
+    if (millis() - timeout > 100) return false;
   }
   return true;
 }
@@ -151,19 +193,57 @@ bool NRF_SWD::write_bank(const uint32_t address, const uint8_t *buffer, const ui
 bool NRF_SWD::run_tasks(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint32_t size){
   switch (tasks){
     case NRF_SWD_task::GET_SIGNATURE:
-      memset(&device, 0, sizeof(NRF_SWD_Profile)); // clear out any prior data
-      device.data.codepage_size = read_register(0x10000010);
-      device.data.codesize = read_register(0x10000014);
+    {  memset(&device, 0, sizeof(NRF_SWD_Profile)); // clear out any prior data
+      if (!read_register(NRF_FICR_CODEPAGESIZE, &device.data.codepage_size)) return false;
+      if (!read_register(NRF_FICR_CODESIZE, &device.data.codesize)) return false;
       device.data.flash_size = device.data.codepage_size * device.data.codesize;
-      device.data.config_id = read_register(0x1000005c);
-      device.data.device_id0 = read_register(0x10000060);
-      device.data.device_id1 = read_register(0x10000064);
-      device.data.info_part = read_register(0x10000100);
-      device.data.info_variant = read_register(0x10000104);
-      device.data.info_package = read_register(0x10000108);
-      device.data.sd_info_area = read_register(0x0000300C) & 0xffff;
-      device.data.ucir_lock = read_register(0x10001208);
-
+      if (!read_register(NRF_FICR_DEVICEID(0), &device.data.device_id[0])) return false;
+      if (!read_register(NRF_FICR_DEVICEID(1), &device.data.device_id[1])) return false;
+      if (!read_register(NRF_FICR_DEVICEADDRTYPE, &device.data.deviceaddr_type)) return false;
+      if (!read_register(NRF_FICR_DEVICEADDRESS(0), &device.data.deviceaddr[0])) return false;
+      if (!read_register(NRF_FICR_DEVICEADDRESS(1), &device.data.deviceaddr[1])) return false;
+      if (!read_register(NRF_FICR_INFO_PART, &device.data.info_part)) return false;
+      strncpy(device.info->name,
+              map_lookup(device.data.info_part, part_map, sizeof(part_map)/sizeof(part_map[0]), "Unknown nRF52"),
+              sizeof(device.info->name));
+      device.info->name[sizeof(device.info->name)-1] = '\0';
+      if (!read_register(NRF_FICR_INFO_VARIANT, &device.data.info_variant)) return false;
+      if (!read_register(NRF_FICR_INFO_PACKAGE, &device.data.info_package)) return false;
+      if (!read_register(NRF_FICR_INFO_RAM, &device.data.info_ram)) return false;
+      if (!read_register(NRF_FICR_INFO_FLASH, &device.data.info_flash)) return false;
+      LOGF("Device ID0: 0x%08X\n", device.data.device_id[0]);
+      LOGF("Device ID1: 0x%08X\n", device.data.device_id[1]);
+      if (device.data.deviceaddr_type == 0) {
+        LOGLN("Device Address Type: Public");
+      } else {
+        LOGLN("Device Address Type: Random");
+      }
+      LOGF("Device Address: %02X:%02X:%02X:%02X:%02X:%02X\n",
+            (device.data.deviceaddr[1] >> 8) & 0xFF,
+            device.data.deviceaddr[1] & 0xFF,
+            (device.data.deviceaddr[0] >> 24) & 0xFF,
+            (device.data.deviceaddr[0] >> 16) & 0xFF,
+            (device.data.deviceaddr[0] >> 8) & 0xFF,
+            device.data.deviceaddr[0] & 0xFF);
+      LOGF("Detected device: %s\n", device.info->name);
+      LOGF("Package variant: %s", map_lookup(device.data.info_package, package_map, sizeof(package_map)/sizeof(package_map[0]), "Unknown"));
+      LOGF("%c%c\n",
+          (device.data.info_variant >> 24) & 0xFF,
+          (device.data.info_variant >> 16) & 0xFF);
+      LOGF("Build code: %c%c0\n",
+          (device.data.info_variant >> 8) & 0xFF,
+          device.data.info_variant & 0xFF);
+      LOGF("RAM size: %s\n", map_lookup(device.data.info_ram, ram_map, sizeof(ram_map)/sizeof(ram_map[0]), "Unknown"));
+      LOGF("Flash size: %s\n", map_lookup(device.data.info_flash, flash_map, sizeof(flash_map)/sizeof(flash_map[0]), "Unknown"));
+      uint32_t temp;
+      if (!read_register(0x0000300C, &temp)) return false;
+      device.data.sd_info_area = temp & 0xffff;
+      for (uint8_t i=0; i<=12; i++){
+        if (!read_register(NRF_UICR_NRFFW(i), &temp)) return false;
+        LOGF("Device FW%d: 0x%08X\n", i, temp);
+      }
+      if (!read_register(NRF_UICR_APPROTECT, &device.data.ucir_lock)) return false;
+    }
       break;
 
     case NRF_SWD_task::CHIP_ERASE:
@@ -174,12 +254,12 @@ bool NRF_SWD::run_tasks(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uin
       write_port(1, AP_NRF_ERASEALL, 0);
       port_selection(0);
       soft_reset();
-      begin();
+      if (!begin()) return false;
       break;
 
     case NRF_SWD_task::READ_HEX:
       if (data == NULL) return false;
-      if (size > device.config->flash_pagesize) return false;
+      if (size > device.data.codepage_size) return false;
       if (!read_bank(address, data, size)) return false;
       break;
 
@@ -187,14 +267,6 @@ bool NRF_SWD::run_tasks(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uin
       if (data == NULL) return false;
       if (size > NRF_SWD_MAX_PAGE_SIZE) return false;
       if (!write_bank(address, data, size)) return false;
-      break;
-
-    case NRF_SWD_task::READ_EEP:
-      // Implementation of READ_EEP task
-      break;
-
-    case NRF_SWD_task::WRITE_EEP:
-      // Implementation of WRITE_EEP task
       break;
 
     case NRF_SWD_task::READ_FUSES:
