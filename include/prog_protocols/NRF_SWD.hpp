@@ -167,7 +167,6 @@ class NRF_SWD {
         bool write_bank(const uint32_t address, const uint8_t *buffer, const uint32_t size);
         bool run_task(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     
-
     public:
         explicit NRF_SWD(uint8_t baud_100KHz, Storage* storagePtr) : swd(createSWD(baud_100KHz, freq)), storage(storagePtr){}
 

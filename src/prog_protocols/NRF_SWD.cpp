@@ -340,11 +340,11 @@ NRF_SWD_error NRF_SWD::program(const fw_detail* fw){
   LOG(" - Checking lock status...");
   if (!is_unlocked()){
     LOG("Chip is locked, trying to erase...");
-    if (!run_task(NRF_SWD_task::CHIP_ERASE)){
-      LOGLN("Failed!");
-      return NRF_SWD_error::UNLOCK_FAIL;
-    }
-    is_erased = true;
+    // if (!run_task(NRF_SWD_task::CHIP_ERASE)){
+    //   LOGLN("Failed!");
+    //   return NRF_SWD_error::UNLOCK_FAIL;
+    // }
+    // is_erased = true;
     LOGLN("OK!");
   }
   // ensure chip is halted
@@ -367,7 +367,36 @@ NRF_SWD_error NRF_SWD::program(const fw_detail* fw){
   }
   LOGLN("OK!");
 
+  // check firmware with signature
+  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::MISMATCHED_SIGNATURE);
+  prog_perc = 12;
+  LOG(" - Checking signature...");
+  if (!chipNameMatches(fw->chipName, device.info->name) && !chipNameMatches(device.info->name, fw->chipName)){
+    LOGLN("Failed!");
+    LOGF("This chip is %s. The firmware is for %s\n", device.info->name, fw->chipName);
+    return NRF_SWD_error::MISMATCHED_SIGNATURE;
+  }
+  LOGLN("OK!");
 
+  if (device.data.codepage_size > BUFFER_SIZE) return NRF_SWD_error::PAGESIZE_TOO_BIG;
+    
+  // // chip erase
+  // prog_perc = 15;
+  // if (!is_erased){
+  //     prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::ERASE_FAIL);
+  //     LOG(" - Erasing chip...");
+  //     if (!run_task(NRF_SWD_task::CHIP_ERASE)){
+  //         LOGLN("Failed!");
+  //         return NRF_SWD_error::ERASE_FAIL;
+  //     }
+  //     LOGLN("OK!");
+  // }
+
+  LOGLN(" - Resetting target MCU...");
+  run_task(NRF_SWD_task::RESET);
+  prog_perc = 100;
+  LOG("\nTook (ms): "); 
+  LOGLN(xTaskGetTickCount()-stamp);
   return NRF_SWD_error::SUCCESS;
 }
 
