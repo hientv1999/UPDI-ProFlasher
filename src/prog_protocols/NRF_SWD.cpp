@@ -50,49 +50,49 @@ static const Map flash_map[] = {
 
 
 
-const char* NRF_SWD::map_lookup(uint32_t val, const Map *map, size_t map_size, const char *default_label){
+const char* NRF_SWD::map_lookup(const uint32_t val, const Map *map, const size_t map_size, const char *default_label){
   for (size_t i = 0; i < map_size; i++) {
     if (map[i].value == val) return map[i].label;
   }
   return default_label;
 }
 
-bool NRF_SWD::write_port(bool APorDP, uint8_t address, uint32_t value){
+bool NRF_SWD::write_port(const bool APorDP, const uint8_t address, const uint32_t value){
   uint32_t temp = 0;
   if (APorDP) if (!swd.AP_Write(address, value)) return false;
     else if (!swd.DP_Write(address, value)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
   return true;
 }
 
-uint32_t NRF_SWD::read_port(bool APorDP, uint8_t address){
-  uint32_t temp = 0;
-  if (APorDP) swd.AP_Read(address, temp);
-  else swd.DP_Read(address, temp);
-  swd.DP_Read(DP_RDBUFF, temp);
-  swd.DP_Read(DP_RDBUFF, temp);
-  return temp;
+bool NRF_SWD::read_port(const bool APorDP, const uint8_t address, uint32_t* p_value){
+  *p_value = 0;
+  if (APorDP) if (!swd.AP_Read(address, p_value)) return false;
+    else if (!swd.DP_Read(address, p_value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, p_value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, p_value)) return false;
+  return true;
 }
 
-bool NRF_SWD::port_selection(bool new_port){
+bool NRF_SWD::port_selection(const bool new_port){
   return swd.DP_Write(DP_SELECT, new_port ? 0x01000000 : 0x00); //Select AP
 }
 
 bool NRF_SWD::is_unlocked(){
   uint32_t temp;
   if (!port_selection(1)) return false;
-  temp = read_port(1, AP_NRF_APPROTECTSTATUS);
+  if (!read_port(1, AP_NRF_APPROTECTSTATUS, &temp)) return false;
   if (!port_selection(0)) return false;
   return temp & 1;
 }
 
-bool NRF_SWD::read_register(const uint32_t address, uint32_t* value){
-  *value = 0;
+bool NRF_SWD::read_register(const uint32_t address, uint32_t* p_value){
+  *p_value = 0;
   if (!swd.AP_Write(AP_TAR, address)) return false;
-  if (!swd.AP_Read(AP_DRW, *value)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, *value)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, *value)) return false;
+  if (!swd.AP_Read(AP_DRW, p_value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, p_value)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, p_value)) return false;
   return true;
 }
 
@@ -100,27 +100,27 @@ bool NRF_SWD::write_register(const uint32_t address, const uint32_t value){
   uint32_t temp = 0;
   if (!swd.AP_Write(AP_TAR, address)) return false;
   if (!swd.AP_Write(AP_DRW, value)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
   return true;
 }
 
 bool NRF_SWD::read_bank(const uint32_t address, uint8_t *buffer, const uint32_t size){
   uint32_t temp;
-  swd.AP_Write(AP_CSW, 0xa2000012);
-  swd.AP_Write(AP_TAR, address);
-  swd.AP_Read(AP_DRW, temp);
+  if (!swd.AP_Write(AP_CSW, 0xa2000012)) return false;
+  if (!swd.AP_Write(AP_TAR, address)) return false;
+  if (!swd.AP_Read(AP_DRW, &temp)) return false;
   uint32_t curr_word = 0;
   for (uint32_t posi = 0; posi < size; posi += 4){
-    swd.AP_Read(AP_DRW, curr_word);
+    if (!swd.AP_Read(AP_DRW, &curr_word)) return false;
     uint32_t i = posi / 4;
     buffer[i]     = (curr_word >> 24) & 0xFF;
     buffer[i + 1] = (curr_word >> 16) & 0xFF;
     buffer[i + 2] = (curr_word >> 8)  & 0xFF;
     buffer[i + 3] =  curr_word        & 0xFF;
   }
-  swd.AP_Write(AP_CSW, 0xa2000002);
-  swd.DP_Read(DP_RDBUFF, temp);
-  swd.DP_Read(DP_RDBUFF, temp);
+  if (!swd.AP_Write(AP_CSW, 0xa2000002)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
   return true;
 }
 
@@ -142,9 +142,9 @@ bool NRF_SWD::write_bank(const uint32_t address, const uint8_t *buffer, const ui
     while (micros() < end_micros);
   }
   if (!swd.AP_Write(AP_CSW, 0xa2000002)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, temp)) return false;
-  
+  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
+  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
+
   temp = 0;
   if (!write_register(NRF_NVMC_CONFIG, 0)) return false; // NVIC Disable writing
   timeout = millis();
@@ -229,7 +229,10 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
       if (!port_selection(1)) return false;
       if (!write_port(1, AP_NRF_ERASEALL, 1)) return false;
       delayMicroseconds(100);
-      while (read_port(1, AP_NRF_ERASEALLSTATUS));
+      temp = 1;
+      while (temp){
+        if (!read_port(1, AP_NRF_ERASEALLSTATUS, &temp)) return false;
+      }
       if (!write_port(1, AP_NRF_ERASEALL, 0)) return false;
       if (!port_selection(0)) return false;
       if (!run_task(NRF_SWD_task::RESET)) return false;

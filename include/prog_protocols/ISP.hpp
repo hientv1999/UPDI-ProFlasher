@@ -95,10 +95,10 @@ class ISP {
             spi_bus->begin(IO25, IO26, IO27);
             spi_bus->setFrequency(freq);
             spi_bus->setHwCs(false);
-            uint8_t maxFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].maxFreqKHz;
-            uint8_t minFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].minFreqKHz;
-            if (baud_100KHz > maxFreqKHz) freq = 100000*maxFreqKHz;
-            if (baud_100KHz < minFreqKHz) freq = 100000*minFreqKHz;
+            uint8_t maxFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].maxFreq_100KHz;
+            uint8_t minFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::ISP)].minFreq_100KHz;
+            if (baud_100KHz > maxFreq_100KHz) freq = 100000*maxFreq_100KHz;
+            if (baud_100KHz < minFreq_100KHz) freq = 100000*minFreq_100KHz;
             storage = storagePtr;
         }
         ~ISP() {

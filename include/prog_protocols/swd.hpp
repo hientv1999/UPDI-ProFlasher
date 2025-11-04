@@ -52,7 +52,7 @@ class SWD {
         void turn(bool WR);
         void write(uint32_t data, uint8_t bits);
         uint32_t read(uint8_t bits);
-        bool transfer(unsigned port_address, bool APorDP, bool RW, uint32_t &data);
+        bool transfer(unsigned port_address, bool APorDP, bool RW, uint32_t* p_data);
         
     public:
         explicit SWD(uint8_t swclk_pin, uint8_t swdio_pin){
@@ -68,9 +68,9 @@ class SWD {
 
         uint32_t init();
         bool AP_Write(unsigned addr, uint32_t data);
-        bool AP_Read(unsigned addr, uint32_t &data);
+        bool AP_Read(unsigned addr, uint32_t* p_data);
         bool DP_Write(unsigned addr, uint32_t data);
-        bool DP_Read(unsigned addr, uint32_t &data);
+        bool DP_Read(unsigned addr, uint32_t* p_data);
 
 };
 

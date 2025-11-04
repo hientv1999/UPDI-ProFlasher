@@ -261,10 +261,10 @@ public:
     explicit UPDI(HardwareSerial *serial, uint8_t baud_100KHz, Storage* storagePtr){
       uart = serial;
       uart->setPins(RX_UPDI, TX_UPDI);
-      uint8_t maxFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].maxFreqKHz;
-      uint8_t minFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].minFreqKHz;
+      uint8_t maxFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].maxFreq_100KHz;
+      uint8_t minFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::UPDI)].minFreq_100KHz;
       freq = baud_100KHz * 100000;
-      if (baud_100KHz > maxFreqKHz) freq = maxFreqKHz * 100000; else if (baud_100KHz < minFreqKHz) freq = minFreqKHz * 100000;
+      if (baud_100KHz > maxFreq_100KHz) freq = maxFreq_100KHz * 100000; else if (baud_100KHz < minFreq_100KHz) freq = minFreq_100KHz * 100000;
       storage = storagePtr;
     }
     ~UPDI(){

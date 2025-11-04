@@ -223,8 +223,8 @@ typedef struct {
   const char* const* pinLabels;   // Array of pin label strings
   const uint8_t* pinSelected;     // Indexes of active pins
   uint8_t pinCount;               // Number of selected pins  
-  uint8_t minFreqKHz;           // Minimum clock frequency in 100kHz units  
-  uint8_t maxFreqKHz;           // Maximum clock frequency in 100kHz units
+  uint8_t minFreq_100KHz;           // Minimum clock frequency in 100kHz units  
+  uint8_t maxFreq_100KHz;           // Maximum clock frequency in 100kHz units
 } ProtocolPinLayout ;
 
 
@@ -234,24 +234,24 @@ const ProtocolPinLayout prog_protocol_settings[] = {
     .pinLabels = (const char* const[]){"GND", "Trig", "VDD", "UPDI"},
     .pinSelected = (const uint8_t[]){0, 1, 2, 3},
     .pinCount = 4,
-    .minFreqKHz = 1, 
-    .maxFreqKHz = 9 
+    .minFreq_100KHz = 1, 
+    .maxFreq_100KHz = 9 
   },
   // ISP
   {
     .pinLabels = (const char* const[]){"RESET", "SCK", "MISO", "MOSI"},
     .pinSelected = (const uint8_t[]){3, 4, 5, 6},
     .pinCount = 4,
-    .minFreqKHz = 1,
-    .maxFreqKHz = 33
+    .minFreq_100KHz = 1,
+    .maxFreq_100KHz = 33
   },
   // NRF_SWD
   {
     .pinLabels = (const char* const[]){"GND", "VDD", "SWDIO", "SWCLK"},
     .pinSelected = (const uint8_t[]){0, 2, 3, 4},
     .pinCount = 4,
-    .minFreqKHz = 1,
-    .maxFreqKHz = 32
+    .minFreq_100KHz = 2,
+    .maxFreq_100KHz = 80
   }
 };
 

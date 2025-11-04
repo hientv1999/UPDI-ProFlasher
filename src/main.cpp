@@ -470,7 +470,7 @@ void screen_task(void *arg){
                 } else {
                   screen->printScrollHorizontalTextInRestrictedArea((String(prog_clk_100KHz*100) + "KHz").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
                 }
-                screen->drawSlider(prog_clk_100KHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreqKHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz);
+                screen->drawSlider(prog_clk_100KHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreq_100KHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz);
                 break;
 
             case settingsWindow::VOLTAGE:
@@ -1089,15 +1089,15 @@ void endProgCb(void *button_handle, void *usr_data){
               case settingsWindow::PROTOCOL:
                 prog_protocol = (prog_protocol + 1) % static_cast<uint8_t>(protocolType::ENUM_MAX);
                 // guard the clock
-                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz){
-                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz;
+                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz){
+                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz;
                 }
               break;
 
               case settingsWindow::CLOCK:
                 prog_clk_100KHz++;
-                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreqKHz){
-                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreqKHz;
+                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz){
+                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreq_100KHz;
                 }
               break;
 

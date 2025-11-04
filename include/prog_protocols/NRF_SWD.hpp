@@ -147,12 +147,12 @@ class NRF_SWD {
         NRF_SWD_Profile device;
         uint32_t freq;
         Storage* storage;
-        const char* map_lookup(uint32_t val, const Map *map, size_t map_size, const char *default_label);
-        bool write_port(bool APorDP, uint8_t address, uint32_t value);
-        uint32_t read_port(bool APorDP, uint8_t address);
-        bool port_selection(bool new_port);
+        const char* map_lookup(const uint32_t val, const Map *map, const size_t map_size, const char *default_label);
+        bool write_port(const bool APorDP, const uint8_t address, const uint32_t value);
+        bool read_port(const bool APorDP, const uint8_t address, uint32_t* p_value);
+        bool port_selection(const bool new_port);
         bool is_unlocked();
-        bool read_register(const uint32_t address, uint32_t* value);
+        bool read_register(const uint32_t address, uint32_t* p_value);
         bool write_register(const uint32_t address, const uint32_t value);
         bool read_bank(const uint32_t address, uint8_t *buffer, const uint32_t size);
         bool write_bank(const uint32_t address, const uint8_t *buffer, const uint32_t size);
@@ -161,10 +161,10 @@ class NRF_SWD {
 
     public:
         explicit NRF_SWD(uint8_t baud_100KHz, Storage* storagePtr) : swd(IO25, IO26){
-            uint8_t maxFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::NRF_SWD)].maxFreqKHz;
-            uint8_t minFreqKHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::NRF_SWD)].minFreqKHz;
-            if (baud_100KHz > maxFreqKHz) freq = 100000*maxFreqKHz;
-            if (baud_100KHz < minFreqKHz) freq = 100000*minFreqKHz;
+            uint8_t maxFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::NRF_SWD)].maxFreq_100KHz;
+            uint8_t minFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::NRF_SWD)].minFreq_100KHz;
+            if (baud_100KHz > maxFreq_100KHz) freq = 100000*maxFreq_100KHz;
+            if (baud_100KHz < minFreq_100KHz) freq = 100000*minFreq_100KHz;
             storage = storagePtr;
         }
 
