@@ -1,5 +1,5 @@
-#include "MCP4017.hpp"
-#include "config.hpp"
+#include "peripherals/MCP4017.hpp"
+
 
 bool MCP4017::begin() {
     Wire.beginTransmission(MCP4017ADDRESS);

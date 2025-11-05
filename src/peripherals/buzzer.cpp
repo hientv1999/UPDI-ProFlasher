@@ -1,6 +1,6 @@
 #include <esp32-hal-ledc.h>
 
-#include "buzzer.hpp"
+#include "peripherals/buzzer.hpp"
 
 void Buzzer::floatToNote(float value, note_t &note, uint8_t &octave, float &note_ratio){
     // integer part denotes note and octave

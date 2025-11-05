@@ -1,4 +1,4 @@
-#include "elf_parser.hpp"
+#include "prog_protocols/elf_parser.hpp"
 
 Storage* ELF_parser::storage;
 char ELF_parser::currentFolderName[10];

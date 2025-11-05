@@ -24,7 +24,7 @@
   along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-#include "SparkFun_LIS2DH12.h"
+#include "peripherals/SparkFun_LIS2DH12.h"
 #include "Arduino.h"
 
 //Begin comm with accel at given I2C address, and given wire port

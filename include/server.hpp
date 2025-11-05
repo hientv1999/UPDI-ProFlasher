@@ -6,9 +6,9 @@
 #include <esp_wifi.h>			//Used for mpdu_rx_disable android workaround
 #include <LittleFS.h>
 #include "storage.hpp"
-#include "elf_parser.hpp"
+#include "prog_protocols/elf_parser.hpp"
 #include "ArduinoJson.h"
-#include "MCP4017.hpp"
+#include "peripherals/MCP4017.hpp"
 #include <Update.h>
 
 extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];

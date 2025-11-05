@@ -34,7 +34,7 @@
 
 */
 
-#include "lis2dh12_reg.h"
+#include "peripherals/lis2dh12_reg.h"
 
 
 /**

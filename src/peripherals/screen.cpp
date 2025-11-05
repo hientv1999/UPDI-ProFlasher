@@ -1,4 +1,4 @@
-#include "screen.hpp"
+#include "peripherals/screen.hpp"
 
 uint16_t Screen::indexOfLastCharFitInField(const char* text, uint16_t width_field) {
     uint16_t index = 0;

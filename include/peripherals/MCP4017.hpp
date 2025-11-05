@@ -2,6 +2,7 @@
 #define _MCP4017_H
 
 #include <Wire.h>
+#include "config.hpp"
 
 #define WIPEROHMS 75 //the aproximate amount of extra resistance/error added by the wiper
 #define MCP4017ADDRESS 0x2F 

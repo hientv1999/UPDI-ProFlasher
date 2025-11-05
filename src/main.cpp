@@ -4,20 +4,23 @@
 #include "soc/rtc_cntl_reg.h"
 #include <HardwareSerial.h>
 #include <FastLED.h>
-#include "SparkFun_LIS2DH12.h"
-#include "MCP4017.hpp"
+#include "Button.h"
+
+#include "peripherals/SparkFun_LIS2DH12.h"
+#include "peripherals/MCP4017.hpp"
+#include "peripherals/screen.hpp"
+#include "peripherals/buzzer.hpp"
+
 #include "prog_protocols/UPDI.hpp"
 #include "prog_protocols/ISP.hpp"
 #include "prog_protocols/NRF_SWD.hpp"
-#include "Button.h"
-#include "screen.hpp"
+#include "prog_protocols/elf_parser.hpp"
+
 #include "config.hpp"
 #include "languages.hpp"
 #include "globals.h"
-#include "elf_parser.hpp"
 #include "storage.hpp"
 #include "server.hpp"
-#include "buzzer.hpp"
 
 CRGB leds[1];
 SPARKFUN_LIS2DH12 accel;

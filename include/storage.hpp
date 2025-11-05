@@ -6,7 +6,7 @@
 #include <Preferences.h>
 #include <SPI.h>
 #include <SD.h>
-#include "MCP4017.hpp"
+#include "peripherals/MCP4017.hpp"
 
 extern byte updiBuffer[BUFFER_SIZE];
 extern size_t usedInternal, totalInternal;
