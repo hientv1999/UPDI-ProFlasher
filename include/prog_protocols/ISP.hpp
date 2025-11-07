@@ -12,33 +12,6 @@ extern byte pageBuffer[PAGE_SIZE];
 
 #define ISP_MAX_PAGE_SIZE 256
 
-enum class ISP_error{
-  NO_RESPONSE,
-  UNLOCK_FAIL,
-  ENTER_PROG_FAIL,
-  SIGNATURE_FAIL,
-  MISMATCHED_SIGNATURE,
-  ERASE_FAIL,
-  WRITE_HEX_FAIL,
-  READ_HEX_FAIL,
-  VERIFY_HEX_FAIL,
-  WRITE_EEP_FAIL,
-  READ_EEP_FAIL,
-  VERIFY_EEP_FAIL,
-  WRITE_USR_FAIL,
-  READ_USR_FAIL,
-  VERIFY_USR_FAIL,
-  READ_FUSE_FAIL,
-  WRITE_FUSE_FAIL,
-  VERIFY_FUSE_FAIL,
-  PAGESIZE_TOO_BIG,
-  CORRUPTED_FILE,
-  SAVE_FAIL,
-  SUCCESS,
-};
-
-extern char* error_isp_text[];
-
 enum class ISP_task {
   GET_SIGNATURE,
   CHIP_ERASE,
@@ -113,8 +86,8 @@ class ISP {
           pinMode(IO26, INPUT);
           pinMode(IO27, INPUT);
         }
-        ISP_error program(const fw_detail* fw);
-        ISP_error dump(fw_detail* fw);
+        Protocol_ErrorCode program(const fw_detail* fw);
+        Protocol_ErrorCode dump(fw_detail* fw);
     };
 
 #endif

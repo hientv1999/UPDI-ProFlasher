@@ -1,21 +1,5 @@
 #include "prog_protocols/NRF_SWD.hpp"
 
-char* error_nrf_swd_text[] = {
-  "No response",
-  "Unlock failed",
-  "Halt failed",
-  "Get chip failed",
-  "Wrong chip",
-  "Erase chip failed",
-  "Write flash failed",
-  "Reading flash failed",
-  "Verify flash failed",
-  "Pagesize too big",
-  "Corrupted file",
-  "Saving failed",
-  "OK",
-};
-
 static const Map part_map[] = {
   {0x52840, "nRF52840"},
   {0x52833, "nRF52833"},
@@ -194,11 +178,7 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
       if (!read_register(NRF_FICR_INFO_FLASH, &device.data.info_flash)) return false;
       LOGF("Device ID0: 0x%08X\n", device.data.device_id[0]);
       LOGF("Device ID1: 0x%08X\n", device.data.device_id[1]);
-      if (device.data.deviceaddr_type == 0) {
-        LOGLN("Device Address Type: Public");
-      } else {
-        LOGLN("Device Address Type: Random");
-      }
+      LOGF("Device Address Type: %s", (device.data.deviceaddr_type == 0) ? "Public" : "Random");
       LOGF("Device Address: %02X:%02X:%02X:%02X:%02X:%02X\n",
             (device.data.deviceaddr[1] >> 8) & 0xFF,
             device.data.deviceaddr[1] & 0xFF,
@@ -208,17 +188,10 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
             device.data.deviceaddr[0] & 0xFF);
       LOGF("Detected device: %s\n", device.info->name);
       LOGF("Package variant: %s", map_lookup(device.data.info_package, package_map, sizeof(package_map)/sizeof(package_map[0])));
-      LOGF("%c%c\n",
-          (device.data.info_variant >> 24) & 0xFF,
-          (device.data.info_variant >> 16) & 0xFF);
-      LOGF("Build code: %c%c0\n",
-          (device.data.info_variant >> 8) & 0xFF,
-          device.data.info_variant & 0xFF);
+      LOGF("Info variant: %c%c\n", (device.data.info_variant >> 24) & 0xFF, (device.data.info_variant >> 16) & 0xFF);
+      LOGF("Build code: %c%c0\n", (device.data.info_variant >> 8) & 0xFF, device.data.info_variant & 0xFF);
       LOGF("RAM size: %s\n", map_lookup(device.data.info_ram, ram_map, sizeof(ram_map)/sizeof(ram_map[0])));
       LOGF("Flash size: %s\n", map_lookup(device.data.info_flash, flash_map, sizeof(flash_map)/sizeof(flash_map[0])));
-      if (!read_register(0x0000300C, &temp)) return false;
-      device.data.sd_info_area = temp & 0xffff;
-      LOGF("SoftDevice: %d\n", device.data.sd_info_area);
       for (uint8_t i=0; i<=12; i++){
         if (!read_register(NRF_UICR_NRFFW(i), &temp)) return false;
         LOGF("Device FW%d: 0x%08X\n", i, temp);
@@ -315,7 +288,7 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
   return true;
 }
 
-NRF_SWD_error NRF_SWD::program(const fw_detail* fw){
+Protocol_ErrorCode NRF_SWD::program(const fw_detail* fw){
   // prepare variables
   memset(pageBuffer, 0, NRF_SWD_MAX_PAGE_SIZE);
   uint32_t dataPointer, pagesize, programmingSize;
@@ -327,69 +300,69 @@ NRF_SWD_error NRF_SWD::program(const fw_detail* fw){
   LOGLN(fw->fwName);
   TickType_t stamp = xTaskGetTickCount();
   // check NRF SWD connection
-  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::NO_RESPONSE);
+  prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::NO_RESPONSE);
   prog_perc = 0;
   LOG(" - Checking NRF SWD connection...");
   if (!run_task(NRF_SWD_task::INITIALIZE)){
     LOGLN("Failed!");
-    return NRF_SWD_error::NO_RESPONSE;
+    return Protocol_ErrorCode::NO_RESPONSE;
   } 
   LOGLN("OK!");
   // ensure chip is unlocked
-  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::UNLOCK_FAIL);
+  prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::UNLOCK_FAIL);
   prog_perc = 3;
   LOG(" - Checking lock status...");
   if (!is_unlocked()){
     LOG("Chip is locked, trying to erase...");
     // if (!run_task(NRF_SWD_task::CHIP_ERASE)){
     //   LOGLN("Failed!");
-    //   return NRF_SWD_error::UNLOCK_FAIL;
+    //   return Protocol_ErrorCode::UNLOCK_FAIL;
     // }
     // is_erased = true;
     
   }
   LOGLN("OK!");
   // ensure chip is halted
-  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::HALT_FAIL);
+  prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::HALT_FAIL);
   prog_perc = 6;
   LOG(" - Halting the chip...");
   if (!run_task(NRF_SWD_task::HALT)){
     LOGLN("Failed!");
-    return NRF_SWD_error::HALT_FAIL;
+    return Protocol_ErrorCode::HALT_FAIL;
   }
   LOGLN("OK!");
 
   // check signature
-  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::SIGNATURE_FAIL);
+  prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::GET_SIGNATURE_FAIL);
   prog_perc = 9;
   LOG(" - Reading signature...");
   if (!run_task(NRF_SWD_task::GET_SIGNATURE)){
     LOGLN("Failed!");
-    return NRF_SWD_error::SIGNATURE_FAIL;
+    return Protocol_ErrorCode::GET_SIGNATURE_FAIL;
   }
   LOGLN("OK!");
 
   // check firmware with signature
-  prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::MISMATCHED_SIGNATURE);
+  prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::MISMATCHED_SIGNATURE);
   prog_perc = 12;
   LOG(" - Checking signature...");
   if (!chipNameMatches(fw->chipName, device.info->name) && !chipNameMatches(device.info->name, fw->chipName)){
     LOGLN("Failed!");
     LOGF("This chip is %s. The firmware is for %s\n", device.info->name, fw->chipName);
-    return NRF_SWD_error::MISMATCHED_SIGNATURE;
+    return Protocol_ErrorCode::MISMATCHED_SIGNATURE;
   }
   LOGLN("OK!");
 
-  if (device.data.codepage_size > BUFFER_SIZE) return NRF_SWD_error::PAGESIZE_TOO_BIG;
+  if (device.data.codepage_size > BUFFER_SIZE) return Protocol_ErrorCode::PAGESIZE_TOO_BIG;
     
   // // chip erase
   // prog_perc = 15;
   // if (!is_erased){
-  //     prog_text_idx = static_cast<uint8_t>(NRF_SWD_error::ERASE_FAIL);
+  //     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::ERASE_CHIP_FAIL);
   //     LOG(" - Erasing chip...");
   //     if (!run_task(NRF_SWD_task::CHIP_ERASE)){
   //         LOGLN("Failed!");
-  //         return NRF_SWD_error::ERASE_FAIL;
+  //         return Protocol_ErrorCode::ERASE_CHIP_FAIL;
   //     }
   //     LOGLN("OK!");
   // }
@@ -399,9 +372,9 @@ NRF_SWD_error NRF_SWD::program(const fw_detail* fw){
   prog_perc = 100;
   LOG("\nTook (ms): "); 
   LOGLN(xTaskGetTickCount()-stamp);
-  return NRF_SWD_error::SUCCESS;
+  return Protocol_ErrorCode::NONE;
 }
 
-NRF_SWD_error NRF_SWD::dump(fw_detail* fw){
-  return NRF_SWD_error::SUCCESS;
+Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
+  return Protocol_ErrorCode::NONE;
 }

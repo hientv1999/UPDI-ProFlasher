@@ -19,6 +19,36 @@ typedef struct {
   uint32_t eeprom_pagesize; ///< EEPROM page in bytes
 } Device_Config;
 
+
+typedef enum {    
+    NONE = 0,
+    NO_RESPONSE,
+    UNLOCK_FAIL,
+    HALT_FAIL,
+    ENTER_PROG_FAIL,
+    GET_SIGNATURE_FAIL,
+    MISMATCHED_SIGNATURE,
+    ERASE_CHIP_FAIL,
+    WRITE_HEX_FAIL,
+    READ_HEX_FAIL,
+    VERIFY_HEX_FAIL,
+    WRITE_EEP_FAIL,
+    READ_EEP_FAIL,
+    VERIFY_EEP_FAIL,
+    WRITE_USR_FAIL,
+    READ_USR_FAIL,
+    VERIFY_USR_FAIL,
+    READ_FUSE_FAIL,
+    WRITE_FUSE_FAIL,
+    VERIFY_FUSE_FAIL,
+    PAGESIZE_TOO_BIG,
+    CORRUPTED_FILE,
+    SAVE_FAIL,
+    ERR_COUNT
+} Protocol_ErrorCode;
+
+extern const char* const error_text[ERR_COUNT];
+
 typedef struct {
     uint16_t id;
     const char *name;

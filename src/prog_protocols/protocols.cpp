@@ -1,5 +1,31 @@
 #include "prog_protocols/protocols.hpp"
 
+const char* const error_text[ERR_COUNT] = {
+    [NONE]             = "OK",
+    [NO_RESPONSE]         = "No response",
+    [UNLOCK_FAIL]         = "Unlock failed",
+    [HALT_FAIL]           = "Halt chip failed",
+    [ENTER_PROG_FAIL]     = "Enter prog mode failed",
+    [GET_SIGNATURE_FAIL]  = "Get chip type failed",
+    [MISMATCHED_SIGNATURE]= "Wrong chip",
+    [ERASE_CHIP_FAIL]     = "Erase chip failed",
+    [WRITE_HEX_FAIL]      = "Write hex failed",
+    [READ_HEX_FAIL]       = "Reading hex failed",
+    [VERIFY_HEX_FAIL]     = "Verify hex failed",
+    [WRITE_EEP_FAIL]      = "Write eep failed",
+    [READ_EEP_FAIL]       = "Reading eep failed",
+    [VERIFY_EEP_FAIL]     = "Verify eep failed",
+    [WRITE_USR_FAIL]      = "Write usr failed",
+    [READ_USR_FAIL]       = "Reading usr failed",
+    [VERIFY_USR_FAIL]     = "Verify usr failed",
+    [READ_FUSE_FAIL]      = "Reading fuses failed",
+    [WRITE_FUSE_FAIL]     = "Write fuses failed",
+    [VERIFY_FUSE_FAIL]    = "Verify fuses failed",
+    [PAGESIZE_TOO_BIG]    = "Pagesize too big",
+    [CORRUPTED_FILE]      = "Corrupted file",
+    [SAVE_FAIL]           = "Saving failed",
+};
+
 const jedec_vendor_t jedec_vendors[] = {
     {0x01, "T-RAM Incorporated"},
     {0x02, "Innovics Wireless"},

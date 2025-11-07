@@ -24,7 +24,6 @@ typedef struct {
   uint32_t info_package;
   uint32_t info_ram;
   uint32_t info_flash;
-  uint16_t sd_info_area;
   uint32_t bootloader_addr;
   uint32_t mbr_params_page_addr;
   uint32_t ucir_lock;
@@ -40,23 +39,6 @@ typedef struct {
     const char *label;
 } Map;
 
-enum class NRF_SWD_error{
-  NO_RESPONSE,
-  UNLOCK_FAIL,
-  HALT_FAIL,
-  SIGNATURE_FAIL,
-  MISMATCHED_SIGNATURE,
-  ERASE_FAIL,
-  WRITE_FLASH_FAIL,
-  READ_FLASH_FAIL,
-  VERIFY_FLASH_FAIL,
-  PAGESIZE_TOO_BIG,
-  CORRUPTED_FILE,
-  SAVE_FAIL,
-  SUCCESS,
-};
-
-extern char* error_nrf_swd_text[];
 
 enum class NRF_SWD_task {
   INITIALIZE,
@@ -170,8 +152,8 @@ class NRF_SWD {
     public:
         explicit NRF_SWD(uint8_t baud_100KHz, Storage* storagePtr) : swd(createSWD(baud_100KHz, freq)), storage(storagePtr){}
 
-        NRF_SWD_error program(const fw_detail* fw);
-        NRF_SWD_error dump(fw_detail* fw);
+        Protocol_ErrorCode program(const fw_detail* fw);
+        Protocol_ErrorCode dump(fw_detail* fw);
 };
 
 #endif

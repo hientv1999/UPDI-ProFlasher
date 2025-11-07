@@ -101,63 +101,48 @@ void programming_task(void *arg){
   last_programming_status = false;
   if (allow_access_storage){
     xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
-      switch (static_cast<protocolType>(prog_protocol)){
-        case protocolType::UPDI:
-        {
-          UPDI updi(&Serial2, prog_clk_100KHz, storage);
-          ADD_SCREEN(screenWindow::PROGRAM);
-          if (prog_mode){
-            prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
-            last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-          } else {
-            prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
-            last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-            if (last_programming_status){
-              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
-            } else {
-              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
-            }
-          }
-        }
-        break;
-
-        case protocolType::ISP:
-        {
-          ISP isp(&spi2, prog_clk_100KHz, storage);
-          ADD_SCREEN(screenWindow::PROGRAM);
-          if (prog_mode){
-            prog_text_idx = static_cast<uint8_t>(isp.program(&firmwareList[selected_fw_id]));
-            last_programming_status = (prog_text_idx == static_cast<uint8_t>(ISP_error::SUCCESS));
-          } else {
-            prog_text_idx = static_cast<uint8_t>(isp.dump(&dump_fw));
-            last_programming_status = (prog_text_idx == static_cast<uint8_t>(ISP_error::SUCCESS));
-            if (last_programming_status){
-              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
-            } else {
-              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
-            }
-          }
-        }
-        break;
-
-        case protocolType::NRF_SWD:
-        {
-          NRF_SWD nrf_swd(prog_clk_100KHz, storage);
-          ADD_SCREEN(screenWindow::PROGRAM);
-          if (prog_mode){
-            prog_text_idx = static_cast<uint8_t>(nrf_swd.program(&firmwareList[selected_fw_id]));
-            last_programming_status = (prog_text_idx == static_cast<uint8_t>(NRF_SWD_error::SUCCESS));
-          } else {
-            prog_text_idx = static_cast<uint8_t>(nrf_swd.dump(&dump_fw));
-            last_programming_status = (prog_text_idx == static_cast<uint8_t>(NRF_SWD_error::SUCCESS));
-            if (last_programming_status){
-              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
-            } else {
-              xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
-            }
-          }
+    ADD_SCREEN(screenWindow::PROGRAM);
+    switch (static_cast<protocolType>(prog_protocol)){
+      case protocolType::UPDI:
+      {
+        UPDI updi(&Serial2, prog_clk_100KHz, storage);
+        if (prog_mode){
+          prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+        } else {
+          prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
         }
       }
+      break;
+
+      case protocolType::ISP:
+      {
+        ISP isp(&spi2, prog_clk_100KHz, storage);
+        if (prog_mode){
+          prog_text_idx = static_cast<uint8_t>(isp.program(&firmwareList[selected_fw_id]));
+        } else {
+          prog_text_idx = static_cast<uint8_t>(isp.dump(&dump_fw));
+        }
+      }
+      break;
+
+      case protocolType::NRF_SWD:
+      {
+        NRF_SWD nrf_swd(prog_clk_100KHz, storage);
+        if (prog_mode){
+          prog_text_idx = static_cast<uint8_t>(nrf_swd.program(&firmwareList[selected_fw_id]));
+        } else {
+          prog_text_idx = static_cast<uint8_t>(nrf_swd.dump(&dump_fw));
+        }
+      }
+    }
+    last_programming_status = (prog_text_idx == static_cast<uint8_t>(Protocol_ErrorCode::NONE));
+    if (!prog_mode){
+      if (last_programming_status){
+        xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+      } else {
+        xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+      }
+    }
   }
   ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   if (last_programming_status){
@@ -521,7 +506,7 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->drawStatusBar();
           if (pot_connection){
-            screen->printScrollVerticalTextInRestrictedArea(error_updi_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(error_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           } else {
             if (short_detected){
               screen->printScrollVerticalTextInRestrictedArea("Short detected" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
