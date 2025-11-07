@@ -64,6 +64,9 @@
 #define SD_SPI_FREQ       40000000      
 #define INTERFACE_PIN_COUNT 7 
 
+#define RMT_CHANNEL_LED     RMT_CHANNEL_1
+#define RMT_CHANNEL_SWD     RMT_CHANNEL_0
+
 #define ADC_CALIBRATE(x) ((x)*0.9993 + 0.1297)
 #define VBAT(x) ((x)*1.51) 
 #define VOUT(x) ((x)*2.0)
@@ -231,7 +234,7 @@ typedef struct {
 const ProtocolPinLayout prog_protocol_settings[] = {
   // UPDI
   {
-    .pinLabels = (const char* const[]){"GND", "Trig", "VDD", "UPDI"},
+    .pinLabels = (const char* const[]){"Trig", "VDD", "GND", "UPDI"},
     .pinSelected = (const uint8_t[]){0, 1, 2, 3},
     .pinCount = 4,
     .minFreq_100KHz = 1, 
@@ -247,8 +250,8 @@ const ProtocolPinLayout prog_protocol_settings[] = {
   },
   // NRF_SWD
   {
-    .pinLabels = (const char* const[]){"GND", "VDD", "SWDIO", "SWCLK"},
-    .pinSelected = (const uint8_t[]){0, 2, 3, 4},
+    .pinLabels = (const char* const[]){"VDD", "GND", "SWDIO", "SWCLK"},
+    .pinSelected = (const uint8_t[]){1, 2, 4, 5},
     .pinCount = 4,
     .minFreq_100KHz = 2,
     .maxFreq_100KHz = 80

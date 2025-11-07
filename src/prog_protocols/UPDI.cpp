@@ -452,8 +452,8 @@ UPDI_error UPDI::program(const fw_detail* fw){
             return UPDI_error::UNLOCK_FAIL;
         }
         is_erased = true;
-        LOGLN("OK!");
     }
+    LOGLN("OK!");
     // ensure chip is in NVM progmode
     prog_text_idx = static_cast<uint8_t>(UPDI_error::ENTER_PROG_FAIL);
     prog_perc = 6;

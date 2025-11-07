@@ -3,13 +3,13 @@
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
 #include <HardwareSerial.h>
-#include <FastLED.h>
 #include "Button.h"
 
 #include "peripherals/SparkFun_LIS2DH12.h"
 #include "peripherals/MCP4017.hpp"
 #include "peripherals/screen.hpp"
 #include "peripherals/buzzer.hpp"
+#include "peripherals/LED.hpp"
 
 #include "prog_protocols/UPDI.hpp"
 #include "prog_protocols/ISP.hpp"
@@ -22,7 +22,7 @@
 #include "storage.hpp"
 #include "server.hpp"
 
-CRGB leds[1];
+WS2812B leds(gpio_num_t(LED_DATA), 1);
 SPARKFUN_LIS2DH12 accel;
 MCP4017 pot(128, 50000);
 Storage* storage;
@@ -100,55 +100,7 @@ void programming_task(void *arg){
   enter_prog = true;
   last_programming_status = false;
   if (allow_access_storage){
-    bool power_good = false;
-    // bool power_good = true;   // temporary fix for broken hardware
-    float meas_prog_volt = VOUT(readVolt(VOUT_FB));
-    if (meas_prog_volt < prog_volt*0.9){ // tolerance +/-10%
-      LOGLN("use onboard supply");
-      short_detected = false;
-      ENABLE_VOUT();
-      uint8_t adjust_counter = 0;
-      float volt_error = 0;
-      uint8_t last_steps;
-      while ((pot_connection = pot.setResistance(pot_steps)) && adjust_counter <= 50){
-        vTaskDelay(pdMS_TO_TICKS(1));
-        meas_prog_volt = VOUT(readVolt(VOUT_FB));
-        if (meas_prog_volt < SHORT_VOLT_DETECT){
-          // this is definitely a short happening
-          short_detected = true;
-          LOGLN("Shorted detected, disable supply");
-          break;
-        }
-        LOGF("Vout read as %.3fV\n", meas_prog_volt);
-        if (meas_prog_volt - prog_volt > 0.0f){
-          pot_steps++ ;  // higher resistor decrease voltage
-        } else {
-          pot_steps-- ; // lower resistor increase voltage
-          LOGLN(pot_steps);
-        }
-        if ((meas_prog_volt - prog_volt)*volt_error < 0.0f){
-          if (abs((meas_prog_volt - prog_volt)) > abs(volt_error)){
-            // this means we went pass the best point
-            pot_steps = last_steps;
-            if ((pot_connection = pot.setResistance(pot_steps))){
-              vTaskDelay(pdMS_TO_TICKS(1));
-              meas_prog_volt = VOUT(readVolt(VOUT_FB));
-            }
-          }
-          LOGF("Final Vout read as %.3fV\n", meas_prog_volt);
-          power_good = true;
-          break;
-        }
-        volt_error = meas_prog_volt - prog_volt;
-        last_steps = pot_steps;
-        adjust_counter++;
-      }
-    } else {
-      LOGF("Vout already at %.3fV\n", meas_prog_volt);
-      power_good = true;
-    }
-    if (power_good){
-      xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
+    xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
       switch (static_cast<protocolType>(prog_protocol)){
         case protocolType::UPDI:
         {
@@ -206,9 +158,6 @@ void programming_task(void *arg){
           }
         }
       }
-      
-    }
-    DISABLE_VOUT();
   }
   ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   if (last_programming_status){
@@ -736,45 +685,44 @@ void battery_task(void *arg){
 
 void led_task(void *arg){
   LOGLN("start led task");
-  FastLED.addLeds<WS2812B, LED_DATA, GRB>(leds, 1).setCorrection(UncorrectedColor);
-  FastLED.setBrightness(led_brightness);
-  FastLED.clear();
-  FastLED.show();
+  leds.setBrightness(led_brightness);
+  leds.clear();
+  leds.show();
   uint32_t led_notify_value;
-  CRGB color;
+  Color color;
   for (;;){
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &led_notify_value, portMAX_DELAY);
     switch (static_cast<ledStatus>(led_notify_value)) {
       case ledStatus::READY:
-        color = CRGB::Black;
+        color = Black;
         break;
 
       case ledStatus::DETECTING:
-        color = CRGB::Turquoise;
+        color = Turquoise;
         break;
 
       case ledStatus::PROGRAMMING:
-        color = CRGB::White;
+        color = White;
         break;
 
       case ledStatus::FAILED:
-        color = CRGB::Red;
+        color = Red;
         break;
 
       case ledStatus::SUCCESS:
-        color = CRGB::Green;
+        color = Green;
         break;
 
       case ledStatus::WIFI:
-        color = CRGB::Yellow;
+        color = Yellow;
         break;
 
       case ledStatus::OFF:
-        color = CRGB::Black;
+        color = Black;
         break;
     }
-    leds[0] = color;
-    FastLED[0].showLeds(led_brightness);
+    leds.setPixelColor(0, color);
+    leds.show();
   }
 }
 
@@ -1063,7 +1011,7 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
       // start programming
-      xTaskCreate(programming_task, "programming_task", 4096, NULL, 2, &programming_taskTH);
+      xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
     } 
   }
 }
@@ -1139,7 +1087,7 @@ void endProgCb(void *button_handle, void *usr_data){
                 ADD_SCREEN(screenWindow::HOME_SCREEN);
               } else {
                 // start programming
-                xTaskCreate(programming_task, "programming_task", 4096, NULL, 2, &programming_taskTH);
+                xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
               }
             } 
           }

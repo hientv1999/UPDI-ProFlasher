@@ -87,26 +87,26 @@ enum class NRF_SWD_task {
 // Read-only access macros
 #define NRF_FICR_CODEPAGESIZE           0x10000010UL
 #define NRF_FICR_CODESIZE               0x10000014UL
-#define NRF_FICR_DEVICEID(i)            (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_DEVICEID_OFFSET + (4U*(i))))
-#define NRF_FICR_ER(i)                  (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_ER_OFFSET + (4U*(i))))
-#define NRF_FICR_IR(i)                  (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_IR_OFFSET + (4U*(i))))
+#define NRF_FICR_DEVICEID(i)            (NRF_FICR_BASE + NRF_FICR_DEVICEID_OFFSET + (4U*(i)))
+#define NRF_FICR_ER(i)                  (NRF_FICR_BASE + NRF_FICR_ER_OFFSET + (4U*(i)))
+#define NRF_FICR_IR(i)                  (NRF_FICR_BASE + NRF_FICR_IR_OFFSET + (4U*(i)))
 #define NRF_FICR_DEVICEADDRTYPE         0x100000A0UL
-#define NRF_FICR_DEVICEADDRESS(i)       (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_DEVICEADDRESS_OFFSET + (4U*(i))))
+#define NRF_FICR_DEVICEADDRESS(i)       (NRF_FICR_BASE + NRF_FICR_DEVICEADDRESS_OFFSET + (4U*(i)))
 #define NRF_FICR_INFO_PART              0x10000100UL
 #define NRF_FICR_INFO_VARIANT           0x10000104UL
 #define NRF_FICR_INFO_PACKAGE           0x10000108UL
 #define NRF_FICR_INFO_RAM               0x1000010CUL
 #define NRF_FICR_INFO_FLASH             0x10000110UL
-#define NRF_FICR_PRODTEST(i)            (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_PRODTEST_OFFSET + (4U*(i))))
-#define NRF_FICR_TEMP_A(i)              (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_TEMP_A_OFFSET + (4U*(i))))
-#define NRF_FICR_TEMP_B(i)              (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_TEMP_B_OFFSET + (4U*(i))))
-#define NRF_FICR_TEMP_T(i)              (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_TEMP_T_OFFSET + (4U*(i))))
-#define NRF_FICR_NRF_TAGHEADER(i)       (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_NRF_TAGHEADER_OFFSET + (4U*(i))))
+#define NRF_FICR_PRODTEST(i)            (NRF_FICR_BASE + NRF_FICR_PRODTEST_OFFSET + (4U*(i)))
+#define NRF_FICR_TEMP_A(i)              (NRF_FICR_BASE + NRF_FICR_TEMP_A_OFFSET + (4U*(i)))
+#define NRF_FICR_TEMP_B(i)              (NRF_FICR_BASE + NRF_FICR_TEMP_B_OFFSET + (4U*(i)))
+#define NRF_FICR_TEMP_T(i)              (NRF_FICR_BASE + NRF_FICR_TEMP_T_OFFSET + (4U*(i)))
+#define NRF_FICR_NRF_TAGHEADER(i)       (NRF_FICR_BASE + NRF_FICR_NRF_TAGHEADER_OFFSET + (4U*(i)))
 #define NRF_FICR_NRF_TRNG90B_BYTES      0x10000C00UL
 #define NRF_FICR_NRF_TRNG90B_RCCUTOFF   0x10000C04UL
 #define NRF_FICR_NRF_TRNG90B_APCUTOFF   0x10000C08UL
 #define NRF_FICR_NRF_TRNG90B_STARTUP    0x10000C0CUL
-#define NRF_FICR_NRF_TRNG90B_ROSC(i)    (*(volatile uint32_t *)(NRF_FICR_BASE + NRF_FICR_NRF_TRNG90B_ROSC_OFFSET + (4U*(i)))))
+#define NRF_FICR_NRF_TRNG90B_ROSC(i)    (NRF_FICR_BASE + NRF_FICR_NRF_TRNG90B_ROSC_OFFSET + (4U*(i))))
 
 /* ---------- UICR ----------*/
 #define NRF_UICR_BASE               0x10001000UL
@@ -117,10 +117,10 @@ enum class NRF_SWD_task {
 #define NRF_UICR_CUSTOMER_OFFSET    0x080
 #define NRF_UICR_PSELRESET_OFFSET   0x200
 
-#define NRF_UICR_NRFFW(i)           (*(volatile uint32_t *)(NRF_UICR_BASE + NRF_UICR_NRFFW_OFFSET + (4U * (i))))
-#define NRF_UICR_NRFHW(i)           (*(volatile uint32_t *)(NRF_UICR_BASE + NRF_UICR_NRFHW_OFFSET + (4U * (i))))
-#define NRF_UICR_CUSTOMER(i)        (*(volatile uint32_t *)(NRF_UICR_BASE + NRF_UICR_CUSTOMER_OFFSET + (4U * (i))))
-#define NRF_UICR_PSELRESET(i)       (*(volatile uint32_t *)(NRF_UICR_BASE + NRF_UICR_PSELRESET_OFFSET + (4U * (i))))
+#define NRF_UICR_NRFFW(i)           (NRF_UICR_BASE + NRF_UICR_NRFFW_OFFSET + (4U * (i)))
+#define NRF_UICR_NRFHW(i)           (NRF_UICR_BASE + NRF_UICR_NRFHW_OFFSET + (4U * (i)))
+#define NRF_UICR_CUSTOMER(i)        (NRF_UICR_BASE + NRF_UICR_CUSTOMER_OFFSET + (4U * (i)))
+#define NRF_UICR_PSELRESET(i)       (NRF_UICR_BASE + NRF_UICR_PSELRESET_OFFSET + (4U * (i)))
 #define NRF_UICR_APPROTECT          0x10001208UL
 #define NRF_UICR_NFCPINS            0x1000120CUL
 #define NRF_UICR_DEBUGCTRL          0x10001210UL
@@ -156,7 +156,7 @@ class NRF_SWD {
             else outFreq = 100000 * baud_100KHz;
           return SWD(IO25, IO26, outFreq);
         }
-        const char* map_lookup(const uint32_t val, const Map *map, const size_t map_size, const char *default_label);
+        const char* map_lookup(const uint32_t val, const Map *map, const size_t map_size);
         bool write_port(const bool APorDP, const uint8_t address, const uint32_t value);
         bool read_port(const bool APorDP, const uint8_t address, uint32_t* p_value);
         bool port_selection(const bool new_port);

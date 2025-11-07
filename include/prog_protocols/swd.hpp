@@ -8,14 +8,14 @@
 typedef union {
     uint32_t id;
     struct {
-        uint8_t revision : 4;
-        uint8_t partno : 8;
-        uint8_t res0 : 3;
-        uint8_t minimal : 1;
-        uint8_t version : 4;
-        uint8_t continuation : 4;   // 0x4    for ARM
-        uint8_t identity : 7;
-        uint8_t rao : 1;           // this bit is always 1
+        uint8_t rao : 1;           // bit 0
+        uint8_t identity : 7;      // bits 1–7
+        uint8_t continuation : 4;  // bits 8–11
+        uint8_t version : 4;       // bits 12–15
+        uint8_t minimal : 1;       // bit 16
+        uint8_t res0 : 3;          // bits 17–19
+        uint8_t partno : 8;        // bits 20–27
+        uint8_t revision : 4;      // bits 28–31
     } fields;
 } dpidr_t;
 
@@ -51,18 +51,19 @@ class SWD {
         bool turn_state;
         void pulse_clock();
         bool calc_parity(uint32_t in_data);
-        void turn(bool WR);
+        void turn(const bool WR);
         void write(uint32_t data, uint8_t bits);
         uint32_t read(uint8_t bits);
-        bool transfer(unsigned port_address, bool APorDP, bool RW, uint32_t* p_data);
+        bool transfer(uint32_t address, bool APorDP, bool RW, uint32_t* p_data);
         
     public:
-        explicit SWD(uint8_t swclk_pin, uint8_t swdio_pin, uint32_t freq)
-            : swclk(swclk_pin), swdio(swdio_pin), turn_state(false) {
-            // Configure SWCLK as RMT output
+        explicit SWD(uint8_t swdio_pin, uint8_t swclk_pin, uint32_t freq)
+            : swdio(swdio_pin), swclk(swclk_pin), turn_state(false) {
+            
+                // Configure SWCLK as RMT output
             rmt_config_t rmt_tx;
             rmt_tx.rmt_mode = RMT_MODE_TX;
-            rmt_tx.channel = RMT_CHANNEL_0;
+            rmt_tx.channel = RMT_CHANNEL_SWD;
             rmt_tx.gpio_num = gpio_num_t(swclk_pin);
             uint32_t tick_raw = 80000000 / (2 * freq);
             if (tick_raw > 255) tick_raw = 255;
@@ -78,16 +79,16 @@ class SWD {
             pinMode(swdio, INPUT_PULLUP);
         }
         ~SWD(){
-            rmt_driver_uninstall(RMT_CHANNEL_0);
+            rmt_driver_uninstall(RMT_CHANNEL_SWD);
             pinMode(swclk, INPUT);
             pinMode(swdio, INPUT);
         }
 
-        uint32_t init();
-        bool AP_Write(unsigned addr, uint32_t data);
-        bool AP_Read(unsigned addr, uint32_t* p_data);
-        bool DP_Write(unsigned addr, uint32_t data);
-        bool DP_Read(unsigned addr, uint32_t* p_data);
+        bool init(uint32_t* id);
+        bool AP_Write(const uint8_t addr, uint32_t data);
+        bool AP_Read(const uint8_t addr, uint32_t* p_data);
+        bool DP_Write(const uint8_t addr, uint32_t data);
+        bool DP_Read(const uint8_t addr, uint32_t* p_data);
 
 };
 

@@ -212,9 +212,8 @@ ISP_error ISP::program(const fw_detail* fw){
             return ISP_error::UNLOCK_FAIL;
         }
         is_erased = true;
-        LOGLN("OK!");
     }
-
+    LOGLN("OK!");
     // check signature
     prog_text_idx = static_cast<uint8_t>(ISP_error::SIGNATURE_FAIL);
     prog_perc = 5;

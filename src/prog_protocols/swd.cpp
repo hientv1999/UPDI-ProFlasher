@@ -1,13 +1,14 @@
 #include "prog_protocols/swd.hpp"
 
 void SWD::pulse_clock() {
+  rmt_wait_tx_done(RMT_CHANNEL_SWD, portMAX_DELAY);
   rmt_item32_t item;
   item.level0 = 0;
   item.duration0 = 1; 
   item.level1 = 1;
   item.duration1 = 1; 
-  rmt_write_items(RMT_CHANNEL_0, &item, 1, true);
-  rmt_wait_tx_done(RMT_CHANNEL_0, portMAX_DELAY);
+  rmt_write_items(RMT_CHANNEL_SWD, &item, 1, true);
+  
 }
 
 bool SWD::calc_parity(uint32_t in_data){
@@ -19,11 +20,11 @@ bool SWD::calc_parity(uint32_t in_data){
   return in_data;
 }
 
-void SWD::turn(bool WR) {
+void SWD::turn(const bool WR) {
   // Generate a short clock pulse before switching
   digitalWrite(swdio, HIGH);       // pull SWDIO high briefly
   pinMode(swdio, INPUT_PULLUP);    // prepare for read
-  pulse_clock();                    // generate SWCLK pulse
+  pulse_clock();                   // generate short clock pulse before switching direction
   if (WR) pinMode(swdio, OUTPUT);  // set SWDIO as output for write
   turn_state = WR;
 }
@@ -49,9 +50,9 @@ uint32_t SWD::read(uint8_t bits){
   return out_data;
 }
 
-bool SWD::transfer(unsigned port_address, bool APorDP, bool RW, uint32_t* p_data){
-  bool parity = APorDP ^ RW ^ ((port_address >> 2) & 1) ^ ((port_address >> 3) & 1);
-  uint8_t filled_address = (1 << 0) | (APorDP << 1) | (RW << 2) | ((port_address & 0xC) << 1) | (parity << 5) | (1 << 7);
+bool SWD::transfer(uint32_t address, bool APorDP, bool RW, uint32_t* p_data){
+  bool parity = APorDP ^ RW ^ ((address >> 2) & 1) ^ ((address >> 3) & 1);
+  uint8_t filled_address = (1 << 0) | (APorDP << 1) | (RW << 2) | ((address & 0xC) << 1) | (parity << 5) | (1 << 7);
   write(filled_address, 8);
   if (read(3) == 1){
     if (RW){ // Reading 32 bits from SWD
@@ -72,7 +73,7 @@ bool SWD::transfer(unsigned port_address, bool APorDP, bool RW, uint32_t* p_data
   return false;
 }
 
-uint32_t SWD::init(){ //Returns the ID
+bool SWD::init(uint32_t* id){ //Returns the ID
   write(0xffffffff, 32);
   write(0xffffffff, 32);
   write(0xe79e, 16);
@@ -82,38 +83,37 @@ uint32_t SWD::init(){ //Returns the ID
   write(0, 32);
 
   dpidr_t idcode; 
-  DP_Read(DP_IDCODE, &idcode.id);
-  LOGF("SWD revision: %d\n", idcode.fields.version);
-  LOGF("SWD part number: 0x%02X\n", idcode.fields.partno);
-  LOGF("SWD reserved: %d\n", idcode.fields.res0);
-  if (idcode.fields.minimal) LOGF("MINDP  implementation\n");
-    else LOGF("Full implementation\n");
-  if (idcode.fields.version == 0x1) LOGLN("JTA-DP");
-    else LOGLN("SW-DP");
-  LOGF("SWD Continuation code: %d\n", idcode.fields.continuation);
-  LOGF("SWD identity: %s\n", get_jedec_vendor_name(idcode.fields.identity));
-  return idcode.id;
+  if (!DP_Read(DP_IDCODE, &idcode.id)) return false;
+  // LOGF("SWD revision: %d\n", idcode.fields.version);
+  // LOGF("SWD part number: 0x%02X\n", idcode.fields.partno);
+  // LOGF("SWD reserved: %d\n", idcode.fields.res0);
+  // if (idcode.fields.minimal) LOGF("MINDP implementation\n"); else LOGF("Full implementation\n");
+  // if (idcode.fields.version == 0x1) LOGLN("JTAG-DP"); else LOGLN("SW-DP");
+  // LOGF("SWD Continuation code: %d\n", idcode.fields.continuation);
+  // LOGF("SWD identity: %s\n", get_jedec_vendor_name(idcode.fields.identity));
+  *id = idcode.id;
+  return true;
 }
 
-bool SWD::AP_Write(unsigned addr, uint32_t data){
+bool SWD::AP_Write(const uint8_t addr, uint32_t data){
   uint8_t retry = 15;
   while (retry--) if (transfer(addr, 1, 0, &data)) return true;
   return false;
 }
 
-bool SWD::AP_Read(unsigned addr, uint32_t* p_data){
+bool SWD::AP_Read(const uint8_t addr, uint32_t* p_data){
   uint8_t retry = 15;
   while (retry--) if (transfer(addr, 1, 1, p_data)) return true;
   return false;
 }
 
-bool SWD::DP_Write(unsigned addr, uint32_t data){
+bool SWD::DP_Write(const uint8_t addr, uint32_t data){
   uint8_t retry = 15;
   while (retry--) if (transfer(addr, 0, 0, &data)) return true;
   return false;
 }
 
-bool SWD::DP_Read(unsigned addr, uint32_t* p_data){
+bool SWD::DP_Read(const uint8_t addr, uint32_t* p_data){
   uint8_t retry = 15;
   while (retry--) if (transfer(addr, 0, 1, p_data)) return true;
   return false;
