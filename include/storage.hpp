@@ -8,7 +8,7 @@
 #include <SD.h>
 #include "peripherals/MCP4017.hpp"
 
-extern byte updiBuffer[BUFFER_SIZE];
+extern byte progBuffer[MAX_BUFFER_SIZE_SUPPORT];
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
 extern bool engineer_mode, ext_card_plug;
@@ -60,7 +60,7 @@ class Storage {
             } else {
                 prog_volt = cusVolt;
             }
-            pot_steps = pot.getStep(R_POT(prog_volt));
+            pot_steps = pot.getStep(R_POT(prog_volt*0.9)); // 90% to leave some margin
             led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             sleep_timer = preferences.getChar(SLEEP_TIMER, DEFAULT_SLEEP_TIMER);

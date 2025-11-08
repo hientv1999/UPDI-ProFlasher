@@ -8,7 +8,7 @@
 
 extern uint8_t prog_text_idx;
 extern uint8_t prog_perc;
-extern byte pageBuffer[PAGE_SIZE]; 
+extern byte pageBuffer[MAX_PAGE_SIZE_SUPPORT]; 
 
 #define ISP_MAX_PAGE_SIZE 256
 
@@ -21,6 +21,7 @@ enum class ISP_task {
   WRITE_EEP,
   READ_FUSES,
   WRITE_FUSES,
+  RESET
 };
 
 // AVR configurations
@@ -35,7 +36,7 @@ enum class ISP_task {
 #define AVR_MEGA_256K   8
 
 // FUSE definitions
-#define ISP_NUM_FUSES 3
+#define ISP_NUM_FUSES 4
 
 /*! data read from ISP chip */
 typedef struct {

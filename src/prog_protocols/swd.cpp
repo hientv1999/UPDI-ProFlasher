@@ -1,14 +1,10 @@
 #include "prog_protocols/swd.hpp"
 
 void SWD::pulse_clock() {
-  rmt_wait_tx_done(RMT_CHANNEL_SWD, portMAX_DELAY);
-  rmt_item32_t item;
-  item.level0 = 0;
-  item.duration0 = 1; 
-  item.level1 = 1;
-  item.duration1 = 1; 
-  rmt_write_items(RMT_CHANNEL_SWD, &item, 1, true);
-  
+  GPIO.out_w1tc = (1UL << swclk); // drive LOW
+  for (volatile uint32_t i = 0; i < half_period_cycles; ++i) { __asm__ volatile("nop"); }
+  GPIO.out_w1ts = (1UL << swclk); // drive HIGH
+  for (volatile uint32_t i = 0; i < half_period_cycles; ++i) { __asm__ volatile("nop"); }  
 }
 
 bool SWD::calc_parity(uint32_t in_data){

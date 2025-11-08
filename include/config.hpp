@@ -64,8 +64,7 @@
 #define SD_SPI_FREQ       40000000      
 #define INTERFACE_PIN_COUNT 7 
 
-#define RMT_CHANNEL_LED     RMT_CHANNEL_1
-#define RMT_CHANNEL_SWD     RMT_CHANNEL_0
+#define RMT_CHANNEL_LED     RMT_CHANNEL_0
 
 #define ADC_CALIBRATE(x) ((x)*0.9993 + 0.1297)
 #define VBAT(x) ((x)*1.51) 
@@ -78,8 +77,8 @@
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
 
-#define PAGE_SIZE      4096       
-#define BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
+#define MAX_PAGE_SIZE_SUPPORT      4096       
+#define MAX_BUFFER_SIZE_SUPPORT    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len

@@ -100,49 +100,99 @@ void programming_task(void *arg){
   enter_prog = true;
   last_programming_status = false;
   if (allow_access_storage){
-    xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
-    ADD_SCREEN(screenWindow::PROGRAM);
-    switch (static_cast<protocolType>(prog_protocol)){
-      case protocolType::UPDI:
-      {
-        UPDI updi(&Serial2, prog_clk_100KHz, storage);
-        if (prog_mode){
-          prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+    bool power_good = false;
+    // bool power_good = true;   // temporary fix for broken hardware
+    float meas_prog_volt = VOUT(readVolt(VOUT_FB));
+    if (meas_prog_volt < prog_volt*0.9){ // tolerance +/-10%
+      LOGLN("use onboard supply");
+      short_detected = false;
+      ENABLE_VOUT();
+      uint8_t adjust_counter = 0;
+      float volt_error = 0;
+      uint8_t last_steps;
+      while ((pot_connection = pot.setResistance(pot_steps)) && adjust_counter <= 50){
+        vTaskDelay(pdMS_TO_TICKS(1));
+        meas_prog_volt = VOUT(readVolt(VOUT_FB));
+        if (meas_prog_volt < SHORT_VOLT_DETECT){
+          // this is definitely a short happening
+          short_detected = true;
+          LOGLN("Shorted detected, disable supply");
+          break;
+        }
+        LOGF("Vout read as %.3fV\n", meas_prog_volt);
+        if (meas_prog_volt - prog_volt > 0.0f){
+          pot_steps++ ;  // higher resistor decrease voltage
         } else {
-          prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
+          pot_steps-- ; // lower resistor increase voltage
+          LOGLN(pot_steps);
+        }
+        if ((meas_prog_volt - prog_volt)*volt_error < 0.0f){
+          if (abs((meas_prog_volt - prog_volt)) > abs(volt_error)){
+            // this means we went pass the best point
+            pot_steps = last_steps;
+            if ((pot_connection = pot.setResistance(pot_steps))){
+              vTaskDelay(pdMS_TO_TICKS(1));
+              meas_prog_volt = VOUT(readVolt(VOUT_FB));
+            }
+          }
+          LOGF("Final Vout read as %.3fV\n", meas_prog_volt);
+          power_good = true;
+          break;
+        }
+        volt_error = meas_prog_volt - prog_volt;
+        last_steps = pot_steps;
+        adjust_counter++;
+      }
+    } else {
+      LOGF("Vout already at %.3fV\n", meas_prog_volt);
+      power_good = true;
+    }
+    if (power_good){
+      xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
+      ADD_SCREEN(screenWindow::PROGRAM);
+      switch (static_cast<protocolType>(prog_protocol)){
+        case protocolType::UPDI:
+        {
+          UPDI updi(&Serial2, prog_clk_100KHz, storage);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
+          }
+        }
+        break;
+
+        case protocolType::ISP:
+        {
+          ISP isp(&spi2, prog_clk_100KHz, storage);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(isp.program(&firmwareList[selected_fw_id]));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(isp.dump(&dump_fw));
+          }
+        }
+        break;
+
+        case protocolType::NRF_SWD:
+        {
+          NRF_SWD nrf_swd(prog_clk_100KHz, storage);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(nrf_swd.program(&firmwareList[selected_fw_id]));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(nrf_swd.dump(&dump_fw));
+          }
         }
       }
-      break;
-
-      case protocolType::ISP:
-      {
-        ISP isp(&spi2, prog_clk_100KHz, storage);
-        if (prog_mode){
-          prog_text_idx = static_cast<uint8_t>(isp.program(&firmwareList[selected_fw_id]));
+      last_programming_status = (prog_text_idx == static_cast<uint8_t>(Protocol_ErrorCode::NONE));
+      if (!prog_mode){
+        if (last_programming_status){
+          xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
         } else {
-          prog_text_idx = static_cast<uint8_t>(isp.dump(&dump_fw));
-        }
-      }
-      break;
-
-      case protocolType::NRF_SWD:
-      {
-        NRF_SWD nrf_swd(prog_clk_100KHz, storage);
-        if (prog_mode){
-          prog_text_idx = static_cast<uint8_t>(nrf_swd.program(&firmwareList[selected_fw_id]));
-        } else {
-          prog_text_idx = static_cast<uint8_t>(nrf_swd.dump(&dump_fw));
+          xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
         }
       }
     }
-    last_programming_status = (prog_text_idx == static_cast<uint8_t>(Protocol_ErrorCode::NONE));
-    if (!prog_mode){
-      if (last_programming_status){
-        xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
-      } else {
-        xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
-      }
-    }
+    DISABLE_VOUT();
   }
   ADD_SCREEN(screenWindow::FINISH_PROGRAM);
   if (last_programming_status){
@@ -947,7 +997,7 @@ void storage_task(void *arg){
         } else {
           prog_volt = cusVolt;
         }
-        pot_steps = pot.getStep(R_POT(prog_volt));
+        pot_steps = pot.getStep(R_POT(prog_volt*0.9)); // 90% to leave some margin
         if (!prog_mode){
           // prepare dump firmware
           memset(&dump_fw, 0, sizeof(dump_fw));
@@ -1063,7 +1113,7 @@ void endProgCb(void *button_handle, void *usr_data){
                 } else {
                   prog_volt = cusVolt;
                 }
-                pot_steps = pot.getStep(R_POT(prog_volt));
+                pot_steps = pot.getStep(R_POT(prog_volt*0.9)); // 90% to leave some margin
               break;
             }            
           } else {
@@ -1288,6 +1338,7 @@ void setup() {
   pot_connection = pot.begin();
   if (pot_connection){
     LOGLN("Potentiometer initialized");
+    pot.setResistance(255); // start at lowest output voltage
   } else {
     LOGLN("Potentiometer failed to init");
   }
@@ -1354,7 +1405,7 @@ void setup() {
   }
   xTaskCreate(led_task, "led_task", 2048, NULL, 2, &led_taskTH);
   xTaskCreate(audio_task, "audio_task", 2304, NULL, 2, &audio_taskTH);
-  xTaskCreate(screen_task, "screen_task", 2304, NULL, 2, &screen_taskTH);
+  xTaskCreate(screen_task, "screen_task", 2304, NULL, 1, &screen_taskTH);
   xTaskCreate(battery_task, "battery_task", 2304, NULL, 2, &battery_taskTH);
 
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over

@@ -25,7 +25,7 @@ enum class UPDI_task {
 
 extern uint8_t prog_text_idx;
 extern uint8_t prog_perc;
-extern byte pageBuffer[PAGE_SIZE];
+extern byte pageBuffer[MAX_PAGE_SIZE_SUPPORT];
 
 #define UPDI_MAX_PAGE_SIZE 256
 

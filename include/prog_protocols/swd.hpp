@@ -3,7 +3,7 @@
 
 #include "config.hpp"
 #include "protocols.hpp"
-#include "driver/rmt.h"
+#include "esp_private/esp_clk.h"
 
 typedef union {
     uint32_t id;
@@ -49,6 +49,8 @@ class SWD {
         uint8_t swclk;
         uint8_t swdio;
         bool turn_state;
+        uint32_t freq;
+        uint32_t half_period_cycles;
         void pulse_clock();
         bool calc_parity(uint32_t in_data);
         void turn(const bool WR);
@@ -58,28 +60,14 @@ class SWD {
         
     public:
         explicit SWD(uint8_t swdio_pin, uint8_t swclk_pin, uint32_t freq)
-            : swdio(swdio_pin), swclk(swclk_pin), turn_state(false) {
-            
-                // Configure SWCLK as RMT output
-            rmt_config_t rmt_tx;
-            rmt_tx.rmt_mode = RMT_MODE_TX;
-            rmt_tx.channel = RMT_CHANNEL_SWD;
-            rmt_tx.gpio_num = gpio_num_t(swclk_pin);
-            uint32_t tick_raw = 80000000 / (2 * freq);
-            if (tick_raw > 255) tick_raw = 255;
-            if (tick_raw == 0 ) tick_raw = 1;
-            rmt_tx.clk_div = tick_raw; // half period per tick
-            rmt_tx.mem_block_num = 1;
-            rmt_tx.tx_config.loop_en = false;
-            rmt_tx.tx_config.carrier_en = false;
-            rmt_tx.tx_config.idle_output_en = true;
-            rmt_tx.tx_config.idle_level = RMT_IDLE_LEVEL_LOW;
-            rmt_config(&rmt_tx);
-            rmt_driver_install(rmt_tx.channel, 0, 0);    
+            : swdio(swdio_pin), swclk(swclk_pin), freq(freq), turn_state(false) {
+            half_period_cycles = 80000000 / (2 * freq);
+            if (half_period_cycles > 5) half_period_cycles -= 5; // adjust for function overhead
+            else half_period_cycles = 0;
+            pinMode(swclk, OUTPUT);   
             pinMode(swdio, INPUT_PULLUP);
         }
         ~SWD(){
-            rmt_driver_uninstall(RMT_CHANNEL_SWD);
             pinMode(swclk, INPUT);
             pinMode(swdio, INPUT);
         }
@@ -89,7 +77,6 @@ class SWD {
         bool AP_Read(const uint8_t addr, uint32_t* p_data);
         bool DP_Write(const uint8_t addr, uint32_t data);
         bool DP_Read(const uint8_t addr, uint32_t* p_data);
-
 };
 
 

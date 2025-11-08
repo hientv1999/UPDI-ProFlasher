@@ -4,7 +4,7 @@
 #include "config.hpp"
 #include "storage.hpp"
 
-extern byte updiBuffer[BUFFER_SIZE];
+extern byte progBuffer[MAX_BUFFER_SIZE_SUPPORT];
 extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
 

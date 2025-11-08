@@ -34,7 +34,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     if (index == 0) {
         upload_perc = 0;
         bufferIdx = 0;
-        memset(updiBuffer, 0, BUFFER_SIZE);
+        memset(progBuffer, 0, MAX_BUFFER_SIZE_SUPPORT);
         String storageType = request->header("X-Storage-Type");
         upload_fw.on_ext_storage = (storageType == "ext");
         file_size = request->contentLength();
@@ -100,8 +100,8 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        if (bufferIdx + len > BUFFER_SIZE){
-            if (!storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage)){
+        if (bufferIdx + len > MAX_BUFFER_SIZE_SUPPORT){
+            if (!storage->writeChunkELFFile(upload_fw.fwName, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -121,14 +121,14 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             bufferIdx = 0;
             LOGF("%d / %d bytes\n", index+len, file_size);
         }
-        memcpy(updiBuffer + bufferIdx, data, len);
+        memcpy(progBuffer + bufferIdx, data, len);
         bufferIdx += len;
         upload_perc = uint8_t((uint32_t)(index+len)*100/file_size);
         
     }
     if (final) {
         if (bufferIdx > 0){
-            if (!storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->writeChunkELFFile(upload_fw.fwName, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response

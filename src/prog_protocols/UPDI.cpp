@@ -361,7 +361,8 @@ bool UPDI::run_task(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t s
             break;
 
         case UPDI_task::READ_FUSES:
-            for (uint8_t i = 0; i < size; i++) {
+        if (data == NULL) return false;
+            for (uint8_t i = 0; i < AVR_NUM_FUSES; i++) {
                 data[i] = updi_load_byte(AVR_FUSE_BASE + i);
             }
             break;
@@ -370,7 +371,8 @@ bool UPDI::run_task(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t s
             // Only write fuses whose value needs to be changed
             // Especially important for lockbits, as writing any value
             // to lockbits (including 'valid key' 0xC5) seems to lock the device
-            for (uint8_t i = 0; i < size; i++) {
+            if (data == NULL) return false;
+            for (uint8_t i = 0; i < AVR_NUM_FUSES; i++) {
                 if (data[i] != device.data.fuses[i]) {
                     if (!updi_wait_flash_ready()) return false;
                     uint8_t updi_data = (AVR_FUSE_BASE + i) & 0xff;
@@ -398,7 +400,6 @@ bool UPDI::run_task(UPDI_task tasks, uint8_t *data, uint32_t address, uint32_t s
 
 Protocol_ErrorCode UPDI::program(const fw_detail* fw){
     // prepare variables
-    memset(pageBuffer, 0, UPDI_MAX_PAGE_SIZE);
     uint32_t dataPointer, pagesize, programmingSize;
     uint16_t bufferChunkSize;
     size_t bufferSize, bufferReadPointer;
@@ -411,7 +412,6 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::NO_RESPONSE);
     prog_perc = 0;
     LOG(" - Checking UPDI connection...");
-    // initialize UPDI
     if (!run_task(UPDI_task::INITIALIZE)){
         LOGLN("Failed!");
         return Protocol_ErrorCode::NO_RESPONSE;
@@ -464,8 +464,8 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
     }
     LOGLN("OK!");
     
-    if (device.config->flash_pagesize > BUFFER_SIZE || device.config->eeprom_pagesize > BUFFER_SIZE) return Protocol_ErrorCode::PAGESIZE_TOO_BIG;
-    
+    if (device.config->flash_pagesize > UPDI_MAX_PAGE_SIZE || device.config->eeprom_pagesize > UPDI_MAX_PAGE_SIZE) return Protocol_ErrorCode::PAGESIZE_TOO_BIG;
+    memset(pageBuffer, 0, device.config->flash_pagesize);
     // chip erase
     prog_perc = 15;
     if (!is_erased){
@@ -485,7 +485,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_HEX_FAIL);
         prog_perc = 20;
         pagesize = device.config->flash_pagesize;
-        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+        bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
         programmingSize = min(device.config->flash_size, (uint32_t)fw->hexSize);
         dataPointer = 0;
         bufferSize = 0;
@@ -494,13 +494,13 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
                 bufferReadPointer = 0;
             }
-            uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+            uint8_t* pagePtr = progBuffer + bufferReadPointer;
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
@@ -525,7 +525,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         bufferReadPointer = 0;
         while (dataPointer < programmingSize) {
             if (bufferReadPointer == bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -539,7 +539,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
             }
             prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_HEX_FAIL);
             for (size_t i = 0; i < chunkSize; i++) {
-                if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]){
+                if (progBuffer[i + bufferReadPointer] != pageBuffer[i]){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::VERIFY_HEX_FAIL;
                 }  
@@ -557,7 +557,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_EEP_FAIL);
         prog_perc = 80;
         pagesize = device.config->eeprom_pagesize;
-        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+        bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
         programmingSize = min(device.config->eeprom_size, (uint32_t)fw->eepSize);
         dataPointer = 0;
         bufferSize = 0;
@@ -565,13 +565,13 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
                 bufferReadPointer = 0;
             }
-            uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+            uint8_t* pagePtr = progBuffer + bufferReadPointer;
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
@@ -596,7 +596,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         bufferReadPointer = 0;
         while (dataPointer < programmingSize) {
             if (bufferReadPointer == bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -610,7 +610,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
             }  
             prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_EEP_FAIL);
             for (size_t i = 0; i < chunkSize; i++) {
-                if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]){
+                if (progBuffer[i + bufferReadPointer] != pageBuffer[i]){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::VERIFY_EEP_FAIL;
                 }  
@@ -628,7 +628,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_USR_FAIL);
         prog_perc = 88;
         pagesize = device.config->eeprom_pagesize;
-        bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+        bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
         programmingSize = min(device.config->eeprom_pagesize, (uint32_t)fw->usrSize);       // userrow size = 1 EEPROM page
         dataPointer = 0;
         bufferSize = 0;
@@ -637,13 +637,13 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
                 bufferReadPointer = 0;
             }
-            uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+            uint8_t* pagePtr = progBuffer + bufferReadPointer;
             for (size_t i = 0; i < chunkSize; i++) {
                 if (pagePtr[i] != 0xFF){
                     // this is not a blank page, so you can write it
@@ -668,7 +668,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         bufferReadPointer = 0;
         while (dataPointer < programmingSize) {
             if (bufferReadPointer == bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), dataPointer, bufferChunkSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -682,7 +682,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
             }  
             prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_USR_FAIL);
             for (size_t i = 0; i < chunkSize; i++) {
-                if (updiBuffer[i + bufferReadPointer] != pageBuffer[i]){
+                if (progBuffer[i + bufferReadPointer] != pageBuffer[i]){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::VERIFY_USR_FAIL;
                 }  
@@ -699,7 +699,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         LOG(" - Reading fuses...");
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_FUSE_FAIL);
         prog_perc = 92;
-        if (!run_task(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
+        if (!run_task(UPDI_task::READ_FUSES, device.data.fuses)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::READ_FUSE_FAIL;
         }
@@ -718,27 +718,27 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         LOG(" - Writing fuses...");
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_FUSE_FAIL);
         prog_perc = 95;
-        memcpy(updiBuffer, device.data.fuses, AVR_NUM_FUSES);
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(FUSE_FILE)).c_str(), 0, fw->fuseSize, updiBuffer, &bufferSize, fw->on_ext_storage)){
+        memcpy(progBuffer, device.data.fuses, AVR_NUM_FUSES);
+        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(FUSE_FILE)).c_str(), 0, fw->fuseSize, progBuffer, &bufferSize, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::CORRUPTED_FILE;
         }  
         if (fw->lockSize > 0){
-            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(LOCKBIT_FILE)).c_str(), 0, fw->lockSize, updiBuffer+AVR_NUM_FUSES-1, &bufferSize, fw->on_ext_storage)){
+            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(LOCKBIT_FILE)).c_str(), 0, fw->lockSize, progBuffer+AVR_NUM_FUSES-1, &bufferSize, fw->on_ext_storage)){
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::CORRUPTED_FILE;
             }  
         }
         LOG("\t");
         for (uint8_t i=0; i<AVR_NUM_FUSES; i++) {
-            LOGHEX(updiBuffer[i]);
+            LOGHEX(progBuffer[i]);
             if (i < AVR_NUM_FUSES-1){
                 LOG(", ");
             } else {
                 LOG("\t");
             }
         }
-        if (!run_task(UPDI_task::WRITE_FUSES, updiBuffer, 0, AVR_NUM_FUSES)){
+        if (!run_task(UPDI_task::WRITE_FUSES, progBuffer)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::WRITE_FUSE_FAIL;
         }
@@ -748,11 +748,11 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         LOG(" - Verifying fuses...");
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_FUSE_FAIL);
         prog_perc = 98;
-        if (!run_task(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)){
+        if (!run_task(UPDI_task::READ_FUSES, device.data.fuses)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::READ_FUSE_FAIL;
         }
-        if (memcmp(updiBuffer, device.data.fuses, AVR_NUM_FUSES) != 0){
+        if (memcmp(progBuffer, device.data.fuses, AVR_NUM_FUSES) != 0){
             LOGLN("Failed!");
             return Protocol_ErrorCode::VERIFY_FUSE_FAIL;
         }
@@ -780,14 +780,13 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::NO_RESPONSE);
     prog_perc = 0;
     LOG(" - Checking UPDI connection...");
-    // initialize UPDI
     if (!run_task(UPDI_task::INITIALIZE)){
         LOGLN("Failed!");
         return Protocol_ErrorCode::NO_RESPONSE;
     }
     LOGLN("OK!");
 
-     // ensure chip is unlock
+    // ensure chip is unlock
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::UNLOCK_FAIL);
     prog_perc = 3;
     LOG(" - Checking lock status...");
@@ -828,20 +827,20 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     prog_perc = 20;
     pagesize = device.config->flash_pagesize;
     maxReadSize = device.config->flash_size;
-    bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+    bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
             bufferReadPointer = 0;
         }
-        // Read one page from flash into updiBuffer
-        uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+        // Read one page from flash into progBuffer
+        uint8_t* pagePtr = progBuffer + bufferReadPointer;
         if (!run_task(UPDI_task::READ_HEX, pagePtr, device.config->flash_start + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return Protocol_ErrorCode::READ_HEX_FAIL;
@@ -861,7 +860,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     }
     fw->hexSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -874,20 +873,20 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     prog_perc = 60;
     pagesize = device.config->eeprom_pagesize;
     maxReadSize = device.config->eeprom_size;
-    bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+    bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
             bufferReadPointer = 0;
         }
-        // Read one page from flash into updiBuffer
-        uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+        // Read one page from flash into progBuffer
+        uint8_t* pagePtr = progBuffer + bufferReadPointer;
         if (!run_task(UPDI_task::READ_EEP, pagePtr, AVR_EEPROM_ADDR + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return Protocol_ErrorCode::READ_EEP_FAIL;
@@ -907,7 +906,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     }
     fw->eepSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -920,20 +919,20 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     prog_perc = 90;
     pagesize = device.config->eeprom_pagesize;
     maxReadSize = device.config->eeprom_pagesize;
-    bufferChunkSize = (BUFFER_SIZE / pagesize) * pagesize;
+    bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
             bufferReadPointer = 0;
         }
-        // Read one page from flash into updiBuffer
-        uint8_t* pagePtr = updiBuffer + bufferReadPointer;
+        // Read one page from flash into progBuffer
+        uint8_t* pagePtr = progBuffer + bufferReadPointer;
         if (!run_task(UPDI_task::READ_EEP, pagePtr, AVR_USERSIG_ADDRESS + dataPointer, pagesize)) {
             LOGLN("Failed!");
             return Protocol_ErrorCode::READ_USR_FAIL;
@@ -953,7 +952,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     }
     fw->usrSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, updiBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -965,7 +964,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_FUSE_FAIL);
     prog_perc = 90;
     // Read fuses
-    if (!run_task(UPDI_task::READ_FUSES, device.data.fuses, 0, AVR_NUM_FUSES)) {
+    if (!run_task(UPDI_task::READ_FUSES, device.data.fuses)) {
         LOGLN("Failed!");
         return Protocol_ErrorCode::READ_FUSE_FAIL;
     }
@@ -973,8 +972,15 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
         LOGLN("Failed!");
         return Protocol_ErrorCode::SAVE_FAIL;
     } 
-    fw->fuseSize = dataPointer;
+    fw->fuseSize = AVR_NUM_FUSES;
     LOGLN("OK!");
+
+    // enforce setting lock bit
+    device.data.fuses[AVR_NUM_FUSES-1] = 0x00;  // any value not 0xC5
+    if (!storage->writeChunkFirmwareFile(fw->fwName, LOCKBIT_FILE, &device.data.fuses[AVR_NUM_FUSES-1], 1, fw->on_ext_storage)){
+        LOGLN("Failed!");
+        return Protocol_ErrorCode::SAVE_FAIL;
+    }
 
     LOGLN(" - Resetting target MCU...");
     run_task(UPDI_task::RESET);

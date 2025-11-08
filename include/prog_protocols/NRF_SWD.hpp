@@ -8,9 +8,20 @@
 
 extern uint8_t prog_text_idx;
 extern uint8_t prog_perc;
-extern byte pageBuffer[PAGE_SIZE]; 
+extern byte pageBuffer[MAX_PAGE_SIZE_SUPPORT]; 
 
 #define NRF_SWD_MAX_PAGE_SIZE 4096
+
+typedef struct {
+  uint32_t nrffw[13];
+  uint32_t nrfhw[12];
+  uint32_t customer[32];
+  uint32_t pselreset[2];
+  uint32_t approtect;
+  uint32_t nfcpins;
+  uint32_t debugctrl;
+  uint32_t regout0;
+} Device_NRF_SWD_UCIR;
 
 typedef struct {
   int flash_size;
@@ -24,13 +35,12 @@ typedef struct {
   uint32_t info_package;
   uint32_t info_ram;
   uint32_t info_flash;
-  uint32_t bootloader_addr;
-  uint32_t mbr_params_page_addr;
-  uint32_t ucir_lock;
+  // UICR
+  Device_NRF_SWD_UCIR uicr;
 } Device_NRF_SWD_Data;
 
 typedef struct {
-  Device_Info *info; ///< Device info
+  Device_Info info; ///< Device info
   Device_NRF_SWD_Data data; ///< this is data read from device
 } NRF_SWD_Profile;
 
@@ -49,6 +59,8 @@ enum class NRF_SWD_task {
   ERASE_FLASH,
   READ_FLASH,
   WRITE_FLASH,
+  READ_UICR,
+  WRITE_UICR,
   RESET
 };
 /* ---------- FICR ----------*/
@@ -145,7 +157,7 @@ class NRF_SWD {
         bool is_unlocked();
         bool read_register(const uint32_t address, uint32_t* p_value);
         bool write_register(const uint32_t address, const uint32_t value);
-        bool read_bank(const uint32_t address, uint8_t *buffer, const uint32_t size);
+        bool read_bank(const uint32_t address, uint32_t *buffer, const uint32_t size);
         bool write_bank(const uint32_t address, const uint8_t *buffer, const uint32_t size);
         bool run_task(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     

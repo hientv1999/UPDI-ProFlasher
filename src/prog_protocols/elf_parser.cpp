@@ -23,11 +23,11 @@ bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, ch
         if (!storage->readFileBuffer(currentFolderName, currentElfFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(sectionName), &bufferSize, current_fw_on_sd)) return false;
         
         if (strcmp(targetSectionName, sectionName) == 0) {
-            if (!storage->readFileBuffer(currentFolderName, currentElfFileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(updiBuffer), &bufferSize, current_fw_on_sd)) return false;
+            if (!storage->readFileBuffer(currentFolderName, currentElfFileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(progBuffer), &bufferSize, current_fw_on_sd)) return false;
             size_t len = 0;
             for (size_t j = 1; j < bufferSize - 1; ++j) {
-                unsigned char byte = updiBuffer[j];
-                if (byte != 0 && (updiBuffer[j - 1] != 0 || updiBuffer[j + 1] != 0)) {
+                unsigned char byte = progBuffer[j];
+                if (byte != 0 && (progBuffer[j - 1] != 0 || progBuffer[j + 1] != 0)) {
                     if (len < MAX_SECTION_NAME - 1) {
                         value[len++] = static_cast<char>(byte);
                     } else {
@@ -70,16 +70,16 @@ bool ELF_parser::extractSectionAndWriteToFile(const char* targetSection, const c
 
             while (read_amount > 0) {
                 esp_task_wdt_reset();
-                uint32_t read_chunk = min(static_cast<uint32_t>(BUFFER_SIZE), read_amount);
+                uint32_t read_chunk = min(static_cast<uint32_t>(MAX_BUFFER_SIZE_SUPPORT), read_amount);
 
                 if (!storage->readFileBuffer(currentFolderName, currentElfFileName,
-                    read_idx, read_chunk, reinterpret_cast<uint8_t*>(updiBuffer),
+                    read_idx, read_chunk, reinterpret_cast<uint8_t*>(progBuffer),
                     &bufferSize, current_fw_on_sd)) return false;
 
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
                 *totalSize += read_chunk;
-                if (!storage->writeChunkFirmwareFile(currentFirmwareName, fileType, updiBuffer, bufferSize, current_fw_on_sd)) return false;
+                if (!storage->writeChunkFirmwareFile(currentFirmwareName, fileType, progBuffer, bufferSize, current_fw_on_sd)) return false;
             }
             return true;  // Section found and processed
         }

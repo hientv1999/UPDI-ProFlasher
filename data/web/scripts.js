@@ -181,6 +181,11 @@ function updateClkSliderOnProtocolChange() {
             new_min = 1;
             new_max = 33;
         break;
+
+        case 2:
+            new_min = 2;
+            new_max = 80;
+        break;
     }
     if (currentParamValues['ProgClk'] < new_min) {
         currentParamValues['ProgClk'] = new_min; // Reset to minimum if out of range
