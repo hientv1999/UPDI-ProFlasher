@@ -141,14 +141,14 @@ class NRF_SWD {
         NRF_SWD_Profile device;
         uint32_t freq;
         Storage* storage;
-        static SWD createSWD(uint8_t baud_100KHz, uint32_t &outFreq) {
+        static SWD createSWD(SPIClass *bus, uint8_t baud_100KHz, uint32_t &outFreq) {
           uint8_t maxFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::NRF_SWD)].maxFreq_100KHz;
           uint8_t minFreq_100KHz = prog_protocol_settings[static_cast<uint8_t>(protocolType::NRF_SWD)].minFreq_100KHz;
 
           if (baud_100KHz > maxFreq_100KHz) outFreq = 100000 * maxFreq_100KHz;
             else if (baud_100KHz < minFreq_100KHz) outFreq = 100000 * minFreq_100KHz;
             else outFreq = 100000 * baud_100KHz;
-          return SWD(IO25, IO26, outFreq);
+          return SWD(bus, outFreq);
         }
         const char* map_lookup(const uint32_t val, const Map *map, const size_t map_size);
         bool write_port(const bool APorDP, const uint8_t address, const uint32_t value);
@@ -162,7 +162,7 @@ class NRF_SWD {
         bool run_task(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     
     public:
-        explicit NRF_SWD(uint8_t baud_100KHz, Storage* storagePtr) : swd(createSWD(baud_100KHz, freq)), storage(storagePtr){}
+        explicit NRF_SWD(SPIClass *bus, uint8_t baud_100KHz, Storage* storagePtr) : swd(createSWD(bus, baud_100KHz, freq)), storage(storagePtr){}
 
         Protocol_ErrorCode program(const fw_detail* fw);
         Protocol_ErrorCode dump(fw_detail* fw);

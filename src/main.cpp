@@ -175,7 +175,7 @@ void programming_task(void *arg){
 
         case protocolType::NRF_SWD:
         {
-          NRF_SWD nrf_swd(prog_clk_100KHz, storage);
+          NRF_SWD nrf_swd(&spi2, prog_clk_100KHz, storage);
           if (prog_mode){
             prog_text_idx = static_cast<uint8_t>(nrf_swd.program(&firmwareList[selected_fw_id]));
           } else {

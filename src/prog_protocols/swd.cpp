@@ -1,11 +1,5 @@
 #include "prog_protocols/swd.hpp"
 
-void SWD::pulse_clock() {
-  GPIO.out_w1tc = (1UL << swclk); // drive LOW
-  for (volatile uint32_t i = 0; i < half_period_cycles; ++i) { __asm__ volatile("nop"); }
-  GPIO.out_w1ts = (1UL << swclk); // drive HIGH
-  for (volatile uint32_t i = 0; i < half_period_cycles; ++i) { __asm__ volatile("nop"); }  
-}
 
 bool SWD::calc_parity(uint32_t in_data){
   in_data = (in_data & 0xFFFF) ^ (in_data >> 16);
@@ -16,33 +10,39 @@ bool SWD::calc_parity(uint32_t in_data){
   return in_data;
 }
 
-void SWD::turn(const bool WR) {
-  // Generate a short clock pulse before switching
-  digitalWrite(swdio, HIGH);       // pull SWDIO high briefly
-  pinMode(swdio, INPUT_PULLUP);    // prepare for read
-  pulse_clock();                   // generate short clock pulse before switching direction
-  if (WR) pinMode(swdio, OUTPUT);  // set SWDIO as output for write
-  turn_state = WR;
-}
-
 void SWD::write(uint32_t in_data, uint8_t bits){
-  if (!turn_state) turn(1);
-  while (bits--){
-    digitalWrite(swdio, in_data & 1);
-    pulse_clock();
-    in_data >>= 1;
+  if (!turn_state){
+    uint8_t dummy = 0xFF;
+    spi_bus->transfer(&dummy, 1);
+    turn_state = true;
+  } 
+  uint8_t tx_buf[32];
+  for (uint8_t i = 0; i < bits; i++) {
+      tx_buf[i] = (in_data & 1) ? 0xFF : 0x00; // 1-bit = 1 byte
+      in_data >>= 1;
   }
+  spi_bus->transferBytes(tx_buf, nullptr, bits);
 }
 
 uint32_t SWD::read(uint8_t bits){
-  uint32_t out_data = 0;
-  uint32_t input_bit = 1;
-  if (turn_state) turn(0);
-  while (bits--){
-    if (digitalRead(swdio)) out_data |= input_bit;
-    pulse_clock();
-    input_bit <<= 1;
+  if (turn_state){
+    uint8_t dummy = 0xFF;
+    spi_bus->transfer(&dummy, 1);
+    turn_state = false;
   }
+  uint8_t tx_dummy[32];
+  uint8_t rx_buf[32];
+  memset(tx_dummy, 0xFF, bits); 
+  spi_bus->transferBytes(tx_dummy, rx_buf, bits);
+
+  // Reconstruct the bit stream (LSB first)
+  uint32_t out_data = 0;
+  uint32_t bit_mask = 1;
+  for (uint8_t i = 0; i < bits; i++) {
+      if (rx_buf[i]) out_data |= bit_mask;
+      bit_mask <<= 1;
+  }
+  LOGF("SWD Read %d bits: 0x%08X\n", bits, out_data);
   return out_data;
 }
 

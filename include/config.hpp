@@ -61,7 +61,8 @@
 #define CARD_DETECT       36
 #define BATT_ADC          39
 
-#define SD_SPI_FREQ       40000000      
+#define SD_SPI_FREQ       40000000
+#define MAX_PROG_SPI_FREQ 40000000    
 #define INTERFACE_PIN_COUNT 7 
 
 #define RMT_CHANNEL_LED     RMT_CHANNEL_0

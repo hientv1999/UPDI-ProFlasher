@@ -2,6 +2,7 @@
 #define SWD_HPP
 
 #include "config.hpp"
+#include <SPI.h>
 #include "protocols.hpp"
 #include "esp_private/esp_clk.h"
 
@@ -46,12 +47,10 @@ typedef union {
 
 class SWD {
     private:
-        uint8_t swclk;
-        uint8_t swdio;
-        bool turn_state;
+        SPIClass* spi_bus;
         uint32_t freq;
-        uint32_t half_period_cycles;
-        void pulse_clock();
+
+        bool turn_state;
         bool calc_parity(uint32_t in_data);
         void turn(const bool WR);
         void write(uint32_t data, uint8_t bits);
@@ -59,17 +58,21 @@ class SWD {
         bool transfer(uint32_t address, bool APorDP, bool RW, uint32_t* p_data);
         
     public:
-        explicit SWD(uint8_t swdio_pin, uint8_t swclk_pin, uint32_t freq)
-            : swdio(swdio_pin), swclk(swclk_pin), freq(freq), turn_state(false) {
-            half_period_cycles = 80000000 / (2 * freq);
-            if (half_period_cycles > 5) half_period_cycles -= 5; // adjust for function overhead
-            else half_period_cycles = 0;
-            pinMode(swclk, OUTPUT);   
-            pinMode(swdio, INPUT_PULLUP);
+        explicit SWD(SPIClass *bus, uint32_t freq){
+            turn_state = false;
+            spi_bus = bus;
+            freq = freq * 8;    // we use 1 SPI byte to present 1 bit of data
+            if (freq == 0) freq = 4000000;
+            if (freq > MAX_PROG_SPI_FREQ) freq = MAX_PROG_SPI_FREQ;
+            this->freq = freq;
+            spi_bus->begin(IO25, RX_UPDI, TX_UPDI);
+            spi_bus->setFrequency(freq);
+            spi_bus->setHwCs(false);
         }
         ~SWD(){
-            pinMode(swclk, INPUT);
-            pinMode(swdio, INPUT);
+            if (spi_bus) {
+                spi_bus->end();
+            }
         }
 
         bool init(uint32_t* id);
