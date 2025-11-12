@@ -7,6 +7,7 @@
 extern byte progBuffer[MAX_BUFFER_SIZE_SUPPORT];
 extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];
 extern uint8_t firmwareCount;
+extern TimerHandle_t sleepTimer;
 
 struct ElfHeader {
     unsigned char e_ident[16];
@@ -40,13 +41,14 @@ struct SectionHeader {
 
 class ELF_parser{
     private:
-        static char currentFolderName[10];
         static char currentFirmwareName[MAX_FIRMWARE_NAME+1];
-        static char currentElfFileName[MAX_ELF_FILE_NAME];
+        static char currentRawFileName[MAX_RAW_FILE_NAME];
         static bool current_fw_on_sd;
         bool extractChipNameAndWriteToFile(const char* targetSectionName, char* value, const ElfHeader* header);
-        bool extractSectionAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header);
-        bool generateProgrammingFiles(fw_detail* fw, const ElfHeader* header, uint8_t &perc);
+        bool extractBinAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header);
+        bool extractHexAndWriteToFile(size_t* totalSize, const ElfHeader* header);
+        bool processELF(fw_detail* fw, uint8_t &perc);
+        bool processHEX(fw_detail* fw, uint8_t &perc);
         static Storage* storage;
     public:
         explicit ELF_parser(Storage* storagePtr){

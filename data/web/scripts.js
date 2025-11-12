@@ -566,6 +566,7 @@ function uploadFile(formData, external_storage) {
             }
         } else {
             // Handle the server response for file already existing or any other error
+            const response = JSON.parse(xhr.responseText);
             try {
                 showAlert('Failed to upload file', response.error);  // Log the error message
             } catch (e) {

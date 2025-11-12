@@ -1,8 +1,12 @@
 import struct, os
 from dataclasses import dataclass
 MAX_FIRMWARE_NAME = 32
-MAX_CHIP_NAME = 128
+MAX_CHIP_NAME = 16
 MAX_SECTION_NAME = 64
+
+SHT_PROGBITS = 1
+SHF_ALLOC = 0x2
+
 base_dir = 'data/firmware'  # Base directory where folders with hex and eep files are located
 
 @dataclass
@@ -73,14 +77,51 @@ def write_binary_file(file_path: str, file_data: bytes):
     with open(file_path, "wb") as file:
         file.write(file_data)
 
+def extractHexData(fw_name, header, elf_file):
+    file_path = f"{base_dir}/{fw_name}/hex.bin"
+    output_data = []
+    output_size = 0
+    section_found = False
+    for i in range(1, header.e_shnum):
+        # Read section header
+        
+        section_offset = header.e_shoff + i * SectionHeader.get_size()
+        section_data = read_file_buffer(elf_file, section_offset, SectionHeader.get_size())
+        section = SectionHeader.from_bytes(section_data)
+
+        # Retrieve the string table section header
+        strtab_offset = header.e_shoff + header.e_shstrndx * SectionHeader.get_size()
+        strtab_data = read_file_buffer(elf_file, strtab_offset, SectionHeader.get_size())
+        strtab = SectionHeader.from_bytes(strtab_data)
+
+        # Read section name
+        section_name_offset = strtab.sh_offset + section.sh_name
+        name_data = read_file_buffer(elf_file, section_name_offset, MAX_SECTION_NAME)
+        section_name = name_data.split(b'\x00', 1)[0].decode('utf-8')
+        print(f"\t\tFound section: {section_name}")
+        if section.sh_size > 0 and section.sh_type & SHT_PROGBITS and section.sh_flags & SHF_ALLOC and section_name not in [".eeprom", ".fuse", ".user_signatures", ".lock"]:
+            section_found = True
+            # Read the section data from the file
+            data_chunk = read_file_buffer(elf_file, section.sh_offset, section.sh_size)
+            output_size += len(data_chunk)
+            output_data.append(data_chunk)
+    if not section_found:
+        print(f"\t\tWarning: Hex data is not found")
+
+    if (output_size > 0):
+        write_binary_file(file_path, b''.join(output_data))
+        print(f"\t\tGenerated hex.bin file with size: {output_size} bytes")
+
+
 def extractBinaryData(fw_name, output_name, selected_sections, header, elf_file, process_func=None):
     file_path = f"{base_dir}/{fw_name}/{output_name}.bin"
     output_data = []
     output_size = 0
     for section_name in selected_sections:
         section_found = False
-        for i in range(header.e_shnum):
+        for i in range(1, header.e_shnum):
             # Read section header
+            
             section_offset = header.e_shoff + i * SectionHeader.get_size()
             section_data = read_file_buffer(elf_file, section_offset, SectionHeader.get_size())
             section = SectionHeader.from_bytes(section_data)
@@ -102,16 +143,17 @@ def extractBinaryData(fw_name, output_name, selected_sections, header, elf_file,
                 output_data.append(data_chunk)
                 break  # Move to the next section name after finding a match
         if not section_found:
-            print(f"Warning: Section {section_name} not found")
+            print(f"\t\tWarning: Section {section_name} not found")
 
     if (output_size > 0):
         if process_func != None:
             output_data = process_func(output_data)
             output_size = len(output_data)
         write_binary_file(file_path, b''.join(output_data))
-        print(f"Generated {output_name}.bin file with size: {output_size} bytes")
+        print(f"\t\tGenerated {output_name}.bin file with size: {output_size} bytes")
 
-def process_name(raw_name):
+
+def get_AVR_name(raw_name):
     blob = raw_name[0]
     processed_name = []
     for j in range(1, len(blob) - 1):
@@ -122,10 +164,53 @@ def process_name(raw_name):
             processed_name.append(bytes([byte]))
     return processed_name
 
-def decompress_ELF(fw_name):
+def get_ARM_name(raw_name):
+    """
+    Extract CPU name/profile (Tag 5) from ARM attributes section.
+    Input: list containing a single bytes object
+    Output: list of bytes, one byte per element
+    """
+    blob = raw_name[0]
+
+    # Step 1: Skip header (2) + reserved (4)
+    pos = 2 + 4
+
+    # Step 2: Skip vendor string (null-terminated)
+    vendor_end = blob.find(b'\x00', pos)
+    pos = vendor_end + 1
+
+    # Step 3: Skip subsection version (1 byte) + subsection length (4 bytes)
+    pos += 1 + 4
+
+    # Step 4: Process subsection data
+    subsection_data = blob[pos:]
+    i = 0
+    processed_name = []
+
+    while i < len(subsection_data):
+        tag = subsection_data[i]; i += 1
+        if tag == 5:  # Tag 5 = CPU name/profile
+            # read bytes until null byte or MAX_CHIP_NAME
+            while i < len(subsection_data) and subsection_data[i] != 0 and len(processed_name) < MAX_CHIP_NAME:
+                processed_name.append(bytes([subsection_data[i]]))
+                i += 1
+            break
+        else:
+            # Skip other tags (ULEB128 encoded)
+            while i < len(subsection_data) and (subsection_data[i] & 0x80):
+                i += 1
+            i += 1
+
+    if not processed_name:
+        return [b'?']  # fallback if tag 5 not found
+
+    return processed_name
+
+def decompress_ELF(fw_filename):
     # Read the ELF header
-    elf_file_path = f"{base_dir}/{fw_name}.elf"
-    short_fw_name = fw_name[:min(len(fw_name), MAX_FIRMWARE_NAME)]
+    elf_file_path = f"{base_dir}/{fw_filename}"
+    fw_no_ext , _ = os.path.splitext(fw_filename)
+    short_fw_name = fw_filename[:min(len(fw_no_ext), MAX_FIRMWARE_NAME)]
 
     elf_file = open(elf_file_path, "rb")
     header_data = read_file_buffer(elf_file, 0, ElfHeader.get_size())
@@ -133,21 +218,73 @@ def decompress_ELF(fw_name):
         return False
 
     header = ElfHeader.from_bytes(header_data)
-
-    # Array for .hex sections
-    extractBinaryData(short_fw_name, "chip", [".note.gnu.avr.deviceinfo"], header, elf_file, process_name)
-    extractBinaryData(short_fw_name, "hex", [".text", ".rodata", ".data"], header, elf_file)
-    extractBinaryData(short_fw_name, "eep", [".eeprom"], header, elf_file)
-    extractBinaryData(short_fw_name, "usr", [".user_signatures"], header, elf_file)
-    extractBinaryData(short_fw_name, "fuse", [".fuse"], header, elf_file)
-    extractBinaryData(short_fw_name, "lock", [".lock"], header, elf_file)
+    if (header.e_ident[0:4] != b'\x7fELF'):
+        print("Not a valid ELF file")
+    else:
+        if (header.e_type != 2):  # ET_EXEC
+            print("Not an executable ELF file")
+        else:
+            if (header.e_machine == 0x0053):  # EM_AVR
+                print("\tProcessing AVR ELF file")
+                # Array for .hex sections
+                extractBinaryData(short_fw_name, "chip", [".note.gnu.avr.deviceinfo"], header, elf_file, get_AVR_name)
+                extractHexData(short_fw_name, header, elf_file)
+                extractBinaryData(short_fw_name, "eep", [".eeprom"], header, elf_file)
+                extractBinaryData(short_fw_name, "usr", [".user_signatures"], header, elf_file)
+                extractBinaryData(short_fw_name, "fuse", [".fuse"], header, elf_file)
+                extractBinaryData(short_fw_name, "lock", [".lock"], header, elf_file)
+            elif (header.e_machine == 0x0028):  # EM_ARM
+                print("\tProcessing ARM ELF file")
+                extractBinaryData(short_fw_name, "chip", [".ARM.attributes"], header, elf_file, get_ARM_name)
+                extractHexData(short_fw_name, header, elf_file)
+                
+                return
+            else:
+                print("\tUnsupported machine type %s in ELF file" % header.e_machine)
+                return
+            
     elf_file.close()   
     os.remove(elf_file_path)
 
+def decompress_HEX(chipname, hex_file):
+    fw_no_ext , _ = os.path.splitext(hex_file)
+    short_fw_name = hex_file[:min(len(fw_no_ext), MAX_FIRMWARE_NAME)]
+    hex_file_path = f"{base_dir}/{hex_file}"
+    bin_file_path = f"{base_dir}/{short_fw_name}/hex.bin"
+    chip_file_path = f"{base_dir}/{short_fw_name}/chip.bin"
+    with open(hex_file_path, 'r') as f:
+        bin_data = bytearray()
+        for line in f:
+            line = line.strip()
+            if not line.startswith(':'):
+                continue
+            record_type = int(line[7:9], 16)
+            if record_type != 0x00:  # Only data records
+                continue
+            byte_count = int(line[1:3], 16)
+            data = bytes(int(line[9+i*2:11+i*2], 16) for i in range(byte_count))
+            bin_data.extend(data)
+
+    if len(bin_data) == 0:
+        print("\t\tWarning: No data found in HEX file")
+    else:
+        write_binary_file(bin_file_path, bin_data)
+        print(f"\t\tGenerated hex.bin file with size: {len(bin_data)} bytes")
+    write_binary_file(chip_file_path, chipname.encode('utf-8'))
+    os.remove(hex_file_path)
+    
 for root, dirs, files in os.walk(base_dir):
     for name in files:
-        if name.lower().endswith('.elf'):
-            basename, _ = os.path.splitext(name)
+        if name.lower().endswith(('.elf', '.out')):
             print("-" * 50)
-            print("Processing ELF file:", basename)
-            decompress_ELF(basename)
+            print("Processing ELF file:", name)
+            decompress_ELF(name)
+        elif name.lower().endswith('.hex'):
+            print("-" * 50)
+            print("Processing HEX file:", name)
+            while True:
+                chip_name = input("Enter the target chip name (e.g., nRF52832): ").strip()
+                if chip_name:
+                    break
+                print("Chip name cannot be empty. Please enter a valid name.")
+            decompress_HEX(chip_name, name)

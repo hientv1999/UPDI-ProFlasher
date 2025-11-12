@@ -104,34 +104,17 @@ bool NRF_SWD::read_bank(const uint32_t address, uint32_t *buffer, const uint32_t
   return true;
 }
 
-bool NRF_SWD::write_bank(const uint32_t address, const uint8_t *buffer, const uint32_t size){
+bool NRF_SWD::write_bank(const uint32_t address, const uint32_t *buffer, const uint32_t size){
   uint32_t temp = 0;
-  if (!write_register(NRF_NVMC_CONFIG, 1)) return false; // NVIC Enable writing
-  long timeout = millis();
-  while (temp != 1){
-    if (!read_register(NRF_NVMC_READY, &temp)) return false;
-    if(millis() - timeout > 100) return false;
-  }
-  
-  if (!swd.AP_Write(AP_CSW, 0xa2000012)) return false;
-  if (!swd.AP_Write(AP_TAR, address)) return false;
+  swd.AP_Write(AP_CSW, 0xa2000012);
+  swd.AP_Write(AP_TAR, address);
   for (int posi = 0; posi < size; posi += 4){
-    long end_micros = micros() + 400; //wait till writing of nRF memory is done without asking for ready state
-    uint32_t i = posi / 4;
-    if (!swd.AP_Write(AP_DRW, buffer[i] << 24 | buffer[i + 1] << 16 | buffer[i + 2] << 8 | buffer[i + 3])) return false;
-    while (micros() < end_micros);
+    swd.AP_Write(AP_DRW, buffer[posi / 4]);
+    delayMicroseconds(41); // small delay to ensure data is written
   }
-  if (!swd.AP_Write(AP_CSW, 0xa2000002)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
-  if (!swd.DP_Read(DP_RDBUFF, &temp)) return false;
-
-  temp = 0;
-  if (!write_register(NRF_NVMC_CONFIG, 0)) return false; // NVIC Disable writing
-  timeout = millis();
-  while (temp != 1){
-    if (!read_register(NRF_NVMC_READY, &temp)) return false;
-    if (millis() - timeout > 100) return false;
-  }
+  swd.AP_Write(AP_CSW, 0xa2000002);
+  swd.DP_Read(DP_RDBUFF, &temp);
+  swd.DP_Read(DP_RDBUFF, &temp);
   return true;
 }
 
@@ -204,54 +187,52 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
       if (!run_task(NRF_SWD_task::INITIALIZE)) return false;
       break;
 
-    
-    case NRF_SWD_task::ERASE_PAGE:
-      // Enable erase
-      write_register(NRF_NVMC_CONFIG, 2);
-      while (temp != 1){
-        if (!read_register(NRF_NVMC_READY, &temp)) return false;
-        if(xTaskGetTickCount() - timeout > 100) return false;
-      }
-      // Erase page
-      if (!write_register(NRF_NVMC_ERASEPAGE, address)) return false;
+    case NRF_SWD_task::SET_READ_MODE:
+      if (!write_register(NRF_NVMC_CONFIG, 0)) return false; // NVIC Disable writing
       timeout = xTaskGetTickCount();
-      temp = 0;
-      while (temp != 1){
-        if (!read_register(NRF_NVMC_READY, &temp)) return false;
-        if(xTaskGetTickCount() - timeout > 500) return false;
-      }
-      // Disable erase
-      if (!write_register(NRF_NVMC_CONFIG, 0)) return false;
-      timeout = xTaskGetTickCount();
-      temp = 0;
       while (temp != 1){
         if (!read_register(NRF_NVMC_READY, &temp)) return false;
         if(xTaskGetTickCount() - timeout > 100) return false;
       }
       break;
 
-    case NRF_SWD_task::ERASE_FLASH:
-      // Enable erase
-      write_register(NRF_NVMC_CONFIG, 2);
+    case NRF_SWD_task::SET_WRITE_MODE:
+      if (!write_register(NRF_NVMC_CONFIG, 1)) return false; // NVIC Enable writing
+      timeout = xTaskGetTickCount();
       while (temp != 1){
         if (!read_register(NRF_NVMC_READY, &temp)) return false;
         if(xTaskGetTickCount() - timeout > 100) return false;
       }
+      break;
+
+    case NRF_SWD_task::SET_ERASE_MODE:
+      if (!write_register(NRF_NVMC_CONFIG, 2)) return false; // NVIC Enable writing
+      timeout = xTaskGetTickCount();
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > 100) return false;
+      }
+      break;
+    
+    case NRF_SWD_task::ERASE_PAGE:
+      // Erase page
+      if (!write_register(NRF_NVMC_ERASEPAGE, address)) return false;
+      timeout = xTaskGetTickCount();
+      temp = 0;
+      while (temp != 1){
+        if (!read_register(NRF_NVMC_READY, &temp)) return false;
+        if(xTaskGetTickCount() - timeout > pdMS_TO_TICKS(85)) return false;
+      }
+      break;
+
+    case NRF_SWD_task::ERASE_FLASH:
       // Erase page
       if (!write_register(NRF_NVMC_ERASEALL, address)) return false;
       timeout = xTaskGetTickCount();
       temp = 0;
       while (temp != 1){
         if (!read_register(NRF_NVMC_READY, &temp)) return false;
-        if(xTaskGetTickCount() - timeout > 1000) return false;
-      }
-      // Disable erase
-      if (!write_register(NRF_NVMC_CONFIG, 0)) return false;
-      timeout = xTaskGetTickCount();
-      temp = 0;
-      while (temp != 1){
-        if (!read_register(NRF_NVMC_READY, &temp)) return false;
-        if(xTaskGetTickCount() - timeout > 100) return false;
+        if(xTaskGetTickCount() - timeout > pdMS_TO_TICKS(169)) return false;
       }
       break;
 
@@ -265,7 +246,7 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
     case NRF_SWD_task::WRITE_FLASH:
       if (data == NULL) return false;
       if (size > NRF_SWD_MAX_PAGE_SIZE) return false;
-      if (!write_bank(address, data, size)) return false;
+      if (!write_bank(address, (uint32_t*)data, size)) return false;
       break;
 
     case NRF_SWD_task::READ_UICR:
@@ -401,17 +382,100 @@ Protocol_ErrorCode NRF_SWD::program(const fw_detail* fw){
 
   if (device.data.codepage_size > NRF_SWD_MAX_PAGE_SIZE) return Protocol_ErrorCode::PAGESIZE_TOO_BIG;
   memset(pageBuffer, 0, device.data.codepage_size);
-  // // chip erase
-  // prog_perc = 15;
-  // if (!is_erased){
-  //     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::ERASE_CHIP_FAIL);
-  //     LOG(" - Erasing chip...");
-  //     if (!run_task(NRF_SWD_task::CHIP_ERASE)){
-  //         LOGLN("Failed!");
-  //         return Protocol_ErrorCode::ERASE_CHIP_FAIL;
-  //     }
-  //     LOGLN("OK!");
-  // }
+
+  // chip erase
+  prog_perc = 15;
+  
+  if (!is_erased){
+      prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::ERASE_CHIP_FAIL);
+      LOG(" - Erasing chip...");
+      if (!run_task(NRF_SWD_task::CHIP_ERASE)){
+          LOGLN("Failed!");
+          return Protocol_ErrorCode::ERASE_CHIP_FAIL;
+      }
+      LOGLN("OK!");
+  }
+
+  if (fw->hexSize > 0){
+    // write hex
+    LOG(" - Writing hex to chip...");
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_HEX_FAIL);
+    prog_perc = 20;
+    pagesize = device.data.codepage_size;
+    bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
+    programmingSize = min(device.data.flash_size, (uint32_t)fw->hexSize);
+    dataPointer = 0;
+    bufferSize = 0;
+    bufferReadPointer = 0;
+    
+    if (!run_task(NRF_SWD_task::SET_WRITE_MODE)){
+      LOGLN("Failed!");
+      return Protocol_ErrorCode::WRITE_HEX_FAIL;
+    }
+    while (dataPointer < programmingSize) {
+      uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
+      if (bufferReadPointer + chunkSize > bufferSize){
+        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+            LOGLN("Failed!");
+            return Protocol_ErrorCode::CORRUPTED_FILE;
+        }
+        bufferReadPointer = 0;
+      }
+      uint8_t* pagePtr = progBuffer + bufferReadPointer;
+      for (size_t i = 0; i < chunkSize; i++) {
+        if (pagePtr[i] != 0xFF){
+          // this is not a blank page, so you can write it
+          if (!run_task(NRF_SWD_task::WRITE_FLASH, pagePtr, dataPointer, pagesize)){
+            LOGLN("Failed!");
+            return Protocol_ErrorCode::WRITE_HEX_FAIL;
+          }  
+          break;
+        }
+      }
+      dataPointer += chunkSize;
+      bufferReadPointer += chunkSize;
+      prog_perc = 20 + (uint8_t)(((uint64_t)30 * dataPointer) / programmingSize);
+    }
+    if (!run_task(NRF_SWD_task::SET_READ_MODE)){
+      LOGLN("Failed!");
+      return Protocol_ErrorCode::WRITE_HEX_FAIL;
+    }
+    LOGLN("OK!");
+
+    // verify hex
+    LOG(" - Verifying hex...");
+    prog_perc = 50;
+    dataPointer = 0;
+    bufferSize = 0;
+    bufferReadPointer = 0;
+    while (dataPointer < programmingSize) {
+        if (bufferReadPointer == bufferSize){
+          if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+            LOGLN("Failed!");
+            return Protocol_ErrorCode::CORRUPTED_FILE;
+          }  
+          bufferReadPointer = 0;
+        }
+        uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
+        prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_HEX_FAIL);
+        if (!run_task(NRF_SWD_task::READ_FLASH, pageBuffer, dataPointer, chunkSize)){
+          LOGLN("Failed!");
+          return Protocol_ErrorCode::READ_HEX_FAIL;
+        }
+        prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_HEX_FAIL);
+        for (size_t i = 0; i < chunkSize; i++) {
+          if (progBuffer[i + bufferReadPointer] != pageBuffer[i]){
+            LOGLN("Failed!");
+            return Protocol_ErrorCode::VERIFY_HEX_FAIL;
+          }  
+        }
+        dataPointer += chunkSize;
+        bufferReadPointer += chunkSize;
+        prog_perc = 50 + (uint8_t)(((uint64_t)30 * dataPointer) / programmingSize);
+    }
+    LOGLN("OK!");
+  }
+
 
   LOGLN(" - Resetting target MCU...");
   run_task(NRF_SWD_task::RESET);

@@ -25,7 +25,7 @@ extern char external_card_type[10];
 class Storage {
     private:
         bool folderExists(const char* folderName, const bool fw_on_sd);
-        void createFolder(const char* folderName, const bool fw_on_sd);
+        bool createFolder(const char* folderName, const bool fw_on_sd);
         bool fileExistsAndNonEmpty(const char* filePath, const bool fw_on_sd);
         Preferences preferences;
     public:
@@ -99,6 +99,7 @@ class Storage {
         void updateFloat(const char* key, const float val);
         void updateString(const char* key, const char* val);
         
+        size_t getFileSize(const char* folderName, const char* fileName, const bool fw_on_sd);
         void listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_count);
         bool isFirmwareNameUnique(const char* fwName);
         bool deleteFirmware(const fw_detail* fw);
@@ -106,9 +107,10 @@ class Storage {
         bool isFirmwareExistAndNotDecoded(const fw_detail fw);
         void getFirmwareInfo(fw_detail* fw);
         bool readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
+        bool readLineBuffer(const char* folderName, const char* fileName, size_t offset, uint8_t* buffer, size_t bufferLen, size_t* actualRead, const bool fw_on_sd);
         bool writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd);
-        bool writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd);
-        void cleanELF(const fw_detail fw);
+        bool writeChunkRawFile(const fw_detail fw, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        void cleanRawFile(const fw_detail fw);
         void getUsage();
         
 };

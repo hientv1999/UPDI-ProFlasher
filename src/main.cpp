@@ -424,7 +424,7 @@ void screen_task(void *arg){
         }
       break;
 
-      case screenWindow::PROCESSING_ELF:
+      case screenWindow::PROCESSING_FILE:
         while(!get_next_screen()){
           screen->displayProcessingELF(frame);
           // firmware
@@ -858,13 +858,13 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
     if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i].fwName);
       strcpy(selected_fw_name, firmwareList[i].fwName);
-      ADD_SCREEN(screenWindow::PROCESSING_ELF);
+      ADD_SCREEN(screenWindow::PROCESSING_FILE);
       storage->deleteFirmware(&firmwareList[i]);  // delete in case folder already existed
       if (!elf->extract(&firmwareList[i], process_perc)){
         LOGLN("ELF file data is broken");
         storage->deleteFirmware(&firmwareList[i]);
       }
-      storage->cleanELF(firmwareList[i]);
+      storage->cleanRawFile(firmwareList[i]);
       strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);   
       change_detected = true;
     } else {

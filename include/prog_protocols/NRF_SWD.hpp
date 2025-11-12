@@ -24,7 +24,7 @@ typedef struct {
 } Device_NRF_SWD_UCIR;
 
 typedef struct {
-  int flash_size;
+  uint32_t flash_size;
   uint32_t codepage_size;
   uint32_t codesize;
   uint32_t device_id[2];
@@ -55,6 +55,9 @@ enum class NRF_SWD_task {
   HALT,
   GET_SIGNATURE,
   CHIP_ERASE,
+  SET_READ_MODE,
+  SET_WRITE_MODE,
+  SET_ERASE_MODE,
   ERASE_PAGE,
   ERASE_FLASH,
   READ_FLASH,
@@ -158,7 +161,7 @@ class NRF_SWD {
         bool read_register(const uint32_t address, uint32_t* p_value);
         bool write_register(const uint32_t address, const uint32_t value);
         bool read_bank(const uint32_t address, uint32_t *buffer, const uint32_t size);
-        bool write_bank(const uint32_t address, const uint8_t *buffer, const uint32_t size);
+        bool write_bank(const uint32_t address, const uint32_t *buffer, const uint32_t size);
         bool run_task(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
     
     public:

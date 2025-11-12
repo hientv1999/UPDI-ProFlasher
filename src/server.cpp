@@ -30,8 +30,11 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     static size_t file_size = 0;
     static size_t bufferIdx = 0;
     // Handle file upload
-    String fwName = fileName.substring(0, fileName.lastIndexOf('.'));
+    String fwName, fwExt;
     if (index == 0) {
+        int dotIndex = fileName.lastIndexOf('.');
+        fwName = fileName.substring(0, dotIndex);
+        fwExt = fileName.substring(dotIndex + 1);
         upload_perc = 0;
         bufferIdx = 0;
         memset(progBuffer, 0, MAX_BUFFER_SIZE_SUPPORT);
@@ -59,7 +62,13 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         upload_fw.fwName[fwName.length()] = '\0';
         if (!strncmp(upload_fw.fwName, DUMP_FIRMWARE, strlen(DUMP_FIRMWARE))){
             // If the file already exists, send an error response
-            request->send(400, "application/json", "{\"error\":\"File name starting with 'dump' is reversed\"}");
+            request->send(400, "application/json", "{\"error\":\"File name starting with 'dump' is reserved\"}");
+            errorSent = true;  // Set the flag to indicate an error has been sent
+            return;  // Exit immediately to stop further processing
+        }
+        if (strcmp(upload_fw.fwName, FIRMWARE_FOLDER) == 0){
+            // If the file already exists, send an error response
+            request->send(400, "application/json", "{\"error\":\"File name 'firmware' is reserved\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
@@ -69,21 +78,27 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
-        if (!fileName.endsWith(".elf")){
-            // If the file format is not elf, send an error response
-            request->send(400, "application/json", "{\"error\":\"File format is not .elf\"}");
+        if (fwExt == "elf"){
+            upload_fw.type = fileType::ELF_FORMAT;
+        } else if (fwExt == "out"){
+            upload_fw.type = fileType::OUT_FORMAT;
+        } else if (fwExt == "hex"){
+            upload_fw.type = fileType::HEX_FORMAT;
+        } else {
+            // If the file format is not supported, send an error response
+            request->send(400, "application/json", "{\"error\":\"File format is not supported\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
         if (upload_fw.on_ext_storage){
-            if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
+            if (file_size >= totalExternal- usedExternal- file_size/4){     // leave extra file_size headroom for binary extraction
                 // If the file size is too big, send an error response
                 request->send(400, "application/json", "{\"error\":\"File size is too big for SD card\"}");
                 errorSent = true;  // Set the flag to indicate an error has been sent
                 return;  // Exit immediately to stop further processing
             }
         } else {
-            if (file_size >= totalInternal - usedInternal - file_size){     // leave extra file_size headroom for binary extraction
+            if (file_size >= totalInternal - usedInternal - file_size/4){     // leave extra file_size headroom for binary extraction
                 // If the file size is too big, send an error response
                 request->send(400, "application/json", "{\"error\":\"File size is too big for internal storage\"}");
                 errorSent = true;  // Set the flag to indicate an error has been sent
@@ -100,8 +115,9 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (bufferIdx + len > MAX_BUFFER_SIZE_SUPPORT){
-            if (!storage->writeChunkELFFile(upload_fw.fwName, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->writeChunkRawFile(upload_fw, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -128,7 +144,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (bufferIdx > 0){
-            if (!storage->writeChunkELFFile(upload_fw.fwName, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->writeChunkRawFile(upload_fw, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -150,19 +166,19 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         upload_perc = 100;
         LOGF("File %s uploaded successfully\n", upload_fw.fwName);
         JsonDocument doc;
-        // Interpret the ELF
+        // Interpret the Raw file
         upload_fw.on_ext_storage = upload_fw.on_ext_storage;
         strcpy(selected_fw_name, upload_fw.fwName);
-        ADD_SCREEN(screenWindow::PROCESSING_ELF);
+        ADD_SCREEN(screenWindow::PROCESSING_FILE);
         if (!elf_parser->extract(&upload_fw, process_perc)){
             doc["error"] = "Uploaded file data is broken";
             storage->deleteFirmware(&upload_fw);
         } 
-        storage->cleanELF(upload_fw);
+        storage->cleanRawFile(upload_fw);
         strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
         storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
-        doc["fileName"] = fwName;
+        doc["fileName"] = upload_fw.fwName;
         doc["chipName"] = upload_fw.chipName; 
         doc["hexSize"] = upload_fw.hexSize;           
         doc["eepSize"] = upload_fw.eepSize;

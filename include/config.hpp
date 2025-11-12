@@ -86,7 +86,7 @@
 
 #define MAX_FIRMWARE_COUNT  100
 #define MAX_FIRMWARE_NAME   16
-#define MAX_ELF_FILE_NAME   (MAX_FIRMWARE_NAME+5)
+#define MAX_RAW_FILE_NAME   (MAX_FIRMWARE_NAME+5)
 #define MAX_CHIP_NAME       16
 #define MAX_SECTION_NAME    32
 
@@ -142,7 +142,7 @@ enum class screenWindow {
     UPDATE_ORIENTATION,
     UPDATE_BRIGHTNESS,
     BUSY,
-    PROCESSING_ELF,
+    PROCESSING_FILE,
     SETTINGS,
     HOME_SCREEN,
     DETECTING_AUTO,
@@ -210,8 +210,16 @@ enum class ledStatus {
   OFF,        // Black
 };
 
+enum class fileType {
+  ELF_FORMAT,
+  OUT_FORMAT,
+  HEX_FORMAT,
+  UNKNOWN_FORMAT
+};
+
 typedef struct {
   char fwName[MAX_FIRMWARE_NAME+1] = "";
+  fileType type;
   bool on_ext_storage = false;
   size_t hexSize = 0;
   size_t eepSize = 0;
