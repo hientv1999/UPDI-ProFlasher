@@ -43,6 +43,7 @@ enum class ActionType {
     RESET,
     FETCH_DATA,
     SELECT_FW,
+    RENAME_CHIPNAME,
     DELETE_FW,
     FORMAT_CARD
 };

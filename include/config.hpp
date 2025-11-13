@@ -15,6 +15,7 @@
 
 // for settings
 #define SELECTED_FIRMWARE       "sel"
+#define CHIP_NAME               "chip"
 #define PROG_MODE               "ProgMode"
 #define PROG_PROTOCOL           "ProgProtocol"
 #define PROG_CLK                "ProgClk"

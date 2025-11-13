@@ -311,6 +311,27 @@ void Storage::getFirmwareInfo(fw_detail* fw) {
     }
 }
 
+bool Storage::updateChipName(fw_detail* fw) {
+    fs::FS &fs = fw->on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
+    char path[MAX_FIRMWARE_NAME + 30];
+    snprintf(path, sizeof(path), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
+
+    File chipFile = fs.open(path, FILE_WRITE);
+    if (!chipFile) {
+        LOGF("Failed to open chip file %s for writing\n", path);
+        return false;
+    }
+
+    size_t written = chipFile.write((const uint8_t*)fw->chipName, strlen(fw->chipName));
+    chipFile.close();
+
+    if (written != strlen(fw->chipName)) {
+        LOGF("Failed to write complete chip name to %s\n", path);
+        return false;
+    }
+    return true;
+}
+
 bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
 

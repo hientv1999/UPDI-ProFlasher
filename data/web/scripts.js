@@ -92,16 +92,84 @@ function removePendingRow(external_storage) {
 function addFileToTable(fileData) {
     const fileList = document.getElementById(fileData.onExt ? 'fileListExternal' : 'fileListInternal');
     const newRow = document.createElement('tr');
-    newRow.onclick = () => sendSelectFile(newRow);
 
-    const appendCell = (content, isLoading = false) => {
+    const appendCell = (content, isLoading = false, editable = false, fwName = "") => {
         const cell = document.createElement('td');
         cell.innerHTML = isLoading ? '<div class="spinner"></div>' : content;
+        if (!isLoading && editable) {
+            cell.contentEditable = true;
+            cell.classList.add('editable-cell');
+            const MAX_CHIP_LEN = 16;
+
+            // Prevent typing beyond the limit
+            cell.addEventListener('beforeinput', (e) => {
+                const selection = window.getSelection();
+                const currentText = cell.textContent;
+                const nextText =
+                    currentText.slice(0, selection.anchorOffset) +
+                    (e.data ?? '') +
+                    currentText.slice(selection.focusOffset);
+
+                // Prevent typing beyond max length
+                if (nextText.length > MAX_CHIP_LEN && e.inputType.startsWith('insert')) {
+                    e.preventDefault();
+                }
+
+                // Forbid Enter / new lines
+                if (e.inputType === 'insertParagraph') {
+                    e.preventDefault();
+                }
+            });
+
+            cell.addEventListener('focus', () => cell.classList.add('editing'));
+
+            cell.addEventListener('blur', () => {
+                cell.classList.remove('editing')
+                const newValue = cell.textContent.trim();
+                if (newValue != content){
+                    pageBusy(true);
+                    const xhr = new XMLHttpRequest();
+                    xhr.open('POST', '/action', true);
+                    xhr.setRequestHeader('Content-Type', 'application/x-www-form-urlencoded');
+                    xhr.onload = function() {
+                        if (xhr.status === 200) {
+                            
+                        } else if (xhr.status === 400) {
+                            cell.innerHTML = content; // Revert to old value
+                            try {
+                                showAlert('Failed to change chip name', response.error);  // Log the error message
+                            } catch (e) {
+                                // Do nothing on error
+                            }
+                        } else {
+                            cell.innerHTML = content; // Revert to old value
+                            showAlert('Failed to change chip name', 'Unknown Error');
+                        }
+                        pageBusy(false); // Reset the page state
+                    };
+
+                    xhr.onerror = function() {
+                        cell.innerHTML = content; // Revert to old value
+                        showAlert('Failed to change chip name', 'No WiFi connection!<br>Ensure your device is on WiFi mode and connected');
+                        pageBusy(false); // Reset the page state
+                    };
+
+                    // Send the selected file name in the request body as JSON
+                    xhr.send(JSON.stringify({ 
+                        type: ActionType.RENAME_CHIPNAME,
+                        sel: fwName,  // Use the selected file name from the row
+                        chip: newValue
+                    }));
+                }
+            });
+        } else {
+            cell.onclick = () => sendSelectFile(newRow);
+        }
         newRow.appendChild(cell);
     };
 
     appendCell(fileData.fileName);
-    appendCell(fileData.chipName ?? '', fileData.chipName === null);
+    appendCell(fileData.chipName ?? '', fileData.chipName === null, true, fileData.fileName);
     const maybeAppendSizeCell = (size) => {
         if (size === null) {
             appendCell('', true);
@@ -255,7 +323,7 @@ function fetchInitialData() {
         uploadingBusy(false);
     };
     xhr.send(JSON.stringify({
-        type: 1
+        type: ActionType.FETCH_DATA
     }));
 }
 
@@ -290,7 +358,7 @@ function sendSelectFile(row) {
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
-        type: 2,
+        type: ActionType.SELECT_FW,
         sel: selectedFileName  // Use the selected file name from the row
     }));
 }
@@ -368,7 +436,7 @@ function deleteFile(event, fileName, external_storage) {
         };
 
         xhr.send(JSON.stringify({
-            type: 3,
+            type: ActionType.DELETE_FW,
             del: fileName,
             sel: selectedFileName,
             onExt: external_storage
@@ -735,7 +803,7 @@ function resetDevice(){
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
-        type: 0
+        type: ActionType.RESET
     }));
 }
 
@@ -971,7 +1039,7 @@ function formatExternalStorage() {
 
     // Send the selected file name in the request body as JSON
     xhr.send(JSON.stringify({ 
-        type: 4
+        type: ActionType.FORMAT_CARD
     }));
 }
 
@@ -1024,6 +1092,15 @@ function showOption(title, body, action) {
 
     modal.style.display = "flex";
 }
+
+const ActionType = {
+    RESET: 0,
+    FETCH_DATA: 1,
+    SELECT_FW: 2,
+    RENAME_CHIPNAME: 3,
+    DELETE_FW: 4,
+    FORMAT_CARD: 5
+};
 
 let usedInt = 0;
 let totalInt = 0;

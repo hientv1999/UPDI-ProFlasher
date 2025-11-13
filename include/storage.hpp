@@ -106,6 +106,7 @@ class Storage {
         bool isFirmwareExistAndDecoded(const fw_detail fw);
         bool isFirmwareExistAndNotDecoded(const fw_detail fw);
         void getFirmwareInfo(fw_detail* fw);
+        bool updateChipName(fw_detail* fw);
         bool readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
         bool readLineBuffer(const char* folderName, const char* fileName, size_t offset, uint8_t* buffer, size_t bufferLen, size_t* actualRead, const bool fw_on_sd);
         bool writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd);

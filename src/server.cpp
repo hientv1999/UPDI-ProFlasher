@@ -548,8 +548,6 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         esp_task_wdt_reset();
                         JsonObject firmwareItem = firmware_list.add<JsonObject>();
 
-                        char chipName[MAX_CHIP_NAME];
-                        storage->getFirmwareInfo(firmwareList);
                         firmwareItem["fileName"] = firmwareList[i].fwName;   
                         firmwareItem["chipName"] = firmwareList[i].chipName; 
                         firmwareItem["hexSize"] = firmwareList[i].hexSize;   
@@ -607,6 +605,28 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                             }
                         }
                         request->send(400, "application/json", "{\"error\":\"Firmware does not exist\"}");
+                    } else {
+                        request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+                    }
+                break;
+
+                case ActionType::RENAME_CHIPNAME:
+                    LOGLN("Rename chip name request");    
+                    // Check if the required parameters exist
+                    if (doc[SELECTED_FIRMWARE].is<String>()) {
+                        // Get the parameters from the JSON
+                        for (int i=0; i<firmwareCount; i++){
+                            if (strcmp(doc[SELECTED_FIRMWARE], firmwareList[i].fwName) == 0){
+                                if (doc[CHIP_NAME].is<String>()){
+                                    strcpy(firmwareList[i].chipName, doc[CHIP_NAME]);
+                                    storage->updateChipName(&firmwareList[i]);
+                                    request->send(200);
+                                    return;
+                                } else {
+                                    request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+                                }
+                            }
+                        }
                     } else {
                         request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
                     }
