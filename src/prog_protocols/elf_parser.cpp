@@ -235,11 +235,19 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
         return 0;
     };
 
+    // bool is_nrf5 = (strncmp(fw->chipName, "nRF5", 4) == 0);
+    bool is_nrf5 = true; // temporary
+    uint32_t section_start_addr = 0;
+    char this_section_name[MAX_FIRMWARE_NAME + 40];
+    uint32_t current_ext_addr = 0;
+    uint32_t last_line_addr = 0;
+
     while (storage->readLineBuffer(FIRMWARE_FOLDER, currentRawFileName, offset, readBuffer, 3*MAX_BUFFER_SIZE_SUPPORT/4, &readAmount, current_fw_on_sd)) {
         
         if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         size_t startLineIdx = 0;
         size_t endLineIdx = 0;
+
         while (1){
             esp_task_wdt_reset();
             // find end of line
@@ -253,37 +261,75 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
             }
             if (!lineEndFound){
                 offset += startLineIdx;
-                break; // no more complete lines
+                break; // no more complete lines, move on next buffer
             }
             size_t lineSize = endLineIdx - startLineIdx + 1;
             uint8_t* thisLine = readBuffer + startLineIdx;
             startLineIdx = endLineIdx + 1;
             if (lineSize < 11 || thisLine[0] != ':') continue;
-
-            uint8_t record_type = (hexCharToNibble(thisLine[7]) << 4) | hexCharToNibble(thisLine[8]);
-            if (record_type != 0x00) continue; // only data records
-
             uint8_t byte_count = (hexCharToNibble(thisLine[1]) << 4) | hexCharToNibble(thisLine[2]);
+            uint32_t addr = (hexCharToNibble(thisLine[3]) << 12) | (hexCharToNibble(thisLine[4]) << 8) |
+                            (hexCharToNibble(thisLine[5]) << 4) | hexCharToNibble(thisLine[6]);
+            uint8_t record_type = (hexCharToNibble(thisLine[7]) << 4) | hexCharToNibble(thisLine[8]);
+            if (record_type != 0x00){
+                if (record_type == 0x04) {
+                    // Extended Linear Address
+                    current_ext_addr = (hexCharToNibble(thisLine[9]) << 12) | (hexCharToNibble(thisLine[10]) << 8) |
+                                        (hexCharToNibble(thisLine[11]) << 4) | hexCharToNibble(thisLine[12]);
+                    current_ext_addr <<= 16;
+                } else if (record_type == 0x01) {
+                    // End Of File
+                    offset += startLineIdx;
+                    if (is_nrf5 && (section_start_addr >= 0x10000000)){
+                        fw->fuseSize += writeBuffer_idx;
+                        snprintf(this_section_name, sizeof(this_section_name), "fuse%08X.bin", section_start_addr);
+                    } else {
+                        fw->hexSize += writeBuffer_idx;
+                        snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
+                    }
+                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
+                    break;
+                }
+                continue;
+            }
+            // check for address jump
+            uint32_t this_line_addr = current_ext_addr + addr;
+            if (this_line_addr > last_line_addr + 16){
+                // new section
+                if (is_nrf5 && (section_start_addr >= 0x10000000)){
+                    fw->fuseSize += writeBuffer_idx;
+                    snprintf(this_section_name, sizeof(this_section_name), "fuse%08X.bin", section_start_addr);
+                } else {
+                    fw->hexSize += writeBuffer_idx;
+                    snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
+                }
+                if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
+                writeBuffer_idx = 0;
+                section_start_addr = this_line_addr;
+            }
+            last_line_addr = this_line_addr;
+                
 
+            
             for (uint8_t i = 0; i < byte_count; i++) {
                 uint8_t byte = (hexCharToNibble(thisLine[9 + i*2]) << 4) |hexCharToNibble(thisLine[9 + i*2 + 1]);
                 writeBuffer[writeBuffer_idx++] = byte;
 
                 if (writeBuffer_idx >= MAX_BUFFER_SIZE_SUPPORT/4) {
-                    fw->hexSize += writeBuffer_idx;
-                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, HEX_FILE, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
+                    if (is_nrf5 && (section_start_addr >= 0x10000000)){
+                        fw->fuseSize += writeBuffer_idx;
+                        snprintf(this_section_name, sizeof(this_section_name), "fuse%08X.bin", section_start_addr);
+                    } else {
+                        fw->hexSize += writeBuffer_idx;
+                        snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
+                    }
+                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
                     writeBuffer_idx = 0;
                 }
             }
             perc = (offset + startLineIdx) * 100 / rawFileSize;
         }        
     }
-
-    if (writeBuffer_idx > 0) {
-        fw->hexSize += writeBuffer_idx;
-        if (!storage->writeChunkFirmwareFile(currentFirmwareName, HEX_FILE, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
-    }
-
     strcpy(fw->chipName, "Unknown");
     if (!storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), current_fw_on_sd)) return false;
 

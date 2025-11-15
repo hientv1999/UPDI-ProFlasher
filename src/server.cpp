@@ -377,7 +377,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             valid = true;
         }
 
-        // UDPI Clock
+        // Prog Clock
         if (doc[PROG_CLK].is<int>()) {
             uint8_t num = doc[PROG_CLK];
             uint8_t maxFreq = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz;
@@ -385,7 +385,7 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             if (num > maxFreq) num = maxFreq;
             if (num < minFreq) num = minFreq;
             prog_clk_100KHz = num;
-            storage->updateInt(PROG_CLK, prog_clk_100KHz);
+            storage->updateChar(PROG_CLK, prog_clk_100KHz);
             valid = true;
         }
 

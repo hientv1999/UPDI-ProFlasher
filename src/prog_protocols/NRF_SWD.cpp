@@ -118,7 +118,7 @@ bool NRF_SWD::write_bank(const uint32_t address, const uint32_t *buffer, const u
   return true;
 }
 
-bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint32_t size){
+bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint32_t *size){
   uint32_t temp = 0;
   TickType_t timeout = xTaskGetTickCount();
   switch (tasks){
@@ -238,68 +238,37 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
 
     case NRF_SWD_task::READ_FLASH:
       if (data == NULL) return false;
-      if (size > device.data.codepage_size) return false;
-      if (!read_bank(address, (uint32_t*)data, size)) return false;
+      if (*size > device.data.codepage_size) return false;
+      if (!read_bank(address, (uint32_t*)data, *size)) return false;
       // print first 4 bytes for debug
       break;
 
     case NRF_SWD_task::WRITE_FLASH:
       if (data == NULL) return false;
-      if (size > NRF_SWD_MAX_PAGE_SIZE) return false;
-      if (!write_bank(address, (uint32_t*)data, size)) return false;
+      if (*size > NRF_SWD_MAX_PAGE_SIZE) return false;
+      if (!write_bank(address, (uint32_t*)data, *size)) return false;
       break;
 
     case NRF_SWD_task::READ_UICR:
     {
       if (data == NULL) return false;
-      Device_NRF_SWD_UCIR* uicr_data = reinterpret_cast<Device_NRF_SWD_UCIR*>(data);
-      for (uint8_t i=0; i < 13; i++){
-        if (!read_register(NRF_UICR_NRFFW(i), &uicr_data->nrffw[i])) return false;
-        // LOGF("UICR NRFFW[%d]: 0x%08X\n", i, uicr_data->nrffw[i]);
+      for (uint32_t i=0; i < *size; i+=4){
+        if (!read_register(i + address, reinterpret_cast<uint32_t*>(data + i))) return false;
       }
-      for (uint8_t i=0; i < 12; i++){
-        if (!read_register(NRF_UICR_NRFHW(i), &uicr_data->nrfhw[i])) return false;
-        // LOGF("UICR NRFHW[%d]: 0x%08X\n", i, uicr_data->nrfhw[i]);
+      // ignore trailing 0xFF bytes
+      while ((*size > 0) && (data[*size - 1] == 0xFF)) {
+        (*size)--;
       }
-      for (uint8_t i=0; i < 32; i++){
-        if (!read_register(NRF_UICR_CUSTOMER(i), &uicr_data->customer[i])) return false;
-        // LOGF("UICR CUSTOMER[%d]: 0x%08X\n", i, uicr_data->customer[i]);
-      }
-      for (uint8_t i=0; i < 2; i++){
-        if (!read_register(NRF_UICR_PSELRESET(i), &uicr_data->pselreset[i])) return false;
-        // LOGF("UICR PSELRESET[%d]: 0x%08X\n", i, uicr_data->pselreset[i]);
-      }
-      if (!read_register(NRF_UICR_APPROTECT, &uicr_data->approtect)) return false;
-      if (!read_register(NRF_UICR_NFCPINS, &uicr_data->nfcpins)) return false;
-      if (!read_register(NRF_UICR_DEBUGCTRL, &uicr_data->debugctrl)) return false;
-      if (!read_register(NRF_UICR_REGOUT0, &uicr_data->regout0)) return false;
-      // LOGF("UICR APPROTECT: 0x%08X\n", uicr_data->approtect);
-      // LOGF("UICR NFCPINS: 0x%08X\n", uicr_data->nfcpins);
-      // LOGF("UICR DEBUGCTRL: 0x%08X\n", uicr_data->debugctrl);
-      // LOGF("UICR REGOUT0: 0x%08X\n", uicr_data->regout0);
+      
     }
       break;
 
     case NRF_SWD_task::WRITE_UICR:
     {
       if (data == NULL) return false;
-      Device_NRF_SWD_UCIR* uicr_write_data = reinterpret_cast<Device_NRF_SWD_UCIR*>(data);
-      for (uint8_t i=0; i < 13; i++){
-        if (!write_register(NRF_UICR_NRFFW(i), uicr_write_data->nrffw[i])) return false;
+      for (uint32_t i=0; i < *size; i+=4){
+        if (!write_register(address + i, *reinterpret_cast<uint32_t*>(data + i))) return false;
       }
-      for (uint8_t i=0; i < 12; i++){
-        if (!write_register(NRF_UICR_NRFHW(i), uicr_write_data->nrfhw[i])) return false;
-      }
-      for (uint8_t i=0; i < 32; i++){
-        if (!write_register(NRF_UICR_CUSTOMER(i), uicr_write_data->customer[i])) return false;
-      }
-      for (uint8_t i=0; i < 2; i++){
-        if (!write_register(NRF_UICR_PSELRESET(i), uicr_write_data->pselreset[i])) return false;
-      }
-      if (!write_register(NRF_UICR_APPROTECT, uicr_write_data->approtect)) return false;
-      if (!write_register(NRF_UICR_NFCPINS, uicr_write_data->nfcpins)) return false;
-      if (!write_register(NRF_UICR_DEBUGCTRL, uicr_write_data->debugctrl)) return false;
-      if (!write_register(NRF_UICR_REGOUT0, uicr_write_data->regout0)) return false;  
     }
       break;
 
@@ -313,6 +282,169 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
 
   }
   return true;
+}
+
+Protocol_ErrorCode NRF_SWD::writeFileToFlash(const fw_detail* fw, NRF_SWD_task task_type,
+                                const uint8_t perc_start, const uint8_t perc_range){
+  prog_perc = perc_start;
+  uint32_t pagesize = device.data.codepage_size;
+  
+  uint32_t dataPointer = 0;
+  size_t bufferSize = 0;
+  size_t bufferReadPointer = 0;
+  size_t bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
+  size_t programmingSize;
+  size_t totalSize = 0;
+  if (task_type == NRF_SWD_task::WRITE_FLASH){
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_HEX_FAIL);
+    totalSize = fw->hexSize;
+    programmingSize = min(device.data.flash_size, (uint32_t)totalSize);
+  } else if (task_type == NRF_SWD_task::WRITE_UICR){
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_UICR_FAIL);
+    totalSize = fw->fuseSize;
+    programmingSize = min(device.data.flash_size, (uint32_t)totalSize);
+  } 
+
+  if (!run_task(NRF_SWD_task::SET_WRITE_MODE)){
+    return Protocol_ErrorCode::WRITE_HEX_FAIL;
+  }
+
+  uint32_t totalRead = 0;
+  uint32_t address_buf[MAX_SECTION_HEX_COUNT];
+  uint8_t section_count = 0;
+  if (task_type == NRF_SWD_task::WRITE_FLASH){
+    storage->getSectionAddress("hex%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+  } else if (task_type == NRF_SWD_task::WRITE_UICR){
+    storage->getSectionAddress("fuse%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+  }
+
+  for (uint8_t i = 0; i < section_count; i++){
+    
+    char section_filename[MAX_FIRMWARE_NAME + 40];
+    if (task_type == NRF_SWD_task::WRITE_FLASH){
+      snprintf(section_filename, sizeof(section_filename), "%s/hex%08X.bin", fw->fwName, address_buf[i]);
+    } else if (task_type == NRF_SWD_task::WRITE_UICR){
+      snprintf(section_filename, sizeof(section_filename), "%s/fuse%08X.bin", fw->fwName, address_buf[i]);
+    }
+    uint32_t section_size = storage->getFileSize(FIRMWARE_FOLDER, section_filename, fw->on_ext_storage);
+    LOGF("\tWriting section %d Address: 0x%08X - Length: %u\n", i, address_buf[i], section_size);
+    dataPointer = 0;
+    bufferSize = 0;
+    bufferReadPointer = 0;
+    // write the section
+    while (dataPointer < section_size) {
+      // read a big chunk
+      if (!storage->readFileBuffer(FIRMWARE_FOLDER, section_filename, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+          return Protocol_ErrorCode::CORRUPTED_FILE;
+      }
+      // write pages from the buffer
+      bufferReadPointer = 0;
+      while (bufferReadPointer < bufferSize){
+        uint32_t chunkSize = min(pagesize, section_size - dataPointer);
+        uint8_t* pagePtr = progBuffer + bufferReadPointer;
+        if (!run_task(task_type, pagePtr, dataPointer + address_buf[i], &chunkSize)){
+          if (task_type == NRF_SWD_task::WRITE_FLASH) {
+            return Protocol_ErrorCode::WRITE_HEX_FAIL;
+          } else if (task_type == NRF_SWD_task::WRITE_UICR){
+            return Protocol_ErrorCode::WRITE_UICR_FAIL;
+          }
+          return Protocol_ErrorCode::WRITE_HEX_FAIL;
+        }  
+        dataPointer += chunkSize;
+        bufferReadPointer += chunkSize;
+        totalRead += chunkSize;
+        prog_perc = perc_start + (uint8_t)(((uint64_t)perc_range * totalRead) / programmingSize);
+      }
+    }
+  }
+
+  if (!run_task(NRF_SWD_task::SET_READ_MODE)){
+    return Protocol_ErrorCode::WRITE_HEX_FAIL;
+  }
+
+  return Protocol_ErrorCode::NONE;
+}
+
+Protocol_ErrorCode NRF_SWD::verifyFlashWithFile(const fw_detail* fw, NRF_SWD_task task_type,
+                                const uint8_t perc_start, const uint8_t perc_range){
+  prog_perc = perc_start;
+  uint32_t pagesize = device.data.codepage_size;
+  
+  uint32_t dataPointer = 0;
+  size_t bufferSize = 0;
+  size_t bufferReadPointer = 0;
+  size_t bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
+  size_t programmingSize;
+  size_t totalSize = 0;
+  if (task_type == NRF_SWD_task::READ_FLASH){
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_HEX_FAIL);
+    totalSize = fw->hexSize;
+    programmingSize = min(device.data.flash_size, (uint32_t)totalSize);
+  } else if (task_type == NRF_SWD_task::READ_UICR){
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_UICR_FAIL);
+    totalSize = fw->fuseSize;
+    programmingSize = min(device.data.flash_size, (uint32_t)totalSize);
+  } 
+
+  uint32_t totalRead = 0;
+  uint32_t address_buf[MAX_SECTION_HEX_COUNT];
+  uint8_t section_count = 0;
+  if (task_type == NRF_SWD_task::READ_FLASH){
+    storage->getSectionAddress("hex%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+  } else if (task_type == NRF_SWD_task::READ_UICR){
+    storage->getSectionAddress("fuse%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+  }
+
+  for (uint8_t i = 0; i < section_count; i++){
+    
+    char section_filename[MAX_FIRMWARE_NAME + 40];
+    if (task_type == NRF_SWD_task::READ_FLASH){
+      snprintf(section_filename, sizeof(section_filename), "%s/hex%08X.bin", fw->fwName, address_buf[i]);
+    } else if (task_type == NRF_SWD_task::READ_UICR){
+      snprintf(section_filename, sizeof(section_filename), "%s/fuse%08X.bin", fw->fwName, address_buf[i]);
+    }
+    uint32_t section_size = storage->getFileSize(FIRMWARE_FOLDER, section_filename, fw->on_ext_storage);
+    LOGF("\tVerifying section %d Address: 0x%08X - Length: %u\n", i, address_buf[i], section_size);
+    dataPointer = 0;
+    bufferSize = 0;
+    bufferReadPointer = 0;
+    // verify the section
+    while (dataPointer < section_size) {
+      // read a big chunk
+      if (!storage->readFileBuffer(FIRMWARE_FOLDER, section_filename, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+          return Protocol_ErrorCode::CORRUPTED_FILE;
+      }
+      // verify pages from the buffer
+      bufferReadPointer = 0;
+      while (bufferReadPointer < bufferSize){
+        uint32_t chunkSize = min(pagesize, section_size - dataPointer);
+        uint8_t* pagePtr = progBuffer + bufferReadPointer;
+        if (!run_task(task_type, pageBuffer, dataPointer + address_buf[i], &chunkSize)){
+          if (task_type == NRF_SWD_task::READ_FLASH) {
+            return Protocol_ErrorCode::VERIFY_HEX_FAIL;
+          } else if (task_type == NRF_SWD_task::READ_UICR){
+            return Protocol_ErrorCode::VERIFY_UICR_FAIL;
+          }
+          return Protocol_ErrorCode::VERIFY_HEX_FAIL;
+        }  
+        // compare page
+        if (memcmp(pagePtr, pageBuffer, chunkSize) != 0){
+          LOGF("Verification failed at address 0x%08X\n", dataPointer + address_buf[i]);
+          if (task_type == NRF_SWD_task::READ_FLASH) {
+            return Protocol_ErrorCode::VERIFY_HEX_FAIL;
+          } else if (task_type == NRF_SWD_task::READ_UICR){
+            return Protocol_ErrorCode::VERIFY_UICR_FAIL;
+          }
+          return Protocol_ErrorCode::VERIFY_HEX_FAIL;
+        }
+        dataPointer += chunkSize;
+        bufferReadPointer += chunkSize;
+        totalRead += chunkSize;
+        prog_perc = perc_start + (uint8_t)(((uint64_t)perc_range * totalRead) / programmingSize);
+      }
+    }
+  }
+  return Protocol_ErrorCode::NONE;
 }
 
 Protocol_ErrorCode NRF_SWD::program(const fw_detail* fw){
@@ -341,11 +473,11 @@ Protocol_ErrorCode NRF_SWD::program(const fw_detail* fw){
   LOG(" - Checking lock status...");
   if (!is_unlocked()){
     LOG("Chip is locked, trying to erase...");
-    // if (!run_task(NRF_SWD_task::CHIP_ERASE)){
-    //   LOGLN("Failed!");
-    //   return Protocol_ErrorCode::UNLOCK_FAIL;
-    // }
-    // is_erased = true;
+    if (!run_task(NRF_SWD_task::CHIP_ERASE)){
+      LOGLN("Failed!");
+      return Protocol_ErrorCode::UNLOCK_FAIL;
+    }
+    is_erased = true;
   }
   LOGLN("OK!");
 
@@ -399,84 +531,44 @@ Protocol_ErrorCode NRF_SWD::program(const fw_detail* fw){
   if (fw->hexSize > 0){
     // write hex
     LOG(" - Writing hex to chip...");
-    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_HEX_FAIL);
-    prog_perc = 20;
-    pagesize = device.data.codepage_size;
-    bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
-    programmingSize = min(device.data.flash_size, (uint32_t)fw->hexSize);
-    dataPointer = 0;
-    bufferSize = 0;
-    bufferReadPointer = 0;
-    
-    if (!run_task(NRF_SWD_task::SET_WRITE_MODE)){
+    Protocol_ErrorCode writeResult = writeFileToFlash(fw, NRF_SWD_task::WRITE_FLASH, 20, 30);
+    if (writeResult != Protocol_ErrorCode::NONE){
       LOGLN("Failed!");
-      return Protocol_ErrorCode::WRITE_HEX_FAIL;
-    }
-    while (dataPointer < programmingSize) {
-      uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
-      if (bufferReadPointer + chunkSize > bufferSize){
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
-            LOGLN("Failed!");
-            return Protocol_ErrorCode::CORRUPTED_FILE;
-        }
-        bufferReadPointer = 0;
-      }
-      uint8_t* pagePtr = progBuffer + bufferReadPointer;
-      for (size_t i = 0; i < chunkSize; i++) {
-        if (pagePtr[i] != 0xFF){
-          // this is not a blank page, so you can write it
-          if (!run_task(NRF_SWD_task::WRITE_FLASH, pagePtr, dataPointer, pagesize)){
-            LOGLN("Failed!");
-            return Protocol_ErrorCode::WRITE_HEX_FAIL;
-          }  
-          break;
-        }
-      }
-      dataPointer += chunkSize;
-      bufferReadPointer += chunkSize;
-      prog_perc = 20 + (uint8_t)(((uint64_t)30 * dataPointer) / programmingSize);
-    }
-    if (!run_task(NRF_SWD_task::SET_READ_MODE)){
-      LOGLN("Failed!");
-      return Protocol_ErrorCode::WRITE_HEX_FAIL;
+      return writeResult;
     }
     LOGLN("OK!");
 
     // verify hex
     LOG(" - Verifying hex...");
-    prog_perc = 50;
-    dataPointer = 0;
-    bufferSize = 0;
-    bufferReadPointer = 0;
-    while (dataPointer < programmingSize) {
-        if (bufferReadPointer == bufferSize){
-          if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
-            LOGLN("Failed!");
-            return Protocol_ErrorCode::CORRUPTED_FILE;
-          }  
-          bufferReadPointer = 0;
-        }
-        uint32_t chunkSize = min(pagesize, bufferSize - bufferReadPointer);
-        prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_HEX_FAIL);
-        if (!run_task(NRF_SWD_task::READ_FLASH, pageBuffer, dataPointer, chunkSize)){
-          LOGLN("Failed!");
-          return Protocol_ErrorCode::READ_HEX_FAIL;
-        }
-        prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_HEX_FAIL);
-        for (size_t i = 0; i < chunkSize; i++) {
-          if (progBuffer[i + bufferReadPointer] != pageBuffer[i]){
-            LOGLN("Failed!");
-            return Protocol_ErrorCode::VERIFY_HEX_FAIL;
-          }  
-        }
-        dataPointer += chunkSize;
-        bufferReadPointer += chunkSize;
-        prog_perc = 50 + (uint8_t)(((uint64_t)30 * dataPointer) / programmingSize);
+    Protocol_ErrorCode verifyResult = verifyFlashWithFile(fw, NRF_SWD_task::READ_FLASH, 50, 40);
+    if (verifyResult != Protocol_ErrorCode::NONE){
+      LOGLN("Failed!");
+      return verifyResult;
     }
+    
     LOGLN("OK!");
   }
 
+  if (fw->fuseSize > 0){
+    // write fuse
+    LOG(" - Writing UICR...");
+    Protocol_ErrorCode writeResult = writeFileToFlash(fw, NRF_SWD_task::WRITE_UICR, 80, 10);
+    if (writeResult != Protocol_ErrorCode::NONE){
+      LOGLN("Failed!");
+      return writeResult;
+    }
+    LOGLN("OK!");
 
+    // verify fuse
+    LOG(" - Verifying UICR...");
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_UICR_FAIL);
+    Protocol_ErrorCode verifyResult = verifyFlashWithFile(fw, NRF_SWD_task::READ_UICR, 90, 10);
+    if (verifyResult != Protocol_ErrorCode::NONE){
+      LOGLN("Failed!");
+      return verifyResult;
+    }
+    LOGLN("OK!");
+  }
   LOGLN(" - Resetting target MCU...");
   run_task(NRF_SWD_task::RESET);
   prog_perc = 100;
@@ -490,7 +582,7 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
   memset(pageBuffer, 0, NRF_SWD_MAX_PAGE_SIZE);
   uint32_t dataPointer, pagesize, maxReadSize;
   uint16_t bufferChunkSize;
-  size_t bufferReadPointer;
+  size_t bufferSize, bufferReadPointer;
   LOGLN("------------------------------");
   LOGLN("Dumping firmware");
   TickType_t stamp = xTaskGetTickCount();
@@ -556,7 +648,7 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
     }
     // Read one page from flash into progBuffer
     uint8_t* pagePtr = progBuffer + bufferReadPointer;
-    if (!run_task(NRF_SWD_task::READ_FLASH, pagePtr, dataPointer, pagesize)) {
+    if (!run_task(NRF_SWD_task::READ_FLASH, pagePtr, dataPointer, &pagesize)) {
         LOGLN("Failed!");
         return Protocol_ErrorCode::READ_HEX_FAIL;
     }
@@ -586,15 +678,15 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
   prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_FUSE_FAIL);
   prog_perc = 90;
   // Read UICR
-  if (!run_task(NRF_SWD_task::READ_UICR, (uint8_t*)&device.data.uicr)) {
+  if (!run_task(NRF_SWD_task::READ_UICR, progBuffer, NRF_UICR_BASE, &bufferSize)){
       LOGLN("Failed!");
       return Protocol_ErrorCode::READ_UICR_FAIL;
   }
-  // if (!storage->writeChunkFirmwareFile(fw->fwName, FUSE_FILE, (uint8_t*)&device.data.uicr, sizeof(device.data.uicr), fw->on_ext_storage)){
-  //     LOGLN("Failed!");
-  //     return Protocol_ErrorCode::SAVE_FAIL;
-  // } 
-  fw->fuseSize = sizeof(device.data.uicr)/sizeof(uint32_t);
+  if (!storage->writeChunkFirmwareFile(fw->fwName, FUSE_FILE, progBuffer, bufferSize, fw->on_ext_storage)){
+      LOGLN("Failed!");
+      return Protocol_ErrorCode::SAVE_FAIL;
+  } 
+  fw->fuseSize = bufferSize;
   LOGLN("OK!");
 
   LOGLN(" - Resetting target MCU...");

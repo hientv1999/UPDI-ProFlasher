@@ -252,7 +252,7 @@ function updateClkSliderOnProtocolChange() {
 
         case 2:
             new_min = 2;
-            new_max = 80;
+            new_max = 16;
         break;
     }
     if (currentParamValues['ProgClk'] < new_min) {

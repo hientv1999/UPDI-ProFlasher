@@ -32,10 +32,10 @@
 #define FIRMWARE_FOLDER         "firmware"
 #define DUMP_FIRMWARE           "dump"
 #define CHIP_FILE               "chip.bin"
-#define HEX_FILE                "hex.bin"
+#define HEX_FILE                "hex00000000.bin"
 #define EEP_FILE                "eep.bin"
 #define USR_FILE                "usr.bin"
-#define FUSE_FILE               "fuse.bin"
+#define FUSE_FILE               "fuse00000000.bin"
 #define LOCKBIT_FILE            "lock.bin"
 #define PROG_BTN          0
 #define VOUT_DISABLE      2
@@ -90,6 +90,7 @@
 #define MAX_RAW_FILE_NAME   (MAX_FIRMWARE_NAME+5)
 #define MAX_CHIP_NAME       16
 #define MAX_SECTION_NAME    32
+#define MAX_SECTION_HEX_COUNT 16
 
 #define MAX_DEVICE_NAME_LEN 32
 #define MAX_IP_LEN          16
@@ -262,7 +263,7 @@ const ProtocolPinLayout prog_protocol_settings[] = {
     .pinSelected = (const uint8_t[]){1, 2, 4, 5},
     .pinCount = 4,
     .minFreq_100KHz = 2,
-    .maxFreq_100KHz = 80
+    .maxFreq_100KHz = 16
   }
 };
 

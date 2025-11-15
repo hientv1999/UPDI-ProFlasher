@@ -69,16 +69,12 @@ def read_file_buffer(file, offset: int, read_byte_max: int):
     return data
 
 def write_binary_file(file_path: str, file_data: bytes):
-    # Ensure parent directory exists
-    parent = os.path.dirname(file_path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
     # Open in write-binary mode (this truncates or creates the file)
     with open(file_path, "wb") as file:
         file.write(file_data)
 
 def extractHexData(fw_name, header, elf_file):
-    file_path = f"{base_dir}/{fw_name}/hex.bin"
+    file_path = f"{base_dir}/{fw_name}/hex00000000.bin"
     output_data = []
     output_size = 0
     section_found = False
@@ -231,7 +227,7 @@ def decompress_ELF(fw_filename):
                 extractHexData(short_fw_name, header, elf_file)
                 extractBinaryData(short_fw_name, "eep", [".eeprom"], header, elf_file)
                 extractBinaryData(short_fw_name, "usr", [".user_signatures"], header, elf_file)
-                extractBinaryData(short_fw_name, "fuse", [".fuse"], header, elf_file)
+                extractBinaryData(short_fw_name, "fuse00000000", [".fuse"], header, elf_file)
                 extractBinaryData(short_fw_name, "lock", [".lock"], header, elf_file)
             elif (header.e_machine == 0x0028):  # EM_ARM
                 print("\tProcessing ARM ELF file")
@@ -246,45 +242,112 @@ def decompress_ELF(fw_filename):
     elf_file.close()   
     os.remove(elf_file_path)
 
-def decompress_HEX(chipname, hex_file):
-    fw_no_ext , _ = os.path.splitext(hex_file)
-    short_fw_name = hex_file[:min(len(fw_no_ext), MAX_FIRMWARE_NAME)]
-    hex_file_path = f"{base_dir}/{hex_file}"
-    bin_file_path = f"{base_dir}/{short_fw_name}/hex.bin"
-    chip_file_path = f"{base_dir}/{short_fw_name}/chip.bin"
+def decompress_HEX(chipname, fw_name, extension):
+    hex_file_path = f"{base_dir}/{fw_name}{extension}"
+    
+    chip_file_path = f"{base_dir}/{fw_name}/chip.bin"
+
+    is_nrf5 = "nRF5" in chipname
+
+    sections_count = 0
+    current_ext_addr = 0
+    section_start_addr = 0
+    section_length = 0
+
+    bin_total_size = 0
+    fuse_total_size = 0
+    
     with open(hex_file_path, 'r') as f:
         bin_data = bytearray()
+        last_line_addr = 0
         for line in f:
             line = line.strip()
             if not line.startswith(':'):
                 continue
-            record_type = int(line[7:9], 16)
-            if record_type != 0x00:  # Only data records
-                continue
             byte_count = int(line[1:3], 16)
+            addr = int(line[3:7], 16)
+            record_type = int(line[7:9], 16)
             data = bytes(int(line[9+i*2:11+i*2], 16) for i in range(byte_count))
+            if record_type != 0x00:  # Extended Linear Address
+                if record_type == 0x04:
+                    current_ext_addr = int.from_bytes(data, 'big') << 16
+                elif record_type == 0x01:  # End Of File
+                    # Write remaining data
+                    if section_length > 0:
+                        sections_count += 1
+                        if is_nrf5 and (section_start_addr >= 0x10000000):
+                            fuse_total_size += section_length
+                            fuse_file_path = f"{base_dir}/{fw_name}/fuse{section_start_addr:08X}.bin"
+                            write_binary_file(fuse_file_path, bin_data)
+                            print(f"\t\t\tGenerated fuse{section_start_addr:08X}.bin with length {section_length} bytes")
+                        else:
+                            bin_total_size += section_length
+                            flash_file_path = f"{base_dir}/{fw_name}/hex{section_start_addr:08X}.bin"
+                            write_binary_file(flash_file_path, bin_data)
+                            print(f"\t\t\tGenerated hex{section_start_addr:08X}.bin with length {section_length} bytes")
+                    break
+                continue
+            # Check for address jump
+            this_line_addr = addr + current_ext_addr
+            if (this_line_addr > last_line_addr + 16):
+                sections_count += 1
+                if is_nrf5 and (section_start_addr >= 0x10000000):
+                    fuse_total_size += section_length
+                    fuse_file_path = f"{base_dir}/{fw_name}/fuse{section_start_addr:08X}.bin"
+                    write_binary_file(fuse_file_path, bin_data)
+                    print(f"\t\t\tGenerated fuse{section_start_addr:08X}.bin with length {section_length} bytes")
+                else:
+                    bin_total_size += section_length
+                    flash_file_path = f"{base_dir}/{fw_name}/hex{section_start_addr:08X}.bin"
+                    write_binary_file(flash_file_path, bin_data)
+                    print(f"\t\t\tGenerated hex{section_start_addr:08X}.bin with length {section_length} bytes")
+                section_start_addr = this_line_addr
+                bin_data.clear()
+                section_length = 0
+            last_line_addr = this_line_addr          
             bin_data.extend(data)
+            section_length += len(data)
 
-    if len(bin_data) == 0:
-        print("\t\tWarning: No data found in HEX file")
+    if sections_count == 0:
+        print("\tWarning: No data found in HEX file")     
     else:
-        write_binary_file(bin_file_path, bin_data)
-        print(f"\t\tGenerated hex.bin file with size: {len(bin_data)} bytes")
+        print("\tTotal hex size:", bin_total_size, "bytes")   
+        print("\tTotal fuse size:", fuse_total_size, "bytes")
     write_binary_file(chip_file_path, chipname.encode('utf-8'))
-    os.remove(hex_file_path)
+    # os.remove(hex_file_path)
     
 for root, dirs, files in os.walk(base_dir):
     for name in files:
-        if name.lower().endswith(('.elf', '.out')):
+        fw_title, extension = os.path.splitext(name)
+        extension_lower = extension.lower()
+        # if extension is either .elf, .out, or .hex
+        if (extension_lower in ['.elf', '.out', '.hex']):
             print("-" * 50)
-            print("Processing ELF file:", name)
-            decompress_ELF(name)
-        elif name.lower().endswith('.hex'):
-            print("-" * 50)
-            print("Processing HEX file:", name)
-            while True:
-                chip_name = input("Enter the target chip name (e.g., nRF52832): ").strip()
-                if chip_name:
-                    break
-                print("Chip name cannot be empty. Please enter a valid name.")
-            decompress_HEX(chip_name, name)
+            print("Processing file:", name)
+            if len(fw_title) > MAX_FIRMWARE_NAME:
+                print("Please shorten firmware name to at most", MAX_FIRMWARE_NAME, "characters long.")
+                continue
+            # check if folder already exists, clear content inside folder
+            fw_folder_path = os.path.join(base_dir, fw_title)
+            if os.path.exists(fw_folder_path):
+                print("Clearing existing folder:", fw_folder_path)
+                for f in os.listdir(fw_folder_path):
+                    file_path = os.path.join(fw_folder_path, f)
+                    if os.path.isfile(file_path):
+                        os.remove(file_path)
+            else:
+                os.makedirs(fw_folder_path)
+            if (extension_lower == '.hex'):
+                while True:
+                    chip_name = input("Enter the target chip name (e.g., nRF52832): ").strip()
+                    if chip_name:
+                        break
+                    elif len(chip_name) > MAX_CHIP_NAME:
+                        print("Chip name must be at most", MAX_CHIP_NAME, "characters long.")
+                    print("Chip name cannot be empty. Please enter a valid name.")
+                decompress_HEX(chip_name, fw_title, extension)
+            else:
+                decompress_ELF(name)
+
+            
+            

@@ -12,16 +12,6 @@ extern byte pageBuffer[MAX_PAGE_SIZE_SUPPORT];
 
 #define NRF_SWD_MAX_PAGE_SIZE 4096
 
-typedef struct {
-  uint32_t nrffw[13];
-  uint32_t nrfhw[12];
-  uint32_t customer[32];
-  uint32_t pselreset[2];
-  uint32_t approtect;
-  uint32_t nfcpins;
-  uint32_t debugctrl;
-  uint32_t regout0;
-} Device_NRF_SWD_UCIR;
 
 typedef struct {
   uint32_t flash_size;
@@ -35,8 +25,6 @@ typedef struct {
   uint32_t info_package;
   uint32_t info_ram;
   uint32_t info_flash;
-  // UICR
-  Device_NRF_SWD_UCIR uicr;
 } Device_NRF_SWD_Data;
 
 typedef struct {
@@ -162,8 +150,10 @@ class NRF_SWD {
         bool write_register(const uint32_t address, const uint32_t value);
         bool read_bank(const uint32_t address, uint32_t *buffer, const uint32_t size);
         bool write_bank(const uint32_t address, const uint32_t *buffer, const uint32_t size);
-        bool run_task(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t size = 0);
-    
+        bool run_task(NRF_SWD_task tasks, uint8_t *data = NULL, uint32_t address = 0, uint32_t *size = NULL);
+        Protocol_ErrorCode writeFileToFlash(const fw_detail* fw, NRF_SWD_task task_type, const uint8_t perc_start, const uint8_t perc_range);
+        Protocol_ErrorCode readFlashToFile(fw_detail* fw, NRF_SWD_task task_type, const uint8_t perc_start, const uint8_t perc_range);
+        Protocol_ErrorCode verifyFlashWithFile(const fw_detail* fw, NRF_SWD_task task_type, const uint8_t perc_start, const uint8_t perc_rangee);
     public:
         explicit NRF_SWD(uint8_t baud_100KHz, Storage* storagePtr) : swd(createSWD(baud_100KHz, freq)), storage(storagePtr){}
 

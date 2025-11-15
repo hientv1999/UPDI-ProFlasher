@@ -61,9 +61,7 @@ class SWD {
     public:
         explicit SWD(uint8_t swdio_pin, uint8_t swclk_pin, uint32_t freq)
             : swdio(swdio_pin), swclk(swclk_pin), freq(freq), turn_state(false) {
-            half_period_cycles = 80000000 / (2 * freq);
-            if (half_period_cycles > 5) half_period_cycles -= 5; // adjust for function overhead
-            else half_period_cycles = 0;
+            half_period_cycles = 80000000 / (2 * freq) / 12 - 1;
             pinMode(swclk, OUTPUT);   
             pinMode(swdio, INPUT_PULLUP);
         }

@@ -105,6 +105,7 @@ class Storage {
         bool deleteFirmware(const fw_detail* fw);
         bool isFirmwareExistAndDecoded(const fw_detail fw);
         bool isFirmwareExistAndNotDecoded(const fw_detail fw);
+        bool getSectionAddress(const char* decipher_format, const fw_detail fw, uint32_t* address_buf, const uint8_t max_len, uint8_t* section_count);
         void getFirmwareInfo(fw_detail* fw);
         bool updateChipName(fw_detail* fw);
         bool readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
