@@ -406,7 +406,7 @@ bool Storage::readFileBuffer(const char* filePath, size_t offset, size_t readAmo
 
     size_t fileSize = file.size();
     if (offset >= fileSize) {
-        LOGLN("Offset is beyond the file size!");
+        // LOGLN("Offset is beyond the file size!");
         file.close();
         return false;
     }
@@ -439,7 +439,7 @@ bool Storage::readLineBuffer(const char* filePath, size_t offset, uint8_t* buffe
 
     size_t fileSize = file.size();
     if (offset >= fileSize) {
-        LOGLN("Offset is beyond the file size!");
+        // LOGLN("Offset is beyond the file size!");
         file.close();
         return false;
     }

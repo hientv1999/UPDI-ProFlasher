@@ -245,7 +245,7 @@ Protocol_ErrorCode ISP::program(const fw_detail* fw){
         dataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
-        snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
 
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
@@ -318,7 +318,7 @@ Protocol_ErrorCode ISP::program(const fw_detail* fw){
         dataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
-        snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
@@ -401,7 +401,7 @@ Protocol_ErrorCode ISP::program(const fw_detail* fw){
 
         // write fuse
         LOG(" - Writing fuses...");
-        snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_FUSE_FAIL);
         prog_perc = 92;
         memcpy(progBuffer, device.details.fuses, ISP_NUM_FUSES);
@@ -500,7 +500,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
         return Protocol_ErrorCode::GET_SIGNATURE_FAIL;
     }
     strcpy(fw->chipName, device.info->name);
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
     if (!storage->writeChunkFirmwareFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
     LOGLN("OK!");
 
@@ -513,7 +513,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
@@ -560,7 +560,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
@@ -602,7 +602,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     LOG(" - Reading fuse...");
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_FUSE_FAIL);
     prog_perc = 90;
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
     // Read fuses
     if (!run_task(ISP_task::READ_FUSES, device.details.fuses)) {
         LOGLN("Failed!");

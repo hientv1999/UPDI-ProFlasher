@@ -719,7 +719,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         LOGLN("OK!");
 
         // write fuse
-        snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
         LOG(" - Writing fuses...");
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_FUSE_FAIL);
         prog_perc = 95;
@@ -729,7 +729,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
             return Protocol_ErrorCode::CORRUPTED_FILE;
         }  
         if (fw->lockSize > 0){
-            snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, LOCKBIT_FILE);
+            snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, LOCKBIT_FILE);
             if (!storage->readFileBuffer(filePath, 0, fw->lockSize, progBuffer+AVR_NUM_FUSES-1, &bufferSize, fw->on_ext_storage)){
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::CORRUPTED_FILE;
@@ -825,7 +825,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
         return Protocol_ErrorCode::GET_SIGNATURE_FAIL;
     }
     strcpy(fw->chipName, device.info->name);
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
     // save chip name
     if (!storage->writeChunkFirmwareFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
     LOGLN("OK!");
@@ -839,7 +839,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
@@ -886,7 +886,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
@@ -933,7 +933,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, USR_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, USR_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
@@ -975,7 +975,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     LOG(" - Reading fuse...");
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_FUSE_FAIL);
     prog_perc = 90;
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
     // Read fuses
     if (!run_task(UPDI_task::READ_FUSES, device.data.fuses)) {
         LOGLN("Failed!");
@@ -989,7 +989,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     LOGLN("OK!");
 
     // enforce setting lock bit
-    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, LOCKBIT_FILE);
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, LOCKBIT_FILE);
     device.data.fuses[AVR_NUM_FUSES-1] = 0x00;  // any value not 0xC5
     if (!storage->writeChunkFirmwareFile(filePath, &device.data.fuses[AVR_NUM_FUSES-1], 1, fw->on_ext_storage)){
         LOGLN("Failed!");
