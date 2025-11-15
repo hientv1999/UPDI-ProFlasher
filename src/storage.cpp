@@ -302,18 +302,24 @@ bool Storage::getSectionAddress(const char* type, const fw_detail fw, uint32_t* 
     uint32_t readAmount = 0;
     uint32_t offset = 0;
 
+    
+
     while (readLineBuffer(path, offset, readBuffer, sizeof(readBuffer), &readAmount, fw.on_ext_storage)){   // 8 bytes for address + 4 bytes for extension  + 1 byte for name at minimum
         if (readAmount < 13) break;
         readBuffer[readAmount] = '\0'; 
         char* fileName = (char*)&readBuffer[8];
         // check if type matches the pprefix of fileName
+        
         if (strncmp(fileName, type, strlen(type)) == 0) {
             // retrieve the index
             char decipher_format[12];
-            snprintf(decipher_format, sizeof(decipher_format), "%s%02X.bin", type);
+            snprintf(decipher_format, sizeof(decipher_format), "%s%%02X.bin", type);
             uint8_t idx = 0;
             sscanf(fileName, decipher_format, &idx);
-            address_buf[idx] = *((uint32_t*)readBuffer);
+            address_buf[idx] = (hexCharToNibble(readBuffer[0]) << 28) | (hexCharToNibble(readBuffer[1]) << 24) |
+                              (hexCharToNibble(readBuffer[2]) << 20) | (hexCharToNibble(readBuffer[3]) << 16) |
+                              (hexCharToNibble(readBuffer[4]) << 12) | (hexCharToNibble(readBuffer[5]) << 8)  |
+                              (hexCharToNibble(readBuffer[6]) << 4)  | (hexCharToNibble(readBuffer[7]) << 0);
             (*section_count)++;
         }
         offset += readAmount + 1;

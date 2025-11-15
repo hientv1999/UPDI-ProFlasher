@@ -238,13 +238,6 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
         return false;
     }
 
-    auto hexCharToNibble = [](char c) -> uint8_t {
-        if (c >= '0' && c <= '9') return c - '0';
-        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
-        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
-        return 0;
-    };
-
     // bool is_nrf5 = (strncmp(fw->chipName, "nRF5", 4) == 0);
     bool is_nrf5 = true; // temporary
     uint32_t section_start_addr = 0;

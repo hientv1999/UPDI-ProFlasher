@@ -77,7 +77,7 @@ def extractHexData(fw_name, header, elf_file):
     header_file_path = f"{base_dir}/{fw_name}/table.bin"
     
     output_size = 0
-    sections_count = 0
+    hex_sections_count = 0
     for i in range(1, header.e_shnum):
         # Read section header
         
@@ -99,14 +99,14 @@ def extractHexData(fw_name, header, elf_file):
             # Read the section data from the file
             data_chunk = read_file_buffer(elf_file, section.sh_offset, section.sh_size)
             output_size += len(data_chunk)
-            file_name = f"hex{sections_count:02X}.bin"
+            file_name = f"hex{hex_sections_count:02X}.bin"
             file_path = f"{base_dir}/{fw_name}/{file_name}"
             write_binary_file(file_path, data_chunk)
             write_binary_file(header_file_path, f"{section.sh_addr:08X}{file_name}\n".encode('utf-8'))
             print(f"\t\tGenerated {file_name} file with size: {len(data_chunk)} bytes")
-            sections_count += 1
+            hex_sections_count += 1
 
-    if sections_count == 0:
+    if hex_sections_count == 0:
         print(f"\t\tWarning: Hex data is not found")
     else:
         print(f"\tTotal hex size: {output_size} bytes")   
@@ -247,11 +247,12 @@ def decompress_HEX(chipname, fw_name, extension):
     
     table_file_path = f"{base_dir}/{fw_name}/table.bin"
     chip_file_path = f"{base_dir}/{fw_name}/chip.bin"
-    write_binary_file(chip_file_path, (chipname + '\n').encode('utf-8'))
+    write_binary_file(chip_file_path, chipname.encode('utf-8'))
     print(f"\t\tGenerated chip.bin file with size: {len(chipname)} bytes")
     is_nrf5 = "nRF5" in chipname
 
-    sections_count = 0
+    hex_sections_count = 0
+    fuse_sections_count = 0
     current_ext_addr = 0
     section_start_addr = 0
     section_length = 0
@@ -278,19 +279,20 @@ def decompress_HEX(chipname, fw_name, extension):
                     if section_length > 0:
                         if is_nrf5 and (section_start_addr >= 0x10000000):
                             fuse_total_size += section_length
-                            fuse_filename = f"fuse{sections_count:02X}.bin"
+                            fuse_filename = f"fuse{fuse_sections_count:02X}.bin"
                             fuse_file_path = f"{base_dir}/{fw_name}/{fuse_filename}"
                             write_binary_file(fuse_file_path, bin_data)
                             print(f"\t\t\tGenerated {fuse_filename} with length {section_length} bytes")
                             write_binary_file(table_file_path, f"{section_start_addr:08X}{fuse_filename}\n".encode('utf-8'))
+                            fuse_sections_count += 1
                         else:
                             bin_total_size += section_length
-                            flash_filename = f"hex{sections_count:02X}.bin"
+                            flash_filename = f"hex{hex_sections_count:02X}.bin"
                             flash_file_path = f"{base_dir}/{fw_name}/{flash_filename}"
                             write_binary_file(flash_file_path, bin_data)
                             print(f"\t\t\tGenerated {flash_filename} with length {section_length} bytes")
                             write_binary_file(table_file_path, f"{section_start_addr:08X}{flash_filename}\n".encode('utf-8'))
-                        sections_count += 1
+                            hex_sections_count += 1
                     break
                 continue
             # Check for address jump
@@ -298,19 +300,20 @@ def decompress_HEX(chipname, fw_name, extension):
             if (this_line_addr > last_line_addr + 16):
                 if is_nrf5 and (section_start_addr >= 0x10000000):
                     fuse_total_size += section_length
-                    fuse_filename = f"fuse{sections_count:02X}.bin"
+                    fuse_filename = f"fuse{fuse_sections_count:02X}.bin"
                     fuse_file_path = f"{base_dir}/{fw_name}/{fuse_filename}"
                     write_binary_file(fuse_file_path, bin_data)
                     print(f"\t\t\tGenerated {fuse_filename} with length {section_length} bytes")
                     write_binary_file(table_file_path, f"{section_start_addr:08X}{fuse_filename}\n".encode('utf-8'))
+                    fuse_sections_count += 1
                 else:
                     bin_total_size += section_length
-                    flash_filename = f"hex{sections_count:02X}.bin"
+                    flash_filename = f"hex{hex_sections_count:02X}.bin"
                     flash_file_path = f"{base_dir}/{fw_name}/{flash_filename}"
                     write_binary_file(flash_file_path, bin_data)
                     print(f"\t\t\tGenerated {flash_filename} with length {section_length} bytes")
                     write_binary_file(table_file_path, f"{section_start_addr:08X}{flash_filename}\n".encode('utf-8'))
-                sections_count += 1
+                    hex_sections_count += 1
                 section_start_addr = this_line_addr
                 bin_data.clear()
                 section_length = 0
@@ -318,11 +321,14 @@ def decompress_HEX(chipname, fw_name, extension):
             bin_data.extend(data)
             section_length += len(data)
 
-    if sections_count == 0:
-        print("\tWarning: No data found in HEX file")     
-    else:
+    if hex_sections_count > 0:
         print("\tTotal hex size:", bin_total_size, "bytes")   
+    else:
+        print("\tWarning: No data found in HEX file")     
+    if fuse_sections_count > 0:
         print("\tTotal fuse size:", fuse_total_size, "bytes")
+    else:
+        print("\tNo fuse sections found in HEX file")
     
 for root, dirs, files in os.walk(base_dir):
     for name in files:
