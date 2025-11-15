@@ -314,7 +314,7 @@ def decompress_HEX(chipname, fw_name, extension):
         print("\tTotal hex size:", bin_total_size, "bytes")   
         print("\tTotal fuse size:", fuse_total_size, "bytes")
     write_binary_file(chip_file_path, chipname.encode('utf-8'))
-    # os.remove(hex_file_path)
+    os.remove(hex_file_path)
     
 for root, dirs, files in os.walk(base_dir):
     for name in files:

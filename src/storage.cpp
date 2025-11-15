@@ -243,6 +243,7 @@ bool Storage::deleteFirmware(const fw_detail* fw) {
         fs.remove(filePath);
         file = dir.openNextFile();
     }
+    LOGF("Deleting folder: %s\n", fullPath);
     if (!fs.rmdir(fullPath)) {
         LOGF("Failed to delete folder: %s\n", fullPath);
         return false;

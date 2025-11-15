@@ -222,7 +222,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
     size_t writeBuffer_idx = 0;
     fw->hexSize = 0;
 
-    size_t rawFileSize = storage->getFileSize(FIRMWARE_FOLDER, currentRawFileName, current_fw_on_sd);
+    size_t rawFileSize = storage->getFileSize(FIRMWARE_FOLDER, currentRawFileName, fw->on_ext_storage);
     if (rawFileSize == 0) {
         LOGLN("HEX file is empty");
         return false;
@@ -242,7 +242,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
     uint32_t current_ext_addr = 0;
     uint32_t last_line_addr = 0;
 
-    while (storage->readLineBuffer(FIRMWARE_FOLDER, currentRawFileName, offset, readBuffer, 3*MAX_BUFFER_SIZE_SUPPORT/4, &readAmount, current_fw_on_sd)) {
+    while (storage->readLineBuffer(FIRMWARE_FOLDER, currentRawFileName, offset, readBuffer, 3*MAX_BUFFER_SIZE_SUPPORT/4, &readAmount, fw->on_ext_storage)) {
         
         if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         size_t startLineIdx = 0;
@@ -287,7 +287,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                         fw->hexSize += writeBuffer_idx;
                         snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
                     }
-                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
+                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                     break;
                 }
                 continue;
@@ -303,7 +303,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                     fw->hexSize += writeBuffer_idx;
                     snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
                 }
-                if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
+                if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                 writeBuffer_idx = 0;
                 section_start_addr = this_line_addr;
             }
@@ -323,7 +323,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                         fw->hexSize += writeBuffer_idx;
                         snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
                     }
-                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, current_fw_on_sd)) return false;
+                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                     writeBuffer_idx = 0;
                 }
             }
@@ -331,7 +331,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
         }        
     }
     strcpy(fw->chipName, "Unknown");
-    if (!storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), current_fw_on_sd)) return false;
+    if (!storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return false;
 
     perc = 100;
     return true;
