@@ -864,7 +864,15 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
         LOGLN("ELF file data is broken");
         storage->deleteFirmware(&firmwareList[i]);
       }
-      storage->cleanRawFile(firmwareList[i]);
+      char filePath[MAX_FIRMWARE_NAME + 20];
+      if (firmwareList[i].type == fileType::ELF_FORMAT){
+        snprintf(filePath, sizeof(filePath), "%s/%s.elf", FIRMWARE_FOLDER, firmwareList[i].fwName);
+      } else if (firmwareList[i].type == fileType::OUT_FORMAT){
+        snprintf(filePath, sizeof(filePath), "%s/%s.out", FIRMWARE_FOLDER, firmwareList[i].fwName);
+      } else {
+        snprintf(filePath, sizeof(filePath), "%s/%s.hex", FIRMWARE_FOLDER, firmwareList[i].fwName);
+      }
+      storage->cleanRawFile(filePath, firmwareList[i].on_ext_storage);
       strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);   
       change_detected = true;
     } else {

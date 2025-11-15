@@ -99,20 +99,20 @@ class Storage {
         void updateFloat(const char* key, const float val);
         void updateString(const char* key, const char* val);
         
-        size_t getFileSize(const char* folderName, const char* fileName, const bool fw_on_sd);
+        size_t getFileSize(const char* filePath, const bool fw_on_sd);
         void listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_count);
         bool isFirmwareNameUnique(const char* fwName);
         bool deleteFirmware(const fw_detail* fw);
         bool isFirmwareExistAndDecoded(const fw_detail fw);
         bool isFirmwareExistAndNotDecoded(const fw_detail fw);
-        bool getSectionAddress(const char* decipher_format, const fw_detail fw, uint32_t* address_buf, const uint8_t max_len, uint8_t* section_count);
+        bool getSectionAddress(const char* type, const fw_detail fw, uint32_t* address_buf, const uint8_t max_len, uint8_t* section_count);
         void getFirmwareInfo(fw_detail* fw);
         bool updateChipName(fw_detail* fw);
-        bool readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
-        bool readLineBuffer(const char* folderName, const char* fileName, size_t offset, uint8_t* buffer, size_t bufferLen, size_t* actualRead, const bool fw_on_sd);
-        bool writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd);
-        bool writeChunkRawFile(const fw_detail fw, uint8_t* fileData, size_t len, const bool fw_on_sd);
-        void cleanRawFile(const fw_detail fw);
+        bool readFileBuffer(const char* filePath, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
+        bool readLineBuffer(const char* filePath, size_t offset, uint8_t* buffer, size_t bufferLen, size_t* actualRead, const bool fw_on_sd);
+        bool writeChunkFirmwareFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        bool writeChunkRawFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        void cleanRawFile(const char* filePath, bool fw_on_sd);
         void getUsage();
         
 };

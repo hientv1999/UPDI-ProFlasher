@@ -404,6 +404,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
     uint16_t bufferChunkSize;
     size_t bufferSize, bufferReadPointer;
     bool is_erased = false;
+    char filePath[MAX_FIRMWARE_NAME + 40];
     LOGLN("------------------------------");
     LOG("Firmware ");
     LOGLN(fw->fwName);
@@ -478,7 +479,6 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         LOGLN("OK!");
     }
     
-    
     if (fw->hexSize > 0){
         // write hex
         LOG(" - Writing hex to chip...");
@@ -491,10 +491,11 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         bufferSize = 0;
         bufferReadPointer = 0;
         
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(filePath, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -525,7 +526,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         bufferReadPointer = 0;
         while (dataPointer < programmingSize) {
             if (bufferReadPointer == bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(HEX_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(filePath, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -562,10 +563,12 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         dataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
+
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(filePath, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -596,7 +599,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         bufferReadPointer = 0;
         while (dataPointer < programmingSize) {
             if (bufferReadPointer == bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(EEP_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(filePath, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -633,11 +636,12 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         dataPointer = 0;
         bufferSize = 0;
         bufferReadPointer = 0;
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, USR_FILE);
         
         while (dataPointer < programmingSize) {
             uint32_t chunkSize = min(pagesize, programmingSize - dataPointer);
             if (bufferReadPointer + chunkSize > bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(filePath, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -668,7 +672,7 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         bufferReadPointer = 0;
         while (dataPointer < programmingSize) {
             if (bufferReadPointer == bufferSize){
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(USR_FILE)).c_str(), dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+                if (!storage->readFileBuffer(filePath, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
                     LOGLN("Failed!");
                     return Protocol_ErrorCode::CORRUPTED_FILE;
                 }  
@@ -715,16 +719,18 @@ Protocol_ErrorCode UPDI::program(const fw_detail* fw){
         LOGLN("OK!");
 
         // write fuse
+        snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
         LOG(" - Writing fuses...");
         prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_FUSE_FAIL);
         prog_perc = 95;
         memcpy(progBuffer, device.data.fuses, AVR_NUM_FUSES);
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(FUSE_FILE)).c_str(), 0, fw->fuseSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+        if (!storage->readFileBuffer(filePath, 0, fw->fuseSize, progBuffer, &bufferSize, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::CORRUPTED_FILE;
         }  
         if (fw->lockSize > 0){
-            if (!storage->readFileBuffer(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + String(LOCKBIT_FILE)).c_str(), 0, fw->lockSize, progBuffer+AVR_NUM_FUSES-1, &bufferSize, fw->on_ext_storage)){
+            snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, LOCKBIT_FILE);
+            if (!storage->readFileBuffer(filePath, 0, fw->lockSize, progBuffer+AVR_NUM_FUSES-1, &bufferSize, fw->on_ext_storage)){
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::CORRUPTED_FILE;
             }  
@@ -773,6 +779,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     uint32_t dataPointer, pagesize, maxReadSize;
     uint16_t bufferChunkSize;
     size_t bufferReadPointer;
+    char filePath[MAX_FIRMWARE_NAME + 40];
     LOGLN("------------------------------");
     LOGLN("Dumping firmware");
     TickType_t stamp = xTaskGetTickCount();
@@ -818,7 +825,9 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
         return Protocol_ErrorCode::GET_SIGNATURE_FAIL;
     }
     strcpy(fw->chipName, device.info->name);
-    if (!storage->writeChunkFirmwareFile(fw->fwName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
+    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
+    // save chip name
+    if (!storage->writeChunkFirmwareFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
     LOGLN("OK!");
     
     // read hex
@@ -830,10 +839,11 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
+    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
@@ -860,7 +870,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     }
     fw->hexSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -876,10 +886,11 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
+    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, EEP_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->writeChunkFirmwareFile(fw->fwName, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
@@ -906,7 +917,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     }
     fw->eepSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(fw->fwName, EEP_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -922,10 +933,11 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
     dataPointer = 0;
     bufferReadPointer = 0;
+    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, USR_FILE);
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
@@ -952,7 +964,7 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     }
     fw->usrSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(fw->fwName, USR_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -963,12 +975,13 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     LOG(" - Reading fuse...");
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_FUSE_FAIL);
     prog_perc = 90;
+    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
     // Read fuses
     if (!run_task(UPDI_task::READ_FUSES, device.data.fuses)) {
         LOGLN("Failed!");
         return Protocol_ErrorCode::READ_FUSE_FAIL;
     }
-    if (!storage->writeChunkFirmwareFile(fw->fwName, FUSE_FILE, device.data.fuses, AVR_NUM_FUSES, fw->on_ext_storage)){
+    if (!storage->writeChunkFirmwareFile(filePath, device.data.fuses, AVR_NUM_FUSES, fw->on_ext_storage)){
         LOGLN("Failed!");
         return Protocol_ErrorCode::SAVE_FAIL;
     } 
@@ -976,8 +989,9 @@ Protocol_ErrorCode UPDI::dump(fw_detail* fw){
     LOGLN("OK!");
 
     // enforce setting lock bit
+    snprintf(filePath, sizeof(filePath), "%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, LOCKBIT_FILE);
     device.data.fuses[AVR_NUM_FUSES-1] = 0x00;  // any value not 0xC5
-    if (!storage->writeChunkFirmwareFile(fw->fwName, LOCKBIT_FILE, &device.data.fuses[AVR_NUM_FUSES-1], 1, fw->on_ext_storage)){
+    if (!storage->writeChunkFirmwareFile(filePath, &device.data.fuses[AVR_NUM_FUSES-1], 1, fw->on_ext_storage)){
         LOGLN("Failed!");
         return Protocol_ErrorCode::SAVE_FAIL;
     }

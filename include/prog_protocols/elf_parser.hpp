@@ -41,8 +41,8 @@ struct SectionHeader {
 
 class ELF_parser{
     private:
-        static char currentFirmwareName[MAX_FIRMWARE_NAME+1];
-        static char currentRawFileName[MAX_RAW_FILE_NAME];
+        static char currentFolder[MAX_FIRMWARE_NAME+20];
+        static char currentRawFileName[MAX_RAW_FILE_NAME + 20];
         static bool current_fw_on_sd;
         bool extractChipNameAndWriteToFile(const char* targetSectionName, char* value, const ElfHeader* header);
         bool extractBinAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header);

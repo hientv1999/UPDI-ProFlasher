@@ -313,20 +313,20 @@ Protocol_ErrorCode NRF_SWD::writeFileToFlash(const fw_detail* fw, NRF_SWD_task t
   uint32_t address_buf[MAX_SECTION_HEX_COUNT];
   uint8_t section_count = 0;
   if (task_type == NRF_SWD_task::WRITE_FLASH){
-    storage->getSectionAddress("hex%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+    storage->getSectionAddress("hex", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
   } else if (task_type == NRF_SWD_task::WRITE_UICR){
-    storage->getSectionAddress("fuse%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+    storage->getSectionAddress("fuse", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
   }
 
   for (uint8_t i = 0; i < section_count; i++){
     
     char section_filename[MAX_FIRMWARE_NAME + 40];
     if (task_type == NRF_SWD_task::WRITE_FLASH){
-      snprintf(section_filename, sizeof(section_filename), "%s/hex%08X.bin", fw->fwName, address_buf[i]);
+      snprintf(section_filename, sizeof(section_filename), "/%s/%s/hex%02X.bin", FIRMWARE_FOLDER, fw->fwName, i);
     } else if (task_type == NRF_SWD_task::WRITE_UICR){
-      snprintf(section_filename, sizeof(section_filename), "%s/fuse%08X.bin", fw->fwName, address_buf[i]);
+      snprintf(section_filename, sizeof(section_filename), "/%s/%s/fuse%02X.bin", FIRMWARE_FOLDER, fw->fwName, i);
     }
-    uint32_t section_size = storage->getFileSize(FIRMWARE_FOLDER, section_filename, fw->on_ext_storage);
+    uint32_t section_size = storage->getFileSize(section_filename, fw->on_ext_storage);
     LOGF("\tWriting section %d Address: 0x%08X - Length: %u\n", i, address_buf[i], section_size);
     dataPointer = 0;
     bufferSize = 0;
@@ -334,7 +334,7 @@ Protocol_ErrorCode NRF_SWD::writeFileToFlash(const fw_detail* fw, NRF_SWD_task t
     // write the section
     while (dataPointer < section_size) {
       // read a big chunk
-      if (!storage->readFileBuffer(FIRMWARE_FOLDER, section_filename, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+      if (!storage->readFileBuffer(section_filename, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
           return Protocol_ErrorCode::CORRUPTED_FILE;
       }
       // write pages from the buffer
@@ -390,20 +390,20 @@ Protocol_ErrorCode NRF_SWD::verifyFlashWithFile(const fw_detail* fw, NRF_SWD_tas
   uint32_t address_buf[MAX_SECTION_HEX_COUNT];
   uint8_t section_count = 0;
   if (task_type == NRF_SWD_task::READ_FLASH){
-    storage->getSectionAddress("hex%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+    storage->getSectionAddress("hex", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
   } else if (task_type == NRF_SWD_task::READ_UICR){
-    storage->getSectionAddress("fuse%08X.bin", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
+    storage->getSectionAddress("fuse", *fw, address_buf, MAX_SECTION_HEX_COUNT, &section_count);
   }
 
   for (uint8_t i = 0; i < section_count; i++){
     
     char section_filename[MAX_FIRMWARE_NAME + 40];
     if (task_type == NRF_SWD_task::READ_FLASH){
-      snprintf(section_filename, sizeof(section_filename), "%s/hex%08X.bin", fw->fwName, address_buf[i]);
+      snprintf(section_filename, sizeof(section_filename), "/%s/%s/hex%02X.bin", FIRMWARE_FOLDER, fw->fwName, i);
     } else if (task_type == NRF_SWD_task::READ_UICR){
-      snprintf(section_filename, sizeof(section_filename), "%s/fuse%08X.bin", fw->fwName, address_buf[i]);
+      snprintf(section_filename, sizeof(section_filename), "/%s/%s/fuse%02X.bin", FIRMWARE_FOLDER, fw->fwName, i);
     }
-    uint32_t section_size = storage->getFileSize(FIRMWARE_FOLDER, section_filename, fw->on_ext_storage);
+    uint32_t section_size = storage->getFileSize(section_filename, fw->on_ext_storage);
     LOGF("\tVerifying section %d Address: 0x%08X - Length: %u\n", i, address_buf[i], section_size);
     dataPointer = 0;
     bufferSize = 0;
@@ -411,7 +411,7 @@ Protocol_ErrorCode NRF_SWD::verifyFlashWithFile(const fw_detail* fw, NRF_SWD_tas
     // verify the section
     while (dataPointer < section_size) {
       // read a big chunk
-      if (!storage->readFileBuffer(FIRMWARE_FOLDER, section_filename, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
+      if (!storage->readFileBuffer(section_filename, dataPointer, bufferChunkSize, progBuffer, &bufferSize, fw->on_ext_storage)){
           return Protocol_ErrorCode::CORRUPTED_FILE;
       }
       // verify pages from the buffer
@@ -625,7 +625,9 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
     return Protocol_ErrorCode::GET_SIGNATURE_FAIL;
   }
   strcpy(fw->chipName, device.info.name);
-  if (!storage->writeChunkFirmwareFile(fw->fwName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
+  char filePath[MAX_FIRMWARE_NAME + 40];
+  snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
+  if (!storage->writeChunkFirmwareFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
   LOGLN("OK!");
 
   // read flash
@@ -637,10 +639,11 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
   bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
   dataPointer = 0;
   bufferReadPointer = 0;
+  snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
   while (dataPointer < maxReadSize) {
     // Stop if buffer full → flush to file
     if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-        if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
+        if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         }
@@ -667,7 +670,7 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
   }
   fw->hexSize = dataPointer;
   if (bufferReadPointer > 0) {
-      if (!storage->writeChunkFirmwareFile(fw->fwName, HEX_FILE, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+      if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
           LOGLN("Failed!");
           return Protocol_ErrorCode::SAVE_FAIL;
       } 
@@ -682,7 +685,8 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
       LOGLN("Failed!");
       return Protocol_ErrorCode::READ_UICR_FAIL;
   }
-  if (!storage->writeChunkFirmwareFile(fw->fwName, FUSE_FILE, progBuffer, bufferSize, fw->on_ext_storage)){
+  snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
+  if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferSize, fw->on_ext_storage)){
       LOGLN("Failed!");
       return Protocol_ErrorCode::SAVE_FAIL;
   } 

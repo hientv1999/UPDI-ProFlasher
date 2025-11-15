@@ -80,7 +80,6 @@ SDStatus Storage::initSDcard(bool format) {
     return getSDcardInfo();
 }
 
-
 void Storage::deinitSDcard() {
     // Close SD file system
     strcpy(external_card_type, "");
@@ -90,11 +89,8 @@ void Storage::deinitSDcard() {
     LOGLN("SD card deinitialized");
 }
 
-size_t Storage::getFileSize(const char* folderName, const char* fileName, const bool fw_on_sd) {
+size_t Storage::getFileSize(const char* filePath, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
-
-    char filePath[MAX_FIRMWARE_NAME + 40];
-    snprintf(filePath, sizeof(filePath), "/%s/%s", folderName, fileName);
 
     File file = fs.open(filePath, FILE_READ);
     if (!file) {
@@ -119,7 +115,8 @@ void Storage::listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_cou
     };
 
     auto scanFirmwareFolder = [&](fs::FS &fs, bool is_sd) {
-        String path = "/" + String(FIRMWARE_FOLDER);
+        char path[sizeof(FIRMWARE_FOLDER) + 2];
+        snprintf(path, sizeof(path), "/%s", FIRMWARE_FOLDER);
         if (!fs.exists(path)) {
             fs.mkdir(path);
         }
@@ -252,35 +249,32 @@ bool Storage::deleteFirmware(const fw_detail* fw) {
 }
 
 bool Storage::isFirmwareExistAndDecoded(const fw_detail fw) {
-    const char* optionalFiles[] = {EEP_FILE, USR_FILE, LOCKBIT_FILE};
-    char pathBuffer[MAX_FIRMWARE_NAME + 40];
 
-    // Prepare base folder path
-    int baseLen = snprintf(pathBuffer, sizeof(pathBuffer), "/%s/%s/", FIRMWARE_FOLDER, fw.fwName);
-    if (baseLen <= 0 || baseLen >= (int)sizeof(pathBuffer)) return false;
+    char path[MAX_FIRMWARE_NAME + 40];
+    snprintf(path, sizeof(path), "/%s/%s/%s", FIRMWARE_FOLDER, fw.fwName, CHIP_FILE);
+    if (!fileExistsAndNonEmpty(path, fw.on_ext_storage)) return false;
+    
+    snprintf(path, sizeof(path), "/%s/%s/%s", FIRMWARE_FOLDER, fw.fwName, TABLE_FILE);
+    if (!fileExistsAndNonEmpty(path, fw.on_ext_storage)) return false;
 
-    // Check that CHIP_FILE exists and is non-empty (mandatory)
-    snprintf(pathBuffer + baseLen, sizeof(pathBuffer) - baseLen, "%s", CHIP_FILE);
-    if (!fileExistsAndNonEmpty(pathBuffer, fw.on_ext_storage)) return false;
+    // Read TABLE_FILE, all file of each line must have associated file exist and non-empty
+    uint8_t readBuffer[MAX_CHIP_NAME + 10];
+    uint32_t readAmount = 0;
+    uint32_t offset = 0;
 
-    // Optional checks
-    for (int i = 0; i < 3; ++i) {
-        snprintf(pathBuffer + baseLen, sizeof(pathBuffer) - baseLen, "%s", optionalFiles[i]);
-        if (fileExistsAndNonEmpty(pathBuffer, fw.on_ext_storage)) {
-            return true;
+    while (readLineBuffer(path, offset, readBuffer, MAX_CHIP_NAME + 10, &readAmount, fw.on_ext_storage)){   // 8 bytes for address + 4 bytes for extension  + 1 byte for name at minimum
+        if (readAmount < 13) return false;
+        readBuffer[readAmount] = '\0'; 
+        // only read from byte 8th to the end of line
+        char dataFilePath[MAX_FIRMWARE_NAME + 40];  // 2 bytes for index, 4 bytes for extension, 4 bytes max for name
+        snprintf(dataFilePath, sizeof(dataFilePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw.fwName, (char*)&readBuffer[8]);
+        if (!fileExistsAndNonEmpty(dataFilePath, fw.on_ext_storage)) {
+            LOGF("Required file %s does not exist or is empty\n", dataFilePath);
+            return false;
         }
+        offset += readAmount + 1;
     }
-
-    // check if this is multi-section hex
-    uint32_t addresses[MAX_SECTION_HEX_COUNT];
-    uint8_t hex_section_count = 0;
-    getSectionAddress("hex%08X.bin", fw, addresses, MAX_SECTION_HEX_COUNT, &hex_section_count);
-    uint8_t fuse_section_count = 0;
-    getSectionAddress("fuse%08X.bin", fw, addresses, MAX_SECTION_HEX_COUNT, &fuse_section_count);
-    if (hex_section_count > 0 || fuse_section_count > 0) {
-        return true;
-    }
-    return false;  // CHIP_FILE exists but no other files exist
+    return true;
 }
 
 bool Storage::isFirmwareExistAndNotDecoded(const fw_detail fw) {
@@ -297,33 +291,32 @@ bool Storage::isFirmwareExistAndNotDecoded(const fw_detail fw) {
     return fileExistsAndNonEmpty(unprocessFile, fw.on_ext_storage);
 }
 
-bool Storage::getSectionAddress(const char* decipher_format, const fw_detail fw, uint32_t* address_buf, const uint8_t max_len, uint8_t* section_count){
+bool Storage::getSectionAddress(const char* type, const fw_detail fw, uint32_t* address_buf, const uint8_t max_len, uint8_t* section_count){
     *section_count = 0;
-    String folder = String(FIRMWARE_FOLDER) + "/" + fw.fwName;
-    fs::FS &fs = fw.on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
-    // read through the folder, see if any file has format hex{address}.bin, if yes, concatenate that address to the buffer, increase section_count by 1
-    File dir = fs.open("/" + folder);
-    if (!dir || !dir.isDirectory()) {
-        LOGLN("Failed to open folder or not a directory");
-        return false;
-    }
-    File file = dir.openNextFile();
-    while (file) {
-        const char* filename = file.name();
-        // Check if filename matches the pattern and extract address
-        uint32_t address;
-        if (sscanf(filename, decipher_format, &address) == 1) {
-            if (*section_count < max_len) {
-                address_buf[*section_count] = address;
-                (*section_count)++;
-            } else {
-                LOGLN("Address buffer full");
-                file.close();
-                return false;
-            }
+    char path[MAX_FIRMWARE_NAME + 40];
+    snprintf(path, sizeof(path), "/%s/%s/%s", FIRMWARE_FOLDER, fw.fwName, TABLE_FILE);
+    if (!fileExistsAndNonEmpty(path, fw.on_ext_storage)) return false;
+
+    // Read TABLE_FILE, all file of each line must have associated file exist and non-empty
+    uint8_t readBuffer[MAX_CHIP_NAME + 10];
+    uint32_t readAmount = 0;
+    uint32_t offset = 0;
+
+    while (readLineBuffer(path, offset, readBuffer, sizeof(readBuffer), &readAmount, fw.on_ext_storage)){   // 8 bytes for address + 4 bytes for extension  + 1 byte for name at minimum
+        if (readAmount < 13) break;
+        readBuffer[readAmount] = '\0'; 
+        char* fileName = (char*)&readBuffer[8];
+        // check if type matches the pprefix of fileName
+        if (strncmp(fileName, type, strlen(type)) == 0) {
+            // retrieve the index
+            char decipher_format[12];
+            snprintf(decipher_format, sizeof(decipher_format), "%s%02X.bin", type);
+            uint8_t idx = 0;
+            sscanf(fileName, decipher_format, &idx);
+            address_buf[idx] = *((uint32_t*)readBuffer);
+            (*section_count)++;
         }
-        file.close();
-        file = dir.openNextFile();
+        offset += readAmount + 1;
     }
     return true;
 }
@@ -336,31 +329,42 @@ void Storage::getFirmwareInfo(fw_detail* fw) {
     fw->chipName[0] = '\0';
 
     fs::FS &fs = fw->on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
-    char path[MAX_FIRMWARE_NAME + 40];
 
-    uint32_t addresses[MAX_SECTION_HEX_COUNT];
-    uint8_t section_count = 0;
-    if (getSectionAddress("hex%08X.bin",*fw, addresses, MAX_SECTION_HEX_COUNT, &section_count)) {
-        for (uint8_t i = 0; i < section_count; i++) {
-            snprintf(path, sizeof(path), "%s/hex%08X.bin", fw->fwName, addresses[i]);
-            fw->hexSize += getFileSize(FIRMWARE_FOLDER, path, fw->on_ext_storage);
-        }
-    }
-    fw->eepSize = getFileSize(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + EEP_FILE).c_str(), fw->on_ext_storage);
-    if (getSectionAddress("fuse%08X.bin",*fw, addresses, MAX_SECTION_HEX_COUNT, &section_count)) {
-        for (uint8_t i = 0; i < section_count; i++) {
-            snprintf(path, sizeof(path), "%s/fuse%08X.bin", fw->fwName, addresses[i]);
-            fw->fuseSize += getFileSize(FIRMWARE_FOLDER, path, fw->on_ext_storage);
-        }
-    }
-    fw->lockSize = getFileSize(FIRMWARE_FOLDER, (String(fw->fwName) + "/" + LOCKBIT_FILE).c_str(), fw->on_ext_storage);
-    // chip file
+    // table file
+    char path[MAX_FIRMWARE_NAME + 40];
     snprintf(path, sizeof(path), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
+    // read to fw->chipName
     File chipFile = fs.open(path, FILE_READ);
-    if (chipFile) {
-        size_t len = chipFile.readBytes(fw->chipName, MAX_CHIP_NAME - 1);
-        fw->chipName[len] = '\0'; // Ensure null-termination
-        chipFile.close();
+    if (!chipFile) return;
+    size_t fileSize = chipFile.size();
+    chipFile.read((uint8_t*)fw->chipName, min(fileSize, (size_t)MAX_CHIP_NAME - 1));
+    fw->chipName[min(fileSize, (size_t)MAX_CHIP_NAME - 1)] = '\0'; // Null-terminate
+    chipFile.close();
+        
+    // read other data files
+    snprintf(path, sizeof(path), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, TABLE_FILE);
+    uint32_t offset = 0;
+    uint32_t readAmount = 0;
+    char readBuffer[MAX_CHIP_NAME + 10];   
+    while(readLineBuffer(path, offset, (uint8_t*)readBuffer, sizeof(readBuffer), &readAmount, fw->on_ext_storage)){    // 8 bytes for address + 4 bytes for extension  + 1 byte for name at minimum
+        
+        if (readAmount < 13) break;
+        readBuffer[readAmount] = '\0'; 
+        // only read from byte 8th to the end of line
+        char dataFilePath[MAX_FIRMWARE_NAME + 40];  // 2 bytes for index, 4 bytes for extension, 4 bytes max for name
+        char* fileName = (char*)&readBuffer[8];
+        snprintf(dataFilePath, sizeof(dataFilePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, fileName);
+        size_t fileSize = getFileSize(dataFilePath, fw->on_ext_storage);
+        if (strncmp(fileName, HEX_FILE, strlen(HEX_FILE) - sizeof(".bin")) == 0) {
+            fw->hexSize += fileSize;
+        } else if (strncmp(fileName, EEP_FILE, strlen(EEP_FILE) - sizeof(".bin")) == 0) {
+            fw->eepSize += fileSize;
+        } else if (strncmp(fileName, FUSE_FILE, strlen(FUSE_FILE) - sizeof(".bin")) == 0) {
+            fw->fuseSize += fileSize;
+        } else if (strncmp(fileName, LOCKBIT_FILE, strlen(LOCKBIT_FILE) - sizeof(".bin")) == 0) {
+            fw->lockSize += fileSize;
+        }
+        offset += readAmount + 1;
     }
 }
 
@@ -385,11 +389,8 @@ bool Storage::updateChipName(fw_detail* fw) {
     return true;
 }
 
-bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd) {
+bool Storage::readFileBuffer(const char* filePath, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
-
-    char filePath[MAX_FIRMWARE_NAME + 40];
-    snprintf(filePath, sizeof(filePath), "/%s/%s", folderName, fileName);
 
     File file = fs.open(filePath, FILE_READ);
     if (!file) {
@@ -427,12 +428,9 @@ bool Storage::readFileBuffer(const char* folderName, const char* fileName, size_
     return true;
 }
 
-bool Storage::readLineBuffer(const char* folderName, const char* fileName, size_t offset, uint8_t* buffer, size_t bufferLen, size_t* actualRead, const bool fw_on_sd) {
+bool Storage::readLineBuffer(const char* filePath, size_t offset, uint8_t* buffer, size_t bufferLen, size_t* actualRead, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
-
-    char filePath[MAX_FIRMWARE_NAME + 40];
-    snprintf(filePath, sizeof(filePath), "/%s/%s", folderName, fileName);
-
+    *actualRead = 0;
     File file = fs.open(filePath, FILE_READ);
     if (!file) {
         LOGF("Failed to open file %s for reading\n", filePath);
@@ -455,6 +453,9 @@ bool Storage::readLineBuffer(const char* folderName, const char* fileName, size_
     size_t bytesRead = 0;
     while (file.available() && bytesRead < bufferLen) { // Leave space for null terminator
         char c = file.read();
+        if (c == '\n') {
+            break; // Stop reading at newline
+        }
         buffer[bytesRead++] = c;
     }
     *actualRead = bytesRead;
@@ -465,15 +466,8 @@ bool Storage::readLineBuffer(const char* folderName, const char* fileName, size_
 }
 
 
-bool Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd) {
+bool Storage::writeChunkFirmwareFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
-    // Construct the folder path
-    char folder[MAX_FIRMWARE_NAME+20];  // Ensure it's large enough to store the path
-    snprintf(folder, sizeof(folder), "/%s/%s", FIRMWARE_FOLDER, firmwareName);
-    char filePath[MAX_FIRMWARE_NAME+40];
-    snprintf(filePath, sizeof(filePath), "%s/%s", folder, fileName);
-    // Create the directory if it doesn't exist
-    if (!folderExists(folder, fw_on_sd)) if (!createFolder(folder, fw_on_sd)) return false;
     // Open the file for appending 
     File file = fs.open(filePath, FILE_APPEND);
 
@@ -497,25 +491,15 @@ bool Storage::writeChunkFirmwareFile(const char* firmwareName, const char* fileN
     return (totalWritten == len);
 }
 
-bool Storage::writeChunkRawFile(const fw_detail fw, uint8_t* fileData, size_t len, const bool fw_on_sd) {
+bool Storage::writeChunkRawFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
-    // Construct the folder path
-    char folder[MAX_FIRMWARE_NAME+30];  // Ensure it's large enough to store the path
-    if (fw.type == fileType::ELF_FORMAT) {
-        snprintf(folder, sizeof(folder), "/%s/%s.elf", FIRMWARE_FOLDER, fw.fwName);
-    } else if (fw.type == fileType::OUT_FORMAT) {
-        snprintf(folder, sizeof(folder), "/%s/%s.out", FIRMWARE_FOLDER, fw.fwName);
-    } else if (fw.type == fileType::HEX_FORMAT) {
-        snprintf(folder, sizeof(folder), "/%s/%s.hex", FIRMWARE_FOLDER, fw.fwName);
-    } else {
-        return false;
-    }
+
     // Open the file for writing 
-    File file = fs.open(folder, FILE_APPEND);
+    File file = fs.open(filePath, FILE_APPEND);
 
     // Check if the file is opened successfully
     if (!file) {
-        LOGF("Failed to open file for writing: %s\n", folder);
+        LOGF("Failed to open file for writing: %s\n", filePath);
         return false;  // Handle error if necessary
     }
     size_t totalWritten = 0;
@@ -534,23 +518,13 @@ bool Storage::writeChunkRawFile(const fw_detail fw, uint8_t* fileData, size_t le
     return (totalWritten == len);
 }
 
-void Storage::cleanRawFile(const fw_detail fw) {
-    fs::FS &fs = fw.on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
-    char rawFile[MAX_FIRMWARE_NAME + 40];
-    if (fw.type == fileType::ELF_FORMAT) {
-        snprintf(rawFile, sizeof(rawFile), "/%s/%s.elf", FIRMWARE_FOLDER, fw.fwName);
-    } else if (fw.type == fileType::OUT_FORMAT) {
-        snprintf(rawFile, sizeof(rawFile), "/%s/%s.out", FIRMWARE_FOLDER, fw.fwName);
-    } else if (fw.type == fileType::HEX_FORMAT) {
-        snprintf(rawFile, sizeof(rawFile), "/%s/%s.hex", FIRMWARE_FOLDER, fw.fwName);
-    } else {
-        return;
-    }
-    if (fs.exists(rawFile)) {
-        if (fs.remove(rawFile)) {
-            LOGF("Deleted %s successfully\n", rawFile);
+void Storage::cleanRawFile(const char* filePath, bool fw_on_sd) {
+    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
+    if (fs.exists(filePath)) {
+        if (fs.remove(filePath)) {
+            LOGF("Deleted %s successfully\n", filePath);
         } else {
-            LOGF("Failed to delete %s\n", rawFile);
+            LOGF("Failed to delete %s\n", filePath);
         }
     }
 }

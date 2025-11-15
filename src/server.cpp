@@ -26,11 +26,14 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     // Static variable to track whether we've already sent an error response
     static bool errorSent = false;
     static fw_detail upload_fw = {};
+    upload_fw.on_ext_storage = false;
     static size_t file_size = 0;
     static size_t bufferIdx = 0;
+    static char rawFilePath[MAX_FIRMWARE_NAME + 20];
     // Handle file upload
     String fwName, fwExt;
     if (index == 0) {
+        snprintf(rawFilePath, sizeof(rawFilePath), "/%s/%s", FIRMWARE_FOLDER, fileName.c_str());
         int dotIndex = fileName.lastIndexOf('.');
         fwName = fileName.substring(0, dotIndex);
         fwExt = fileName.substring(dotIndex + 1);
@@ -116,7 +119,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     if (len) {
         if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (bufferIdx + len > MAX_BUFFER_SIZE_SUPPORT){
-            if (!storage->writeChunkRawFile(upload_fw, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->writeChunkRawFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -143,7 +146,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (bufferIdx > 0){
-            if (!storage->writeChunkRawFile(upload_fw, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->writeChunkRawFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -166,13 +169,14 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         LOGF("File %s uploaded successfully\n", upload_fw.fwName);
         JsonDocument doc;
         // Interpret the Raw file
+        upload_fw.on_ext_storage = upload_fw.on_ext_storage;
         strcpy(selected_fw_name, upload_fw.fwName);
         ADD_SCREEN(screenWindow::PROCESSING_FILE);
         if (!elf_parser->extract(&upload_fw, process_perc)){
             doc["error"] = "Uploaded file data is broken";
             storage->deleteFirmware(&upload_fw);
         } 
-        storage->cleanRawFile(upload_fw);
+        storage->cleanRawFile(rawFilePath, upload_fw.on_ext_storage);
         strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
         storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);

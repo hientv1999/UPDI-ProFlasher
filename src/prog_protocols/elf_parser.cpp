@@ -1,8 +1,8 @@
 #include "prog_protocols/elf_parser.hpp"
 
 Storage* ELF_parser::storage;
-char ELF_parser::currentFirmwareName[MAX_FIRMWARE_NAME+1];
-char ELF_parser::currentRawFileName[MAX_RAW_FILE_NAME];
+char ELF_parser::currentFolder[MAX_FIRMWARE_NAME+20];
+char ELF_parser::currentRawFileName[MAX_RAW_FILE_NAME + 20];
 bool ELF_parser::current_fw_on_sd;
 
 bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, char* value, const ElfHeader* header){
@@ -13,16 +13,16 @@ bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, ch
     for (size_t i = 1; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
         SectionHeader section;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), &bufferSize, current_fw_on_sd)) return false;
+        if (!storage->readFileBuffer(currentRawFileName, header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&section), &bufferSize, current_fw_on_sd)) return false;
         // Retrieve the section name from the string table
         SectionHeader strtab;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), &bufferSize, current_fw_on_sd)) return false;
+        if (!storage->readFileBuffer(currentRawFileName, header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader), reinterpret_cast<uint8_t*>(&strtab), &bufferSize, current_fw_on_sd)) return false;
 
         char sectionName[MAX_SECTION_NAME+1]; 
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(sectionName), &bufferSize, current_fw_on_sd)) return false;
+        if (!storage->readFileBuffer(currentRawFileName, strtab.sh_offset + section.sh_name, MAX_SECTION_NAME, reinterpret_cast<uint8_t*>(sectionName), &bufferSize, current_fw_on_sd)) return false;
         
         if (strcmp(targetSectionName, sectionName) == 0) {
-            if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(progBuffer), &bufferSize, current_fw_on_sd)) return false;
+            if (!storage->readFileBuffer(currentRawFileName, section.sh_offset, section.sh_size, reinterpret_cast<uint8_t*>(progBuffer), &bufferSize, current_fw_on_sd)) return false;
             size_t len = 0;
             for (size_t j = 1; j < bufferSize - 1; ++j) {
                 unsigned char byte = progBuffer[j];
@@ -35,7 +35,9 @@ bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, ch
                 }
             }
             value[len] = '\0'; // null terminate
-            if (!storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(value), len, current_fw_on_sd)) return false;
+            char chipPath[MAX_FIRMWARE_NAME + 40];
+            snprintf(chipPath, sizeof(chipPath), "/%s/%s/%s", FIRMWARE_FOLDER, currentFolder, CHIP_FILE);
+            if (!storage->writeChunkFirmwareFile(chipPath, reinterpret_cast<uint8_t*>(value), len, current_fw_on_sd)) return false;
         }
     }
     return true;
@@ -44,21 +46,23 @@ bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, ch
 
 bool ELF_parser::extractBinAndWriteToFile(const char* targetSection, const char* fileType, size_t* totalSize, const ElfHeader* header){
     size_t bufferSize = 0;
+    char filePath[MAX_FIRMWARE_NAME + 40];
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, currentFolder, fileType);
     for (size_t i = 1; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
 
         SectionHeader section;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+        if (!storage->readFileBuffer(currentRawFileName,
             header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader),
             reinterpret_cast<uint8_t*>(&section), &bufferSize, current_fw_on_sd)) return false;
 
         SectionHeader strtab;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+        if (!storage->readFileBuffer(currentRawFileName,
             header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader),
             reinterpret_cast<uint8_t*>(&strtab), &bufferSize, current_fw_on_sd)) return false;
 
         char currentSectionName[MAX_SECTION_NAME];
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+        if (!storage->readFileBuffer(currentRawFileName,
             strtab.sh_offset + section.sh_name, MAX_SECTION_NAME,
             reinterpret_cast<uint8_t*>(currentSectionName), &bufferSize, current_fw_on_sd)) return false;
 
@@ -70,14 +74,15 @@ bool ELF_parser::extractBinAndWriteToFile(const char* targetSection, const char*
                 esp_task_wdt_reset();
                 uint32_t read_chunk = min(static_cast<uint32_t>(MAX_BUFFER_SIZE_SUPPORT), read_amount);
 
-                if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+                if (!storage->readFileBuffer(currentRawFileName,
                     read_idx, read_chunk, reinterpret_cast<uint8_t*>(progBuffer),
                     &bufferSize, current_fw_on_sd)) return false;
 
                 read_amount -= read_chunk;
                 read_idx += read_chunk;
                 *totalSize += read_chunk;
-                if (!storage->writeChunkFirmwareFile(currentFirmwareName, fileType, progBuffer, bufferSize, current_fw_on_sd)) return false;
+                
+                if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferSize, current_fw_on_sd)) return false;
             }
             return true;  // Section found and processed
         }
@@ -88,21 +93,23 @@ bool ELF_parser::extractBinAndWriteToFile(const char* targetSection, const char*
 bool ELF_parser::extractHexAndWriteToFile(size_t* totalSize, const ElfHeader* header){
     size_t bufferSize = 0;
     bool section_found = false;
+    char filePath[MAX_FIRMWARE_NAME + 40];
+    snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, currentFolder, HEX_FILE);
     for (size_t i = 1; i < header->e_shnum; ++i) {
         esp_task_wdt_reset();
 
         SectionHeader section;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+        if (!storage->readFileBuffer(currentRawFileName,
             header->e_shoff + i * sizeof(SectionHeader), sizeof(SectionHeader),
             reinterpret_cast<uint8_t*>(&section), &bufferSize, current_fw_on_sd)) return false;
 
         SectionHeader strtab;
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+        if (!storage->readFileBuffer(currentRawFileName,
             header->e_shoff + header->e_shstrndx * sizeof(SectionHeader), sizeof(SectionHeader),
             reinterpret_cast<uint8_t*>(&strtab), &bufferSize, current_fw_on_sd)) return false;
 
         char currentSectionName[MAX_SECTION_NAME];
-        if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+        if (!storage->readFileBuffer(currentRawFileName,
             strtab.sh_offset + section.sh_name, MAX_SECTION_NAME,
             reinterpret_cast<uint8_t*>(currentSectionName), &bufferSize, current_fw_on_sd)) return false;
 
@@ -120,14 +127,14 @@ bool ELF_parser::extractHexAndWriteToFile(size_t* totalSize, const ElfHeader* he
                     esp_task_wdt_reset();
                     uint32_t read_chunk = min(static_cast<uint32_t>(MAX_BUFFER_SIZE_SUPPORT), read_amount);
 
-                    if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName,
+                    if (!storage->readFileBuffer(currentRawFileName,
                         read_idx, read_chunk, reinterpret_cast<uint8_t*>(progBuffer),
                         &bufferSize, current_fw_on_sd)) return false;
 
                     read_amount -= read_chunk;
                     read_idx += read_chunk;
                     *totalSize += read_chunk;
-                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, HEX_FILE, progBuffer, bufferSize, current_fw_on_sd)) return false;
+                    if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferSize, current_fw_on_sd)) return false;
                 }
             }
         }
@@ -139,15 +146,15 @@ bool ELF_parser::extract(fw_detail* fw, uint8_t &perc){
     perc = 0;
     // Copy firmware name
     current_fw_on_sd = fw->on_ext_storage;
-    strlcpy(currentFirmwareName, fw->fwName, sizeof(currentFirmwareName));
+    snprintf(currentFolder, sizeof(currentFolder), "%s/%s", FIRMWARE_FOLDER, fw->fwName);
     if (fw->type == fileType::ELF_FORMAT) {
-        snprintf(currentRawFileName, sizeof(currentRawFileName), "%s.elf", currentFirmwareName);
+        snprintf(currentRawFileName, sizeof(currentRawFileName), "%s/%s.elf", FIRMWARE_FOLDER, fw->fwName);
         return processELF(fw, perc);
     } else if (fw->type == fileType::OUT_FORMAT) {
-        snprintf(currentRawFileName, sizeof(currentRawFileName), "%s.out", currentFirmwareName);
+        snprintf(currentRawFileName, sizeof(currentRawFileName), "%s/%s.out", FIRMWARE_FOLDER, fw->fwName);
         return processELF(fw, perc);
     } else if (fw->type == fileType::HEX_FORMAT) {
-        snprintf(currentRawFileName, sizeof(currentRawFileName), "%s.hex", currentFirmwareName);
+        snprintf(currentRawFileName, sizeof(currentRawFileName), "%s/%s.hex", FIRMWARE_FOLDER, fw->fwName);
         return processHEX(fw, perc);
     } else {
         return false;
@@ -158,7 +165,7 @@ bool ELF_parser::extract(fw_detail* fw, uint8_t &perc){
 bool ELF_parser::processELF(fw_detail* fw, uint8_t &perc){
     ElfHeader header;
     size_t bufferSize = 0;
-    if (!storage->readFileBuffer(FIRMWARE_FOLDER, currentRawFileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), &bufferSize, current_fw_on_sd)) return false;
+    if (!storage->readFileBuffer(currentRawFileName, 0, sizeof(ElfHeader), reinterpret_cast<uint8_t*>(&header), &bufferSize, current_fw_on_sd)) return false;
     if (header.e_ident [0] != 0x7F || header.e_ident[1] != 'E' || header.e_ident[2] != 'L' || header.e_ident[3] != 'F') {
         LOGLN("Not a valid ELF file");
         return false;
@@ -222,7 +229,10 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
     size_t writeBuffer_idx = 0;
     fw->hexSize = 0;
 
-    size_t rawFileSize = storage->getFileSize(FIRMWARE_FOLDER, currentRawFileName, fw->on_ext_storage);
+    char filePath[MAX_FIRMWARE_NAME + 40];
+    snprintf(filePath, sizeof(filePath), "%s/%s", FIRMWARE_FOLDER, currentRawFileName);
+
+    size_t rawFileSize = storage->getFileSize(currentRawFileName, fw->on_ext_storage);
     if (rawFileSize == 0) {
         LOGLN("HEX file is empty");
         return false;
@@ -242,7 +252,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
     uint32_t current_ext_addr = 0;
     uint32_t last_line_addr = 0;
 
-    while (storage->readLineBuffer(FIRMWARE_FOLDER, currentRawFileName, offset, readBuffer, 3*MAX_BUFFER_SIZE_SUPPORT/4, &readAmount, fw->on_ext_storage)) {
+    while (storage->readLineBuffer(filePath, offset, readBuffer, 3*MAX_BUFFER_SIZE_SUPPORT/4, &readAmount, fw->on_ext_storage)) {
         
         if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         size_t startLineIdx = 0;
@@ -287,7 +297,9 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                         fw->hexSize += writeBuffer_idx;
                         snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
                     }
-                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
+                    char sectionPath[MAX_FIRMWARE_NAME + 40];
+                    snprintf(sectionPath, sizeof(sectionPath), "%s/%s", currentFolder, this_section_name);
+                    if (!storage->writeChunkFirmwareFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                     break;
                 }
                 continue;
@@ -303,7 +315,9 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                     fw->hexSize += writeBuffer_idx;
                     snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
                 }
-                if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
+                char sectionPath[MAX_FIRMWARE_NAME + 40];
+                snprintf(sectionPath, sizeof(sectionPath), "%s/%s", currentFolder, this_section_name);
+                if (!storage->writeChunkFirmwareFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                 writeBuffer_idx = 0;
                 section_start_addr = this_line_addr;
             }
@@ -323,7 +337,9 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                         fw->hexSize += writeBuffer_idx;
                         snprintf(this_section_name, sizeof(this_section_name), "hex%08X.bin", section_start_addr);
                     }
-                    if (!storage->writeChunkFirmwareFile(currentFirmwareName, this_section_name, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
+                    char sectionPath[MAX_FIRMWARE_NAME + 40];
+                    snprintf(sectionPath, sizeof(sectionPath), "%s/%s", currentFolder, this_section_name);
+                    if (!storage->writeChunkFirmwareFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                     writeBuffer_idx = 0;
                 }
             }
@@ -331,7 +347,9 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
         }        
     }
     strcpy(fw->chipName, "Unknown");
-    if (!storage->writeChunkFirmwareFile(currentFirmwareName, CHIP_FILE, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return false;
+    char chipFilePath[MAX_FIRMWARE_NAME + 40];
+    snprintf(chipFilePath, sizeof(chipFilePath), "%s/%s", currentFolder, CHIP_FILE);
+    if (!storage->writeChunkFirmwareFile(chipFilePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return false;
 
     perc = 100;
     return true;

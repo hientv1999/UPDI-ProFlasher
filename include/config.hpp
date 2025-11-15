@@ -32,10 +32,11 @@
 #define FIRMWARE_FOLDER         "firmware"
 #define DUMP_FIRMWARE           "dump"
 #define CHIP_FILE               "chip.bin"
-#define HEX_FILE                "hex00000000.bin"
+#define TABLE_FILE              "table.bin"
+#define HEX_FILE                "hex.bin"
 #define EEP_FILE                "eep.bin"
 #define USR_FILE                "usr.bin"
-#define FUSE_FILE               "fuse00000000.bin"
+#define FUSE_FILE               "fuse.bin"
 #define LOCKBIT_FILE            "lock.bin"
 #define PROG_BTN          0
 #define VOUT_DISABLE      2
