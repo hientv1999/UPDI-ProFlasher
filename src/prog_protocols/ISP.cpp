@@ -450,6 +450,11 @@ Protocol_ErrorCode ISP::program(const fw_detail* fw){
 }
 
 Protocol_ErrorCode ISP::dump(fw_detail* fw){
+    char path[MAX_FIRMWARE_NAME + 20];
+    snprintf(path, sizeof(path), "/%s/%s", FIRMWARE_FOLDER, fw->fwName);
+    if (!storage->folderExists(path, fw->on_ext_storage)){
+        storage->createFolder(path, fw->on_ext_storage);  // create dump firmware folder
+    }
     // prepare variables
     memset(pageBuffer, 0, ISP_MAX_PAGE_SIZE);
     uint32_t dataPointer, pagesize, maxReadSize;
@@ -501,7 +506,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     }
     strcpy(fw->chipName, device.info->name);
     snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
-    if (!storage->writeChunkFirmwareFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
+    if (!storage->appendChunkToFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
     LOGLN("OK!");
 
     // read hex
@@ -517,7 +522,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
@@ -544,7 +549,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     }
     fw->hexSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -564,7 +569,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     while (dataPointer < maxReadSize) {
         // Stop if buffer full → flush to file
         if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-            if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
+            if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
                 LOGLN("Failed!");
                 return Protocol_ErrorCode::SAVE_FAIL;
             }
@@ -591,7 +596,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
     }
     fw->eepSize = dataPointer;
     if (bufferReadPointer > 0) {
-        if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+        if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
             LOGLN("Failed!");
             return Protocol_ErrorCode::SAVE_FAIL;
         } 
@@ -608,7 +613,7 @@ Protocol_ErrorCode ISP::dump(fw_detail* fw){
         LOGLN("Failed!");
         return Protocol_ErrorCode::READ_FUSE_FAIL;
     }
-    if (!storage->writeChunkFirmwareFile(filePath, device.details.fuses, ISP_NUM_FUSES, fw->on_ext_storage)){
+    if (!storage->appendChunkToFile(filePath, device.details.fuses, ISP_NUM_FUSES, fw->on_ext_storage)){
         LOGLN("Failed!");
         return Protocol_ErrorCode::SAVE_FAIL;
     } 

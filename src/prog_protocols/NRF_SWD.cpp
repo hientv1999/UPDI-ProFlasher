@@ -110,7 +110,6 @@ bool NRF_SWD::write_bank(const uint32_t address, const uint32_t *buffer, const u
   swd.AP_Write(AP_TAR, address);
   for (int posi = 0; posi < size; posi += 4){
     swd.AP_Write(AP_DRW, buffer[posi / 4]);
-    delayMicroseconds(41); // small delay to ensure data is written
   }
   swd.AP_Write(AP_CSW, 0xa2000002);
   swd.DP_Read(DP_RDBUFF, &temp);
@@ -178,9 +177,11 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
       if (!write_port(1, AP_NRF_ERASEALL, 1)) return false;
       vTaskDelay(pdMS_TO_TICKS(1));
       temp = 1;
-      while (temp){
+      timeout = xTaskGetTickCount();
+      while (temp && (xTaskGetTickCount() - timeout < pdMS_TO_TICKS(1000))){
         if (!read_port(1, AP_NRF_ERASEALLSTATUS, &temp)) return false;
       }
+      if (xTaskGetTickCount() - timeout >= pdMS_TO_TICKS(1000)) return false; // timeout
       if (!write_port(1, AP_NRF_ERASEALL, 0)) return false;
       if (!port_selection(0)) return false;
       if (!run_task(NRF_SWD_task::RESET)) return false;
@@ -255,11 +256,6 @@ bool NRF_SWD::run_task(NRF_SWD_task tasks, uint8_t *data, uint32_t address, uint
       for (uint32_t i=0; i < *size; i+=4){
         if (!read_register(i + address, reinterpret_cast<uint32_t*>(data + i))) return false;
       }
-      // ignore trailing 0xFF bytes
-      while ((*size > 0) && (data[*size - 1] == 0xFF)) {
-        (*size)--;
-      }
-      
     }
       break;
 
@@ -302,7 +298,7 @@ Protocol_ErrorCode NRF_SWD::writeFileToFlash(const fw_detail* fw, NRF_SWD_task t
   } else if (task_type == NRF_SWD_task::WRITE_UICR){
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::WRITE_UICR_FAIL);
     totalSize = fw->fuseSize;
-    programmingSize = min(device.data.flash_size, (uint32_t)totalSize);
+    programmingSize = min(NRF_UICR_REGOUT0 - NRF_UICR_BASE, (unsigned long)totalSize);
   } 
 
   if (!run_task(NRF_SWD_task::SET_WRITE_MODE)){
@@ -343,12 +339,7 @@ Protocol_ErrorCode NRF_SWD::writeFileToFlash(const fw_detail* fw, NRF_SWD_task t
         uint32_t chunkSize = min(pagesize, section_size - dataPointer);
         uint8_t* pagePtr = progBuffer + bufferReadPointer;
         if (!run_task(task_type, pagePtr, dataPointer + address_buf[i], &chunkSize)){
-          if (task_type == NRF_SWD_task::WRITE_FLASH) {
-            return Protocol_ErrorCode::WRITE_HEX_FAIL;
-          } else if (task_type == NRF_SWD_task::WRITE_UICR){
-            return Protocol_ErrorCode::WRITE_UICR_FAIL;
-          }
-          return Protocol_ErrorCode::WRITE_HEX_FAIL;
+          return static_cast<Protocol_ErrorCode>(prog_text_idx);
         }  
         dataPointer += chunkSize;
         bufferReadPointer += chunkSize;
@@ -362,6 +353,158 @@ Protocol_ErrorCode NRF_SWD::writeFileToFlash(const fw_detail* fw, NRF_SWD_task t
     return Protocol_ErrorCode::WRITE_HEX_FAIL;
   }
 
+  return Protocol_ErrorCode::NONE;
+}
+
+Protocol_ErrorCode NRF_SWD::readFlashToFile(fw_detail* fw, NRF_SWD_task task_type,
+                                const uint8_t perc_start, const uint8_t perc_range){
+  prog_perc = perc_start;
+  uint32_t pagesize = device.data.codepage_size;
+  
+  uint32_t masterOffset = 0;
+  uint32_t dataPointer = 0;
+  size_t bufferSize = 0;
+  size_t bufferReadPointer = 0;
+  size_t bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
+  size_t section_start_addr = 0;
+  uint8_t section_count = 0;
+  size_t maxReadSize = 0;
+  char filePath[MAX_FIRMWARE_NAME + 40];
+  char fileType[6];
+  bool in_empty_page = true;
+  uint16_t trailing_empty_count = 0;
+  bool blank_page = true;
+  memset(progBuffer, 0xFF, MAX_BUFFER_SIZE_SUPPORT);
+  if (task_type == NRF_SWD_task::READ_FLASH){
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_HEX_FAIL);
+    maxReadSize = device.data.flash_size;
+    strncpy(fileType, "hex", sizeof(fileType));
+  } else if (task_type == NRF_SWD_task::READ_UICR){
+    prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_UICR_FAIL);
+    maxReadSize = NRF_UICR_REGOUT0 - NRF_UICR_NRFFW(0);
+    masterOffset = NRF_UICR_NRFFW(0);
+    strncpy(fileType, "fuse", sizeof(fileType));
+  } 
+
+  
+  snprintf(filePath, sizeof(filePath), "/%s/%s/%s%02X.bin", FIRMWARE_FOLDER, fw->fwName, fileType, section_count);
+  while (dataPointer < maxReadSize) { 
+    // Read one page from flash into progBuffer
+    uint8_t* pagePtr = progBuffer + bufferReadPointer;
+    if (!run_task(task_type, pagePtr, dataPointer + masterOffset, &pagesize)) {
+      return static_cast<Protocol_ErrorCode>(prog_text_idx);
+    }
+    uint32_t* wordPtr = reinterpret_cast<uint32_t*>(pagePtr);
+    uint32_t wordPageCount = pagesize / 4;
+    // Check if page is all 0xFF
+    trailing_empty_count = 0;
+    if (task_type == NRF_SWD_task::READ_UICR){
+      for (size_t i = 0; i < wordPageCount; i++) {
+        if (wordPtr[i] != 0xFFFFFFFF) {
+          LOGF("Word %d: 0x%08X\n", i+dataPointer, wordPtr[i]);
+        }
+        
+      }
+    }
+    for (size_t i = 0; i < wordPageCount; i++) {
+      if (wordPtr[wordPageCount - 1 - i] != 0xFFFFFFFF) {
+        break;
+      } else {
+        trailing_empty_count++;
+      }
+    }
+    bufferReadPointer += pagesize;
+    if (!in_empty_page){
+      if (trailing_empty_count >= 256){
+        // terminate section
+        bufferReadPointer -= trailing_empty_count * 4;
+        if (bufferReadPointer > 0) {
+          // save current buffer to file
+          if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+            return Protocol_ErrorCode::SAVE_FAIL;
+          } 
+          fw->hexSize += bufferReadPointer;
+          
+          // write to table
+          snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, TABLE_FILE);
+          char table_entry[MAX_TABLE_ENTRY_LEN];
+          snprintf(table_entry, sizeof(table_entry), "%08X%s%02X.bin\n", section_start_addr + masterOffset, fileType, section_count);
+          if (!storage->appendChunkToFile(filePath, reinterpret_cast<uint8_t*>(table_entry), strlen(table_entry), fw->on_ext_storage)){
+            return Protocol_ErrorCode::SAVE_FAIL;
+          }
+          LOGF("\tSaved section %02X Address: 0x%08X - Length: %u\n", section_count, section_start_addr + masterOffset, dataPointer + pagesize - trailing_empty_count * 4 - section_start_addr);
+          bufferReadPointer = 0;
+          memset(progBuffer, 0xFF, MAX_BUFFER_SIZE_SUPPORT);
+        }
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s%02X.bin", FIRMWARE_FOLDER, fw->fwName, fileType, section_count);
+        section_count++;
+        in_empty_page = true;
+      } else {
+        // continue existing section
+        if ((bufferReadPointer + pagesize) > bufferChunkSize) {
+          if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
+              return Protocol_ErrorCode::SAVE_FAIL;
+          }
+          bufferReadPointer = 0;
+        }
+      }
+    } else {
+      if (trailing_empty_count < wordPageCount){
+        // new section start
+        section_start_addr = dataPointer;
+        snprintf(filePath, sizeof(filePath), "/%s/%s/%s%02X.bin", FIRMWARE_FOLDER, fw->fwName, fileType, section_count);
+        in_empty_page = false;
+        if (trailing_empty_count >= 256){
+          // terminate section
+          bufferReadPointer -= trailing_empty_count * 4;
+          if (bufferReadPointer > 0) {
+            // save current buffer to file
+            if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+              return Protocol_ErrorCode::SAVE_FAIL;
+            } 
+            fw->hexSize += bufferReadPointer;
+            
+            // write to table
+            snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, TABLE_FILE);
+            char table_entry[MAX_TABLE_ENTRY_LEN];
+            snprintf(table_entry, sizeof(table_entry), "%08X%s%02X.bin\n", section_start_addr + masterOffset, fileType, section_count);
+            if (!storage->appendChunkToFile(filePath, reinterpret_cast<uint8_t*>(table_entry), strlen(table_entry), fw->on_ext_storage)){
+              return Protocol_ErrorCode::SAVE_FAIL;
+            }
+            LOGF("\tSaved section %02X Address: 0x%08X - Length: %u\n", section_count, section_start_addr + masterOffset, dataPointer + pagesize - trailing_empty_count * 4 - section_start_addr);
+            bufferReadPointer = 0;
+            memset(progBuffer, 0xFF, MAX_BUFFER_SIZE_SUPPORT);
+          }
+          snprintf(filePath, sizeof(filePath), "/%s/%s/%s%02X.bin", FIRMWARE_FOLDER, fw->fwName, fileType, section_count);
+          section_count++;
+          in_empty_page = true;
+        }
+      } else {
+        bufferReadPointer = 0;  // don't need blank page in buffer
+      }
+    }
+    dataPointer += pagesize;
+    prog_perc = perc_start + (uint8_t)(((uint64_t)perc_range * dataPointer) / maxReadSize);
+  }
+  if (!in_empty_page){
+    // close previous section
+    bufferReadPointer -= trailing_empty_count * 4;
+    if (bufferReadPointer > 0) {
+      // save current buffer to file
+      if (!storage->appendChunkToFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
+        return Protocol_ErrorCode::SAVE_FAIL;
+      } 
+      fw->hexSize += bufferReadPointer;
+      // write to table
+      snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, TABLE_FILE);
+      char table_entry[MAX_TABLE_ENTRY_LEN];
+      snprintf(table_entry, sizeof(table_entry), "%08X%s%02X.bin\n", section_start_addr + masterOffset, fileType, section_count);
+      if (!storage->appendChunkToFile(filePath, reinterpret_cast<uint8_t*>(table_entry), strlen(table_entry), fw->on_ext_storage)){
+        return Protocol_ErrorCode::SAVE_FAIL;
+      }
+      LOGF("\tSaved section %02X Address: 0x%08X - Length: %u\n", section_count, section_start_addr + masterOffset, dataPointer - trailing_empty_count * 4 - section_start_addr);
+    }
+  }
   return Protocol_ErrorCode::NONE;
 }
 
@@ -383,7 +526,7 @@ Protocol_ErrorCode NRF_SWD::verifyFlashWithFile(const fw_detail* fw, NRF_SWD_tas
   } else if (task_type == NRF_SWD_task::READ_UICR){
     prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::VERIFY_UICR_FAIL);
     totalSize = fw->fuseSize;
-    programmingSize = min(device.data.flash_size, (uint32_t)totalSize);
+    programmingSize = min(NRF_UICR_REGOUT0 - NRF_UICR_BASE, (unsigned long)totalSize);
   } 
 
   uint32_t totalRead = 0;
@@ -540,7 +683,7 @@ Protocol_ErrorCode NRF_SWD::program(const fw_detail* fw){
 
     // verify hex
     LOG(" - Verifying hex...");
-    Protocol_ErrorCode verifyResult = verifyFlashWithFile(fw, NRF_SWD_task::READ_FLASH, 50, 40);
+    Protocol_ErrorCode verifyResult = verifyFlashWithFile(fw, NRF_SWD_task::READ_FLASH, 50, 30);
     if (verifyResult != Protocol_ErrorCode::NONE){
       LOGLN("Failed!");
       return verifyResult;
@@ -578,11 +721,20 @@ Protocol_ErrorCode NRF_SWD::program(const fw_detail* fw){
 }
 
 Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
+  char path[MAX_FIRMWARE_NAME + 20];
+  snprintf(path, sizeof(path), "/%s/%s", FIRMWARE_FOLDER, fw->fwName);
+  if (!storage->folderExists(path, fw->on_ext_storage)){
+    storage->createFolder(path, fw->on_ext_storage);  // create dump firmware folder
+  }
   // prepare variables
   memset(pageBuffer, 0, NRF_SWD_MAX_PAGE_SIZE);
   uint32_t dataPointer, pagesize, maxReadSize;
   uint16_t bufferChunkSize;
   size_t bufferSize, bufferReadPointer;
+  uint32_t section_start_addr;
+  uint8_t section_count;
+  bool in_empty_page = true;
+  char filePath[MAX_FIRMWARE_NAME + 40];
   LOGLN("------------------------------");
   LOGLN("Dumping firmware");
   TickType_t stamp = xTaskGetTickCount();
@@ -625,72 +777,33 @@ Protocol_ErrorCode NRF_SWD::dump(fw_detail* fw){
     return Protocol_ErrorCode::GET_SIGNATURE_FAIL;
   }
   strcpy(fw->chipName, device.info.name);
-  char filePath[MAX_FIRMWARE_NAME + 40];
+  
   snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, CHIP_FILE);
-  if (!storage->writeChunkFirmwareFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return Protocol_ErrorCode::SAVE_FAIL;
+  if (!storage->appendChunkToFile(filePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)){
+      LOGLN("Failed!");
+      return Protocol_ErrorCode::SAVE_FAIL;
+  }
   LOGLN("OK!");
 
   // read flash
   LOG(" - Reading flash...");
   prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_HEX_FAIL);
   prog_perc = 20;
-  pagesize = device.data.codepage_size;
-  maxReadSize = device.data.flash_size;
-  bufferChunkSize = (MAX_BUFFER_SIZE_SUPPORT / pagesize) * pagesize;
-  dataPointer = 0;
-  bufferReadPointer = 0;
-  snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, HEX_FILE);
-  while (dataPointer < maxReadSize) {
-    // Stop if buffer full → flush to file
-    if ((bufferReadPointer + pagesize) > bufferChunkSize) {
-        if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)) {
-            LOGLN("Failed!");
-            return Protocol_ErrorCode::SAVE_FAIL;
-        }
-        bufferReadPointer = 0;
-    }
-    // Read one page from flash into progBuffer
-    uint8_t* pagePtr = progBuffer + bufferReadPointer;
-    if (!run_task(NRF_SWD_task::READ_FLASH, pagePtr, dataPointer, &pagesize)) {
-        LOGLN("Failed!");
-        return Protocol_ErrorCode::READ_HEX_FAIL;
-    }
-    // Check if page is all 0xFF
-    bool blank_page = true;
-    for (size_t i = 0; i < pagesize; i++) {
-        if (pagePtr[i] != 0xFF) {
-            blank_page = false;
-            break;
-        }
-    }
-    if (blank_page) break;
-    bufferReadPointer += pagesize;
-    dataPointer += pagesize;
-    prog_perc = 20 + (uint8_t)(((uint64_t)70 * dataPointer) / maxReadSize);
+  if (readFlashToFile(fw, NRF_SWD_task::READ_FLASH, 20, 70) != Protocol_ErrorCode::NONE){
+      LOGLN("Failed!");
+      return Protocol_ErrorCode::READ_HEX_FAIL;
   }
-  fw->hexSize = dataPointer;
-  if (bufferReadPointer > 0) {
-      if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferReadPointer, fw->on_ext_storage)){
-          LOGLN("Failed!");
-          return Protocol_ErrorCode::SAVE_FAIL;
-      } 
-  }
-
+  LOGLN("OK!");
+  
   // read UICR
   LOG(" - Reading UICR...");
   prog_text_idx = static_cast<uint8_t>(Protocol_ErrorCode::READ_FUSE_FAIL);
   prog_perc = 90;
   // Read UICR
-  if (!run_task(NRF_SWD_task::READ_UICR, progBuffer, NRF_UICR_BASE, &bufferSize)){
+  if (readFlashToFile(fw, NRF_SWD_task::READ_UICR, 90, 10) != Protocol_ErrorCode::NONE){
       LOGLN("Failed!");
-      return Protocol_ErrorCode::READ_UICR_FAIL;
+      return Protocol_ErrorCode::READ_FUSE_FAIL;
   }
-  snprintf(filePath, sizeof(filePath), "/%s/%s/%s", FIRMWARE_FOLDER, fw->fwName, FUSE_FILE);
-  if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferSize, fw->on_ext_storage)){
-      LOGLN("Failed!");
-      return Protocol_ErrorCode::SAVE_FAIL;
-  } 
-  fw->fuseSize = bufferSize;
   LOGLN("OK!");
 
   LOGLN(" - Resetting target MCU...");

@@ -97,6 +97,7 @@ void serverEvent(ServerEvent event){
 
 void programming_task(void *arg){
   LOGLN("start programming task");
+  
   enter_prog = true;
   last_programming_status = false;
   if (allow_access_storage){
@@ -916,14 +917,16 @@ void storage_task(void *arg){
   prepareFirmwares(elf, firmwareList);
   // prepare dump firmware
   memset(&dump_fw, 0, sizeof(dump_fw));
+  dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
   for (uint8_t index = 0; index < MAX_FIRMWARE_COUNT; index++) {
       snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
       if (storage->isFirmwareNameUnique(dump_fw.fwName)){
         if (firmwareCount == MAX_FIRMWARE_COUNT) snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index-1);    // we reach the limit, so have to overwrite the last file
+        char path[MAX_FIRMWARE_NAME + 20];
+        snprintf(path, sizeof(path), "/%s/%s", FIRMWARE_FOLDER, dump_fw.fwName);        
         break;
       }
   }
-  dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
   // load selected firmware data
   if (firmwareCount > 0){
     getSelectedFirmware();

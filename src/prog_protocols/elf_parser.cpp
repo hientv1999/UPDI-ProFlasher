@@ -37,7 +37,7 @@ bool ELF_parser::extractChipNameAndWriteToFile(const char* targetSectionName, ch
             value[len] = '\0'; // null terminate
             char chipPath[MAX_FIRMWARE_NAME + 40];
             snprintf(chipPath, sizeof(chipPath), "/%s/%s/%s", FIRMWARE_FOLDER, currentFolder, CHIP_FILE);
-            if (!storage->writeChunkFirmwareFile(chipPath, reinterpret_cast<uint8_t*>(value), len, current_fw_on_sd)) return false;
+            if (!storage->appendChunkToFile(chipPath, reinterpret_cast<uint8_t*>(value), len, current_fw_on_sd)) return false;
         }
     }
     return true;
@@ -82,7 +82,7 @@ bool ELF_parser::extractBinAndWriteToFile(const char* targetSection, const char*
                 read_idx += read_chunk;
                 *totalSize += read_chunk;
                 
-                if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferSize, current_fw_on_sd)) return false;
+                if (!storage->appendChunkToFile(filePath, progBuffer, bufferSize, current_fw_on_sd)) return false;
             }
             return true;  // Section found and processed
         }
@@ -134,7 +134,7 @@ bool ELF_parser::extractHexAndWriteToFile(size_t* totalSize, const ElfHeader* he
                     read_amount -= read_chunk;
                     read_idx += read_chunk;
                     *totalSize += read_chunk;
-                    if (!storage->writeChunkFirmwareFile(filePath, progBuffer, bufferSize, current_fw_on_sd)) return false;
+                    if (!storage->appendChunkToFile(filePath, progBuffer, bufferSize, current_fw_on_sd)) return false;
                 }
             }
         }
@@ -238,6 +238,13 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
         return false;
     }
 
+    auto hexCharToNibble = [](char c) -> uint8_t {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return 0;
+    };
+
     // bool is_nrf5 = (strncmp(fw->chipName, "nRF5", 4) == 0);
     bool is_nrf5 = true; // temporary
     uint32_t section_start_addr = 0;
@@ -292,7 +299,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                     }
                     char sectionPath[MAX_FIRMWARE_NAME + 40];
                     snprintf(sectionPath, sizeof(sectionPath), "%s/%s", currentFolder, this_section_name);
-                    if (!storage->writeChunkFirmwareFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
+                    if (!storage->appendChunkToFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                     break;
                 }
                 continue;
@@ -310,7 +317,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                 }
                 char sectionPath[MAX_FIRMWARE_NAME + 40];
                 snprintf(sectionPath, sizeof(sectionPath), "%s/%s", currentFolder, this_section_name);
-                if (!storage->writeChunkFirmwareFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
+                if (!storage->appendChunkToFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                 writeBuffer_idx = 0;
                 section_start_addr = this_line_addr;
             }
@@ -332,7 +339,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
                     }
                     char sectionPath[MAX_FIRMWARE_NAME + 40];
                     snprintf(sectionPath, sizeof(sectionPath), "%s/%s", currentFolder, this_section_name);
-                    if (!storage->writeChunkFirmwareFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
+                    if (!storage->appendChunkToFile(sectionPath, writeBuffer, writeBuffer_idx, fw->on_ext_storage)) return false;
                     writeBuffer_idx = 0;
                 }
             }
@@ -342,7 +349,7 @@ bool ELF_parser::processHEX(fw_detail* fw, uint8_t &perc){
     strcpy(fw->chipName, "Unknown");
     char chipFilePath[MAX_FIRMWARE_NAME + 40];
     snprintf(chipFilePath, sizeof(chipFilePath), "%s/%s", currentFolder, CHIP_FILE);
-    if (!storage->writeChunkFirmwareFile(chipFilePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return false;
+    if (!storage->appendChunkToFile(chipFilePath, reinterpret_cast<uint8_t*>(fw->chipName), strlen(fw->chipName), fw->on_ext_storage)) return false;
 
     perc = 100;
     return true;

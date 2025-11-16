@@ -221,30 +221,30 @@ void Storage::updateString(const char* key, const char* val){
 }
 
 bool Storage::deleteFirmware(const fw_detail* fw) {
-    char fullPath[MAX_FIRMWARE_NAME + 20];
-    snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fw->fwName);
-    fs::FS &fs = fw->on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
-    File dir = fs.open(fullPath);
-    if (!dir || !dir.isDirectory()) {
-        LOGLN("Failed to open folder or not a directory");
-        return false;
-    }
+    // char fullPath[MAX_FIRMWARE_NAME + 20];
+    // snprintf(fullPath, sizeof(fullPath), "/%s/%s", FIRMWARE_FOLDER, fw->fwName);
+    // fs::FS &fs = fw->on_ext_storage ? (fs::FS&)SD : (fs::FS&)LittleFS;
+    // File dir = fs.open(fullPath);
+    // if (!dir || !dir.isDirectory()) {
+    //     LOGLN("Failed to open folder or not a directory");
+    //     return false;
+    // }
 
-    File file = dir.openNextFile();
-    while (file) {
-        const char* currentFileName = file.name();
-        LOGF("Deleting file: %s\n", currentFileName);
-        file.close();
-        char filePath[MAX_FIRMWARE_NAME + 40];
-        snprintf(filePath, sizeof(filePath), "%s/%s", fullPath, currentFileName);
-        fs.remove(filePath);
-        file = dir.openNextFile();
-    }
-    LOGF("Deleting folder: %s\n", fullPath);
-    if (!fs.rmdir(fullPath)) {
-        LOGF("Failed to delete folder: %s\n", fullPath);
-        return false;
-    }
+    // File file = dir.openNextFile();
+    // while (file) {
+    //     const char* currentFileName = file.name();
+    //     LOGF("Deleting file: %s\n", currentFileName);
+    //     file.close();
+    //     char filePath[MAX_FIRMWARE_NAME + 40];
+    //     snprintf(filePath, sizeof(filePath), "%s/%s", fullPath, currentFileName);
+    //     fs.remove(filePath);
+    //     file = dir.openNextFile();
+    // }
+    // LOGF("Deleting folder: %s\n", fullPath);
+    // if (!fs.rmdir(fullPath)) {
+    //     LOGF("Failed to delete folder: %s\n", fullPath);
+    //     return false;
+    // }
     return true;
 }
 
@@ -302,7 +302,12 @@ bool Storage::getSectionAddress(const char* type, const fw_detail fw, uint32_t* 
     uint32_t readAmount = 0;
     uint32_t offset = 0;
 
-    
+    auto hexCharToNibble = [](char c) -> uint8_t {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        return 0;
+    };
 
     while (readLineBuffer(path, offset, readBuffer, sizeof(readBuffer), &readAmount, fw.on_ext_storage)){   // 8 bytes for address + 4 bytes for extension  + 1 byte for name at minimum
         if (readAmount < 13) break;
@@ -472,7 +477,7 @@ bool Storage::readLineBuffer(const char* filePath, size_t offset, uint8_t* buffe
 }
 
 
-bool Storage::writeChunkFirmwareFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd) {
+bool Storage::appendChunkToFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd) {
     fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
     // Open the file for appending 
     File file = fs.open(filePath, FILE_APPEND);
@@ -483,33 +488,6 @@ bool Storage::writeChunkFirmwareFile(const char* filePath, uint8_t* fileData, si
         return false; 
     }
     size_t totalWritten = 0;
-    while (totalWritten < len) {
-        size_t remain_amount = len-totalWritten;
-        size_t written = file.write(fileData + totalWritten, remain_amount);
-        if (written == 0) {
-            LOGF("Write failed at %u/%u bytes\n", totalWritten, len);
-            break;
-        }
-        totalWritten += written;
-    }
-    // Close the file
-    file.close();
-    return (totalWritten == len);
-}
-
-bool Storage::writeChunkRawFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd) {
-    fs::FS &fs = fw_on_sd ? (fs::FS&)SD : (fs::FS&)LittleFS;
-
-    // Open the file for writing 
-    File file = fs.open(filePath, FILE_APPEND);
-
-    // Check if the file is opened successfully
-    if (!file) {
-        LOGF("Failed to open file for writing: %s\n", filePath);
-        return false;  // Handle error if necessary
-    }
-    size_t totalWritten = 0;
-    // Write all data (handle partial writes)
     while (totalWritten < len) {
         size_t remain_amount = len-totalWritten;
         size_t written = file.write(fileData + totalWritten, remain_amount);

@@ -119,7 +119,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     if (len) {
         if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
         if (bufferIdx + len > MAX_BUFFER_SIZE_SUPPORT){
-            if (!storage->writeChunkRawFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->appendChunkToFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -146,7 +146,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     if (final) {
         if (bufferIdx > 0){
-            if (!storage->writeChunkRawFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->appendChunkToFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
