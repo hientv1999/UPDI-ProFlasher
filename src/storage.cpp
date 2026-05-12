@@ -217,7 +217,7 @@ void Storage::updateFloat(const char* key, const float val) {
 
 void Storage::updateString(const char* key, const char* val){
     LOGF("Update string %s to %s\n", key, val);
-    preferences.putString(SELECTED_FIRMWARE, val);
+    preferences.putString(key, val);
 }
 
 bool Storage::deleteFirmware(const fw_detail* fw) {
