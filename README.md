@@ -2,7 +2,7 @@
 
 ## Overview
 
-This project is a **standalone programmer** designed for ease of use and flexibility. It supports **nRF SWD** and **AVR ISP/UPDI** protocols, and is equipped with a **screen**, **over-the-air (OTA) update** capability, and **battery-powered with USB-C charging**. The programmer supports **multiple firmware versions**, and users can easily switch between firmware via a web interface.
+This project is a **standalone programmer** designed for ease of use and flexibility. It supports **nRF SWD** and **AVR ISP/UPDI** protocols, and is equipped with a **screen**, a built-in **accelerometer** for **automatic screen rotation based on user angle**, **over-the-air (OTA) update** capability, and **battery-powered with USB-C charging**. Firmware can be stored in either **onboard memory (1.4MB available)** or an **external microSD card (up to 32GB)**. The programmer supports **multiple firmware versions**, and users can easily switch between firmware via a web interface or onboard tactile button.
 
 ### Gallery:
 #### PCB
@@ -19,12 +19,25 @@ This project is a **standalone programmer** designed for ease of use and flexibi
 - **Multi-Protocol Support**: Supports nRF SWD and AVR ISP/UPDI programming.
 - **Standalone Programmer**: No need for a PC to program supported microcontrollers.
 - **OLED Display**: Provides real-time feedback during programming and firmware selection.
+- **Onboard LED Status Indicator**: A single RGB LED provides instant visual status feedback.
+- **Auto Screen Orientation**: Built-in accelerometer detects device orientation and automatically rotates the screen to match the user's viewing angle.
 - **OTA Updates**: Update the programmer's firmware wirelessly, ensuring you always have the latest features and bug fixes.
+- **Flexible Firmware Storage**: Store firmware in onboard memory (1.4MB available) or on an external microSD card (32GB max).
 - **Multiple Firmware Support**: Store multiple firmware versions and select the desired one directly from the web interface.
 - **Web-Based Firmware Switching**: Intuitive and user-friendly web interface to browse and switch between firmware versions.
 - **Battery Powered**: Operates on a built-in rechargeable battery, making it truly portable.
 - **USB-C Charging**: Conveniently charge the programmer using a USB-C port.
 - **Portable and Compact**: Designed to be easily carried and used on-the-go.
+
+### Onboard LED Status Indicator
+| Status | LED Color |
+| --- | --- |
+| READY | Black (off) |
+| DETECTING | Turquoise |
+| PROGRAMMING | White |
+| FAILED | Red |
+| SUCCESS | Green |
+| WIFI | Yellow |
 
 ### How It Works:
 1. **Power Up**: Connect the programmer to a power source via USB-C or use the built-in battery.
@@ -44,8 +57,9 @@ This project is a **standalone programmer** designed for ease of use and flexibi
 - nRF devices with SWD interface.
 - Access to Wi-Fi for OTA updates and firmware switching.
 - Compatible OLED display.
-- Hex file and eep file to upload to AVR MCU
+- Hex and/or eep file, elf file to upload to AVR MCU
 
 ### Additional Notes:
 - Sleep current: ~0.22mA
 - Standby current (no WiFi): 58.3mA
+- Highest battery size: 603040 800mAh 3.7V LiPO
