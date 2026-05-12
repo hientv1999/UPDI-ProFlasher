@@ -15,6 +15,7 @@
 
 // for settings
 #define SELECTED_FIRMWARE       "sel"
+#define CHIP_NAME               "chip"
 #define PROG_MODE               "ProgMode"
 #define PROG_PROTOCOL           "ProgProtocol"
 #define PROG_CLK                "ProgClk"
@@ -31,6 +32,7 @@
 #define FIRMWARE_FOLDER         "firmware"
 #define DUMP_FIRMWARE           "dump"
 #define CHIP_FILE               "chip.bin"
+#define TABLE_FILE              "table.bin"
 #define HEX_FILE                "hex.bin"
 #define EEP_FILE                "eep.bin"
 #define USR_FILE                "usr.bin"
@@ -48,7 +50,7 @@
 #define ACC_INT           17
 #define SDA_SCREEN        18
 #define SCL_SCREEN        19
-#define RX_UDPI           21
+#define RX_UPDI           21
 #define TX_UPDI           22
 #define PROG_AUTO         23      
 #define IO25              25
@@ -64,6 +66,8 @@
 #define SD_SPI_FREQ       40000000      
 #define INTERFACE_PIN_COUNT 7 
 
+#define RMT_CHANNEL_LED     RMT_CHANNEL_0
+
 #define ADC_CALIBRATE(x) ((x)*0.9993 + 0.1297)
 #define VBAT(x) ((x)*1.51) 
 #define VOUT(x) ((x)*2.0)
@@ -75,17 +79,20 @@
 #define CHECK_BATT_CHARGING_PERIOD_MS   5000
 #define LONG_PRESS_TIMER_MS             1000
 
-#define BUFFER_SIZE    32768     // bigger may work but introduce instability to website on ESP32-WROOM
+#define MAX_PAGE_SIZE_SUPPORT      4096       
+#define MAX_BUFFER_SIZE_SUPPORT    32768     // bigger may work but introduce instability to website on ESP32-WROOM
 /*
   add more DRAM by c:\Users\<user>\.platformio\packages\framework-arduinoespressif32\tools\sdk\esp32\ld\memory.ld
   Then change dram0_0_seg to bigger number for len
 */ 
 
 #define MAX_FIRMWARE_COUNT  100
-#define MAX_FIRMWARE_NAME   32
-#define MAX_ELF_FILE_NAME   (MAX_FIRMWARE_NAME+5)
+#define MAX_FIRMWARE_NAME   16
+#define MAX_RAW_FILE_NAME   (MAX_FIRMWARE_NAME+5)
 #define MAX_CHIP_NAME       16
 #define MAX_SECTION_NAME    32
+#define MAX_SECTION_HEX_COUNT 16
+#define MAX_TABLE_ENTRY_LEN 20
 
 #define MAX_DEVICE_NAME_LEN 32
 #define MAX_IP_LEN          16
@@ -93,8 +100,6 @@
 #define MIN_CLOCK_100KHZ    1
 #define MAX_CLOCK_100KHZ    80
 
-#define MIN_CLOCK_UPDI      1
-#define MAX_CLOCK_UPDI      9
 
 #define MIN_PROG_VOLTAGE    1.2
 #define MAX_PROG_VOLTAGE    5.5
@@ -141,7 +146,7 @@ enum class screenWindow {
     UPDATE_ORIENTATION,
     UPDATE_BRIGHTNESS,
     BUSY,
-    PROCESSING_ELF,
+    PROCESSING_FILE,
     SETTINGS,
     HOME_SCREEN,
     DETECTING_AUTO,
@@ -167,6 +172,8 @@ enum class settingsWindow {
 
 enum class protocolType {
   UPDI,
+  ISP,
+  NRF_SWD,
   ENUM_MAX
 };
 
@@ -207,8 +214,16 @@ enum class ledStatus {
   OFF,        // Black
 };
 
+enum class fileType {
+  ELF_FORMAT,
+  OUT_FORMAT,
+  HEX_FORMAT,
+  UNKNOWN_FORMAT
+};
+
 typedef struct {
   char fwName[MAX_FIRMWARE_NAME+1] = "";
+  fileType type;
   bool on_ext_storage = false;
   size_t hexSize = 0;
   size_t eepSize = 0;
@@ -221,18 +236,40 @@ typedef struct {
 typedef struct {
   const char* const* pinLabels;   // Array of pin label strings
   const uint8_t* pinSelected;     // Indexes of active pins
-  uint8_t pinCount;               // Number of selected pins
+  uint8_t pinCount;               // Number of selected pins  
+  uint8_t minFreq_100KHz;           // Minimum clock frequency in 100kHz units  
+  uint8_t maxFreq_100KHz;           // Maximum clock frequency in 100kHz units
 } ProtocolPinLayout ;
 
 
-const ProtocolPinLayout prog_protocol_layouts[] = {
+const ProtocolPinLayout prog_protocol_settings[] = {
   // UPDI
   {
-    .pinLabels = (const char* const[]){"GND", "Trig", "VDD", "UPDI"},
+    .pinLabels = (const char* const[]){"Trig", "VDD", "GND", "UPDI"},
     .pinSelected = (const uint8_t[]){0, 1, 2, 3},
-    .pinCount = 4
+    .pinCount = 4,
+    .minFreq_100KHz = 1, 
+    .maxFreq_100KHz = 9 
+  },
+  // ISP
+  {
+    .pinLabels = (const char* const[]){"RESET", "SCK", "MISO", "MOSI"},
+    .pinSelected = (const uint8_t[]){3, 4, 5, 6},
+    .pinCount = 4,
+    .minFreq_100KHz = 1,
+    .maxFreq_100KHz = 33
+  },
+  // NRF_SWD
+  {
+    .pinLabels = (const char* const[]){"VDD", "GND", "SWDIO", "SWCLK"},
+    .pinSelected = (const uint8_t[]){1, 2, 4, 5},
+    .pinCount = 4,
+    .minFreq_100KHz = 2,
+    .maxFreq_100KHz = 16
   }
 };
+
+
 
 #define ADD_SCREEN(window) do { \
   if ((window) != newest_screen) { \

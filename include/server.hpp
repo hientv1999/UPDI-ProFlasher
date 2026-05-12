@@ -6,9 +6,9 @@
 #include <esp_wifi.h>			//Used for mpdu_rx_disable android workaround
 #include <LittleFS.h>
 #include "storage.hpp"
-#include "elf_parser.hpp"
+#include "prog_protocols/elf_parser.hpp"
 #include "ArduinoJson.h"
-#include "MCP4017.hpp"
+#include "peripherals/MCP4017.hpp"
 #include <Update.h>
 
 extern fw_detail firmwareList[MAX_FIRMWARE_COUNT];
@@ -26,7 +26,7 @@ extern uint8_t process_perc, upload_perc;
 extern SDStatus ext_card_status;
 extern QueueHandle_t screenQueue;
 extern screenWindow newest_screen;
-extern uint8_t updiBuffer[BUFFER_SIZE];
+extern byte progBuffer[MAX_BUFFER_SIZE_SUPPORT];
 extern TimerHandle_t sleepTimer;
 extern char deviceName[MAX_DEVICE_NAME_LEN+1];
 extern char localIP[MAX_IP_LEN+1];
@@ -43,6 +43,7 @@ enum class ActionType {
     RESET,
     FETCH_DATA,
     SELECT_FW,
+    RENAME_CHIPNAME,
     DELETE_FW,
     FORMAT_CARD
 };

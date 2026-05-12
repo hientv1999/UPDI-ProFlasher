@@ -3,6 +3,10 @@
 		{
 			"name": "UPDI-ProFlasher",
 			"path": "."
+		},
+		{
+			"name": "TestProject",
+			"path": "../../../../Documents/PlatformIO/Projects/TestProject"
 		}
 	],
 	"settings": {

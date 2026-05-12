@@ -29,12 +29,17 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     upload_fw.on_ext_storage = false;
     static size_t file_size = 0;
     static size_t bufferIdx = 0;
+    static char rawFilePath[MAX_FIRMWARE_NAME + 20];
     // Handle file upload
-    String fwName = fileName.substring(0, fileName.lastIndexOf('.'));
+    String fwName, fwExt;
     if (index == 0) {
+        snprintf(rawFilePath, sizeof(rawFilePath), "/%s/%s", FIRMWARE_FOLDER, fileName.c_str());
+        int dotIndex = fileName.lastIndexOf('.');
+        fwName = fileName.substring(0, dotIndex);
+        fwExt = fileName.substring(dotIndex + 1);
         upload_perc = 0;
         bufferIdx = 0;
-        memset(updiBuffer, 0, BUFFER_SIZE);
+        memset(progBuffer, 0, MAX_BUFFER_SIZE_SUPPORT);
         String storageType = request->header("X-Storage-Type");
         upload_fw.on_ext_storage = (storageType == "ext");
         file_size = request->contentLength();
@@ -51,7 +56,7 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         }
         if (fwName.length() > MAX_FIRMWARE_NAME){
             // If the file name is too long, send an error response
-            request->send(400, "application/json", "{\"error\":\"Maximum file name is 32 characters\"}");
+            request->send(400, "application/json", "{\"error\":\"Maximum file name is 16 characters\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         } 
@@ -59,7 +64,13 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         upload_fw.fwName[fwName.length()] = '\0';
         if (!strncmp(upload_fw.fwName, DUMP_FIRMWARE, strlen(DUMP_FIRMWARE))){
             // If the file already exists, send an error response
-            request->send(400, "application/json", "{\"error\":\"File name starting with 'dump' is reversed\"}");
+            request->send(400, "application/json", "{\"error\":\"File name starting with 'dump' is reserved\"}");
+            errorSent = true;  // Set the flag to indicate an error has been sent
+            return;  // Exit immediately to stop further processing
+        }
+        if (strcmp(upload_fw.fwName, FIRMWARE_FOLDER) == 0){
+            // If the file already exists, send an error response
+            request->send(400, "application/json", "{\"error\":\"File name 'firmware' is reserved\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
@@ -69,21 +80,27 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
-        if (!fileName.endsWith(".elf")){
-            // If the file format is not elf, send an error response
-            request->send(400, "application/json", "{\"error\":\"File format is not .elf\"}");
+        if (fwExt == "elf"){
+            upload_fw.type = fileType::ELF_FORMAT;
+        } else if (fwExt == "out"){
+            upload_fw.type = fileType::OUT_FORMAT;
+        } else if (fwExt == "hex"){
+            upload_fw.type = fileType::HEX_FORMAT;
+        } else {
+            // If the file format is not supported, send an error response
+            request->send(400, "application/json", "{\"error\":\"File format is not supported\"}");
             errorSent = true;  // Set the flag to indicate an error has been sent
             return;  // Exit immediately to stop further processing
         }
         if (upload_fw.on_ext_storage){
-            if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
+            if (file_size >= totalExternal- usedExternal- file_size/4){     // leave extra file_size headroom for binary extraction
                 // If the file size is too big, send an error response
                 request->send(400, "application/json", "{\"error\":\"File size is too big for SD card\"}");
                 errorSent = true;  // Set the flag to indicate an error has been sent
                 return;  // Exit immediately to stop further processing
             }
         } else {
-            if (file_size >= totalInternal - usedInternal - file_size){     // leave extra file_size headroom for binary extraction
+            if (file_size >= totalInternal - usedInternal - file_size/4){     // leave extra file_size headroom for binary extraction
                 // If the file size is too big, send an error response
                 request->send(400, "application/json", "{\"error\":\"File size is too big for internal storage\"}");
                 errorSent = true;  // Set the flag to indicate an error has been sent
@@ -100,8 +117,9 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
     }
     // write data to storage
     if (len) {
-        if (bufferIdx + len > BUFFER_SIZE){
-            if (!storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage)){
+        if (sleepTimer != NULL) xTimerReset(sleepTimer, 0);
+        if (bufferIdx + len > MAX_BUFFER_SIZE_SUPPORT){
+            if (!storage->appendChunkToFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -121,14 +139,14 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
             bufferIdx = 0;
             LOGF("%d / %d bytes\n", index+len, file_size);
         }
-        memcpy(updiBuffer + bufferIdx, data, len);
+        memcpy(progBuffer + bufferIdx, data, len);
         bufferIdx += len;
         upload_perc = uint8_t((uint32_t)(index+len)*100/file_size);
         
     }
     if (final) {
         if (bufferIdx > 0){
-            if (!storage->writeChunkELFFile(upload_fw.fwName, updiBuffer, bufferIdx, upload_fw.on_ext_storage)){
+            if (!storage->appendChunkToFile(rawFilePath, progBuffer, bufferIdx, upload_fw.on_ext_storage)){
                 if (upload_fw.on_ext_storage){
                     if (file_size >= totalExternal- usedExternal- file_size){     // leave extra file_size headroom for binary extraction
                         // If the file size is too big, send an error response
@@ -150,19 +168,19 @@ void Website::handleFileUpload(AsyncWebServerRequest *request, String fileName, 
         upload_perc = 100;
         LOGF("File %s uploaded successfully\n", upload_fw.fwName);
         JsonDocument doc;
-        // Interpret the ELF
+        // Interpret the Raw file
         upload_fw.on_ext_storage = upload_fw.on_ext_storage;
         strcpy(selected_fw_name, upload_fw.fwName);
-        ADD_SCREEN(screenWindow::PROCESSING_ELF);
+        ADD_SCREEN(screenWindow::PROCESSING_FILE);
         if (!elf_parser->extract(&upload_fw, process_perc)){
             doc["error"] = "Uploaded file data is broken";
             storage->deleteFirmware(&upload_fw);
         } 
-        storage->cleanELF(upload_fw);
+        storage->cleanRawFile(rawFilePath, upload_fw.on_ext_storage);
         strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);
         storage->listFirmware(firmwareList, &firmwareCount);
         ADD_SCREEN(screenWindow::BROWSER_ACCESSED);
-        doc["fileName"] = fwName;
+        doc["fileName"] = upload_fw.fwName;
         doc["chipName"] = upload_fw.chipName; 
         doc["hexSize"] = upload_fw.hexSize;           
         doc["eepSize"] = upload_fw.eepSize;
@@ -361,20 +379,15 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
             valid = true;
         }
 
-        // UDPI Clock
+        // Prog Clock
         if (doc[PROG_CLK].is<int>()) {
             uint8_t num = doc[PROG_CLK];
-            switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    if (num > MAX_CLOCK_UPDI) num = MAX_CLOCK_UPDI;
-                    if (num < MIN_CLOCK_UPDI) num = MIN_CLOCK_UPDI;
-                  break;
-
-                  default:
-                    break;
-                }
+            uint8_t maxFreq = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz;
+            uint8_t minFreq = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreq_100KHz;
+            if (num > maxFreq) num = maxFreq;
+            if (num < minFreq) num = minFreq;
             prog_clk_100KHz = num;
-            storage->updateInt(PROG_CLK, prog_clk_100KHz);
+            storage->updateChar(PROG_CLK, prog_clk_100KHz);
             valid = true;
         }
 
@@ -537,8 +550,6 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                         esp_task_wdt_reset();
                         JsonObject firmwareItem = firmware_list.add<JsonObject>();
 
-                        char chipName[MAX_CHIP_NAME];
-                        storage->getFirmwareInfo(firmwareList);
                         firmwareItem["fileName"] = firmwareList[i].fwName;   
                         firmwareItem["chipName"] = firmwareList[i].chipName; 
                         firmwareItem["hexSize"] = firmwareList[i].hexSize;   
@@ -596,6 +607,28 @@ void Website::start(void (*wifi_cb)(ServerEvent event), void (*sleep_cb)(TimerHa
                             }
                         }
                         request->send(400, "application/json", "{\"error\":\"Firmware does not exist\"}");
+                    } else {
+                        request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+                    }
+                break;
+
+                case ActionType::RENAME_CHIPNAME:
+                    LOGLN("Rename chip name request");    
+                    // Check if the required parameters exist
+                    if (doc[SELECTED_FIRMWARE].is<String>()) {
+                        // Get the parameters from the JSON
+                        for (int i=0; i<firmwareCount; i++){
+                            if (strcmp(doc[SELECTED_FIRMWARE], firmwareList[i].fwName) == 0){
+                                if (doc[CHIP_NAME].is<String>()){
+                                    strcpy(firmwareList[i].chipName, doc[CHIP_NAME]);
+                                    storage->updateChipName(&firmwareList[i]);
+                                    request->send(200);
+                                    return;
+                                } else {
+                                    request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
+                                }
+                            }
+                        }
                     } else {
                         request->send(400, "application/json", "{\"error\":\"Missing parameters\"}"); // 400 Bad Request
                     }

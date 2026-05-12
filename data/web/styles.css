@@ -76,6 +76,27 @@ nav a.active {
     background-color: #4caf50; /* Green selected */
     color: black; /* Black text for visibility */
 }
+.editable-cell {
+  cursor: text;
+  border: 1px solid transparent;
+}
+
+.editable-cell:focus {
+  outline: 1px solid #007bff;
+}
+
+.editable-cell::after {
+  content: attr(data-limit);
+  font-size: 0.8em;
+  color: #999;
+  margin-left: 4px;
+}
+
+.editable-cell.editing {
+  border: 1px solid #ff5252;
+  outline: none;
+}
+
 .delete-icon {
     color: #ff5252; /* Red color for delete icon */
     cursor: pointer;

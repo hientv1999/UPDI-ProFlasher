@@ -3,21 +3,26 @@
 #include "soc/soc.h"
 #include "soc/rtc_cntl_reg.h"
 #include <HardwareSerial.h>
-#include <FastLED.h>
-#include "SparkFun_LIS2DH12.h"
-#include "MCP4017.hpp"
-#include "UPDI.hpp"
 #include "Button.h"
-#include "screen.hpp"
+
+#include "peripherals/SparkFun_LIS2DH12.h"
+#include "peripherals/MCP4017.hpp"
+#include "peripherals/screen.hpp"
+#include "peripherals/buzzer.hpp"
+#include "peripherals/LED.hpp"
+
+#include "prog_protocols/UPDI.hpp"
+#include "prog_protocols/ISP.hpp"
+#include "prog_protocols/NRF_SWD.hpp"
+#include "prog_protocols/elf_parser.hpp"
+
 #include "config.hpp"
 #include "languages.hpp"
 #include "globals.h"
-#include "elf_parser.hpp"
 #include "storage.hpp"
 #include "server.hpp"
-#include "buzzer.hpp"
 
-CRGB leds[1];
+WS2812B leds(gpio_num_t(LED_DATA), 1);
 SPARKFUN_LIS2DH12 accel;
 MCP4017 pot(128, 50000);
 Storage* storage;
@@ -92,6 +97,7 @@ void serverEvent(ServerEvent event){
 
 void programming_task(void *arg){
   LOGLN("start programming task");
+  
   enter_prog = true;
   last_programming_status = false;
   if (allow_access_storage){
@@ -143,21 +149,47 @@ void programming_task(void *arg){
       power_good = true;
     }
     if (power_good){
-      LOGLN("start programming task");
       xTaskNotify(led_taskTH, static_cast<uint32_t>(ledStatus::PROGRAMMING), eSetValueWithOverwrite);
-      Serial2.setPins(RX_UDPI, TX_UPDI);
-      UPDI updi(&Serial2, prog_clk_100KHz*100000, storage);
       ADD_SCREEN(screenWindow::PROGRAM);
-      if (prog_mode){
-        prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
-        last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
-      } else {
-        prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
-        last_programming_status = (prog_text_idx == static_cast<uint8_t>(UPDI_error::SUCCESS));
+      switch (static_cast<protocolType>(prog_protocol)){
+        case protocolType::UPDI:
+        {
+          UPDI updi(&Serial2, prog_clk_100KHz, storage);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(updi.program(&firmwareList[selected_fw_id]));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(updi.dump(&dump_fw));
+          }
+        }
+        break;
+
+        case protocolType::ISP:
+        {
+          ISP isp(&spi2, prog_clk_100KHz, storage);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(isp.program(&firmwareList[selected_fw_id]));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(isp.dump(&dump_fw));
+          }
+        }
+        break;
+
+        case protocolType::NRF_SWD:
+        {
+          NRF_SWD nrf_swd(prog_clk_100KHz, storage);
+          if (prog_mode){
+            prog_text_idx = static_cast<uint8_t>(nrf_swd.program(&firmwareList[selected_fw_id]));
+          } else {
+            prog_text_idx = static_cast<uint8_t>(nrf_swd.dump(&dump_fw));
+          }
+        }
+      }
+      last_programming_status = (prog_text_idx == static_cast<uint8_t>(Protocol_ErrorCode::NONE));
+      if (!prog_mode){
         if (last_programming_status){
-          xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
+          xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::RELOAD_FW), eSetValueWithoutOverwrite);
         } else {
-          xTaskNotify(storage_taskTH, static_cast<uint8_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
+          xTaskNotify(storage_taskTH, static_cast<uint32_t>(storageAction::DELETE_DUMP), eSetValueWithoutOverwrite);
         }
       }
     }
@@ -393,7 +425,7 @@ void screen_task(void *arg){
         }
       break;
 
-      case screenWindow::PROCESSING_ELF:
+      case screenWindow::PROCESSING_FILE:
         while(!get_next_screen()){
           screen->displayProcessingELF(frame);
           // firmware
@@ -445,11 +477,7 @@ void screen_task(void *arg){
                 } else {
                   screen->printScrollHorizontalTextInRestrictedArea((String(prog_clk_100KHz*100) + "KHz").c_str(), 0, SCREEN_WIDTH, 48+(CHAR_HEIGHT)/2, cursor2);
                 }
-                switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    screen->drawSlider(prog_clk_100KHz, MIN_CLOCK_UPDI, MAX_CLOCK_UPDI);
-                    break;
-                }
+                screen->drawSlider(prog_clk_100KHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreq_100KHz, prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz);
                 break;
 
             case settingsWindow::VOLTAGE:
@@ -529,7 +557,7 @@ void screen_task(void *arg){
         while(!get_next_screen()){
           screen->drawStatusBar();
           if (pot_connection){
-            screen->printScrollVerticalTextInRestrictedArea(error_updi_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
+            screen->printScrollVerticalTextInRestrictedArea(error_text[prog_text_idx] , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
           } else {
             if (short_detected){
               screen->printScrollVerticalTextInRestrictedArea("Short detected" , 0, SCREEN_WIDTH, 16, SCREEN_HEIGHT, cursor1);
@@ -693,45 +721,44 @@ void battery_task(void *arg){
 
 void led_task(void *arg){
   LOGLN("start led task");
-  FastLED.addLeds<WS2812B, LED_DATA, GRB>(leds, 1).setCorrection(UncorrectedColor);
-  FastLED.setBrightness(led_brightness);
-  FastLED.clear();
-  FastLED.show();
+  leds.setBrightness(led_brightness);
+  leds.clear();
+  leds.show();
   uint32_t led_notify_value;
-  CRGB color;
+  Color color;
   for (;;){
     xTaskNotifyWait(ULONG_MAX, ULONG_MAX, &led_notify_value, portMAX_DELAY);
     switch (static_cast<ledStatus>(led_notify_value)) {
       case ledStatus::READY:
-        color = CRGB::Black;
+        color = Black;
         break;
 
       case ledStatus::DETECTING:
-        color = CRGB::Turquoise;
+        color = Turquoise;
         break;
 
       case ledStatus::PROGRAMMING:
-        color = CRGB::White;
+        color = White;
         break;
 
       case ledStatus::FAILED:
-        color = CRGB::Red;
+        color = Red;
         break;
 
       case ledStatus::SUCCESS:
-        color = CRGB::Green;
+        color = Green;
         break;
 
       case ledStatus::WIFI:
-        color = CRGB::Yellow;
+        color = Yellow;
         break;
 
       case ledStatus::OFF:
-        color = CRGB::Black;
+        color = Black;
         break;
     }
-    leds[0] = color;
-    FastLED[0].showLeds(led_brightness);
+    leds.setPixelColor(0, color);
+    leds.show();
   }
 }
 
@@ -832,13 +859,21 @@ void prepareFirmwares(ELF_parser *elf, fw_detail* firmwareList){
     if (storage->isFirmwareExistAndNotDecoded(firmwareList[i])){
       LOGF("\nFirmware %s is not decoded\n", firmwareList[i].fwName);
       strcpy(selected_fw_name, firmwareList[i].fwName);
-      ADD_SCREEN(screenWindow::PROCESSING_ELF);
+      ADD_SCREEN(screenWindow::PROCESSING_FILE);
       storage->deleteFirmware(&firmwareList[i]);  // delete in case folder already existed
       if (!elf->extract(&firmwareList[i], process_perc)){
         LOGLN("ELF file data is broken");
         storage->deleteFirmware(&firmwareList[i]);
       }
-      storage->cleanELF(firmwareList[i]);
+      char filePath[MAX_FIRMWARE_NAME + 20];
+      if (firmwareList[i].type == fileType::ELF_FORMAT){
+        snprintf(filePath, sizeof(filePath), "%s/%s.elf", FIRMWARE_FOLDER, firmwareList[i].fwName);
+      } else if (firmwareList[i].type == fileType::OUT_FORMAT){
+        snprintf(filePath, sizeof(filePath), "%s/%s.out", FIRMWARE_FOLDER, firmwareList[i].fwName);
+      } else {
+        snprintf(filePath, sizeof(filePath), "%s/%s.hex", FIRMWARE_FOLDER, firmwareList[i].fwName);
+      }
+      storage->cleanRawFile(filePath, firmwareList[i].on_ext_storage);
       strcpy(selected_fw_name, firmwareList[selected_fw_id].fwName);   
       change_detected = true;
     } else {
@@ -882,14 +917,16 @@ void storage_task(void *arg){
   prepareFirmwares(elf, firmwareList);
   // prepare dump firmware
   memset(&dump_fw, 0, sizeof(dump_fw));
+  dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
   for (uint8_t index = 0; index < MAX_FIRMWARE_COUNT; index++) {
       snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index);
       if (storage->isFirmwareNameUnique(dump_fw.fwName)){
         if (firmwareCount == MAX_FIRMWARE_COUNT) snprintf(dump_fw.fwName, sizeof(dump_fw.fwName), "%s%d", DUMP_FIRMWARE, index-1);    // we reach the limit, so have to overwrite the last file
+        char path[MAX_FIRMWARE_NAME + 20];
+        snprintf(path, sizeof(path), "/%s/%s", FIRMWARE_FOLDER, dump_fw.fwName);        
         break;
       }
   }
-  dump_fw.on_ext_storage = (ext_card_status == SDStatus::SUCCESS && totalExternal - usedExternal > totalInternal - usedInternal);
   // load selected firmware data
   if (firmwareCount > 0){
     getSelectedFirmware();
@@ -971,7 +1008,7 @@ void storage_task(void *arg){
         } else {
           prog_volt = cusVolt;
         }
-        pot_steps = pot.getStep(R_POT(prog_volt));
+        pot_steps = pot.getStep(R_POT(prog_volt*0.9)); // 90% to leave some margin
         if (!prog_mode){
           // prepare dump firmware
           memset(&dump_fw, 0, sizeof(dump_fw));
@@ -1005,7 +1042,7 @@ void storage_task(void *arg){
 
       case storageAction::DELETE_DUMP:
         storage->deleteFirmware(&dump_fw);
-        ADD_SCREEN(current_screen_holder);
+        // ADD_SCREEN(current_screen_holder);
       break;
 
       default:
@@ -1020,7 +1057,7 @@ void autoProgTimerCallback(TimerHandle_t xTimer){
   if(current_screen != screenWindow::WELCOME){
     if (digitalRead(PROG_AUTO) == LOW && !wifi_mode && !enter_prog){
       // start programming
-      xTaskCreate(programming_task, "programming_task", 4096, NULL, 2, &programming_taskTH);
+      xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
     } 
   }
 }
@@ -1068,25 +1105,15 @@ void endProgCb(void *button_handle, void *usr_data){
               case settingsWindow::PROTOCOL:
                 prog_protocol = (prog_protocol + 1) % static_cast<uint8_t>(protocolType::ENUM_MAX);
                 // guard the clock
-                switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    if (prog_clk_100KHz > MAX_CLOCK_UPDI) prog_clk_100KHz = MAX_CLOCK_UPDI;
-                  break;
-
-                  default:
-                    break;
+                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz){
+                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz;
                 }
               break;
 
               case settingsWindow::CLOCK:
                 prog_clk_100KHz++;
-                switch (static_cast<protocolType>(prog_protocol)){
-                  case protocolType::UPDI:
-                    if (prog_clk_100KHz > MAX_CLOCK_UPDI) prog_clk_100KHz = MIN_CLOCK_UPDI;
-                  break;
-
-                  default:
-                    break;
+                if (prog_clk_100KHz > prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].maxFreq_100KHz){
+                  prog_clk_100KHz = prog_protocol_settings[static_cast<uint8_t>(prog_protocol)].minFreq_100KHz;
                 }
               break;
 
@@ -1097,7 +1124,7 @@ void endProgCb(void *button_handle, void *usr_data){
                 } else {
                   prog_volt = cusVolt;
                 }
-                pot_steps = pot.getStep(R_POT(prog_volt));
+                pot_steps = pot.getStep(R_POT(prog_volt*0.9)); // 90% to leave some margin
               break;
             }            
           } else {
@@ -1106,7 +1133,7 @@ void endProgCb(void *button_handle, void *usr_data){
                 ADD_SCREEN(screenWindow::HOME_SCREEN);
               } else {
                 // start programming
-                xTaskCreate(programming_task, "programming_task", 4096, NULL, 2, &programming_taskTH);
+                xTaskCreate(programming_task, "programming_task", 4096, NULL, 1, &programming_taskTH);
               }
             } 
           }
@@ -1322,6 +1349,7 @@ void setup() {
   pot_connection = pot.begin();
   if (pot_connection){
     LOGLN("Potentiometer initialized");
+    pot.setResistance(255); // start at lowest output voltage
   } else {
     LOGLN("Potentiometer failed to init");
   }
@@ -1388,7 +1416,7 @@ void setup() {
   }
   xTaskCreate(led_task, "led_task", 2048, NULL, 2, &led_taskTH);
   xTaskCreate(audio_task, "audio_task", 2304, NULL, 2, &audio_taskTH);
-  xTaskCreate(screen_task, "screen_task", 2304, NULL, 2, &screen_taskTH);
+  xTaskCreate(screen_task, "screen_task", 2304, NULL, 1, &screen_taskTH);
   xTaskCreate(battery_task, "battery_task", 2304, NULL, 2, &battery_taskTH);
 
   while (device_standby) vTaskDelay(pdMS_TO_TICKS(50));   // wait until device standby is over

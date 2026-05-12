@@ -2,10 +2,22 @@
 
 ## Overview
 
-This project is a **UPDI (Unified Program and Debug Interface) standalone programmer** designed for ease of use and flexibility. Equipped with a **screen**, **over-the-air (OTA) update** capability, and **battery-powered with USB-C charging**, it allows users to program AVR microcontrollers without needing a PC connection. The programmer supports **multiple firmware versions**, and users can easily switch between firmware via a web interface.
+This project is a **standalone programmer** designed for ease of use and flexibility. It supports **nRF SWD** and **AVR ISP/UPDI** protocols, and is equipped with a **screen**, **over-the-air (OTA) update** capability, and **battery-powered with USB-C charging**. The programmer supports **multiple firmware versions**, and users can easily switch between firmware via a web interface.
+
+### Gallery:
+#### PCB
+| Top Layer | Bottom Layer |
+| --- | --- |
+| ![PCB top layer](photos/top_layer_PCB.jfif) | ![PCB bottom layer](photos/bottom_layer_PCB.jfif) |
+
+#### Webpage hosted by the ESP32
+| Upload Firmware | Settings Page 1 | Settings Page 2 |
+| --- | --- | --- |
+| ![Upload firmware page](photos/upload_fw_page.jfif) | ![Settings page 1](photos/settings_page1.jfif) | ![Settings page 2](photos/settings_page2.jfif) |
 
 ### Key Features:
-- **Standalone Programmer**: No need for a PC to program AVR microcontrollers via UPDI.
+- **Multi-Protocol Support**: Supports nRF SWD and AVR ISP/UPDI programming.
+- **Standalone Programmer**: No need for a PC to program supported microcontrollers.
 - **OLED Display**: Provides real-time feedback during programming and firmware selection.
 - **OTA Updates**: Update the programmer's firmware wirelessly, ensuring you always have the latest features and bug fixes.
 - **Multiple Firmware Support**: Store multiple firmware versions and select the desired one directly from the web interface.
@@ -28,7 +40,8 @@ This project is a **UPDI (Unified Program and Debug Interface) standalone progra
 - Teams that want a simple, portable programmer with flexible OTA capabilities and USB-C charging.
 
 ### Requirements:
-- AVR microcontrollers with UPDI interface.
+- AVR microcontrollers with ISP or UPDI interface.
+- nRF devices with SWD interface.
 - Access to Wi-Fi for OTA updates and firmware switching.
 - Compatible OLED display.
 - Hex file and eep file to upload to AVR MCU

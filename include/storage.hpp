@@ -6,9 +6,9 @@
 #include <Preferences.h>
 #include <SPI.h>
 #include <SD.h>
-#include "MCP4017.hpp"
+#include "peripherals/MCP4017.hpp"
 
-extern byte updiBuffer[BUFFER_SIZE];
+extern byte progBuffer[MAX_BUFFER_SIZE_SUPPORT];
 extern size_t usedInternal, totalInternal;
 extern uint64_t usedExternal, totalExternal;
 extern bool engineer_mode, ext_card_plug;
@@ -24,8 +24,6 @@ extern char external_card_type[10];
 
 class Storage {
     private:
-        bool folderExists(const char* folderName, const bool fw_on_sd);
-        void createFolder(const char* folderName, const bool fw_on_sd);
         bool fileExistsAndNonEmpty(const char* filePath, const bool fw_on_sd);
         Preferences preferences;
     public:
@@ -60,7 +58,7 @@ class Storage {
             } else {
                 prog_volt = cusVolt;
             }
-            pot_steps = pot.getStep(R_POT(prog_volt));
+            pot_steps = pot.getStep(R_POT(prog_volt*0.9)); // 90% to leave some margin
             led_brightness = preferences.getChar(LED_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             screen_brightness = preferences.getChar(SCREEN_BRIGHTNESS, DEFAULT_BRIGHTNESS);
             sleep_timer = preferences.getChar(SLEEP_TIMER, DEFAULT_SLEEP_TIMER);
@@ -99,16 +97,21 @@ class Storage {
         void updateFloat(const char* key, const float val);
         void updateString(const char* key, const char* val);
         
+        bool folderExists(const char* folderName, const bool fw_on_sd);
+        bool createFolder(const char* folderName, const bool fw_on_sd);
+        size_t getFileSize(const char* filePath, const bool fw_on_sd);
         void listFirmware(fw_detail fwList[MAX_FIRMWARE_COUNT], uint8_t* fw_count);
         bool isFirmwareNameUnique(const char* fwName);
         bool deleteFirmware(const fw_detail* fw);
         bool isFirmwareExistAndDecoded(const fw_detail fw);
         bool isFirmwareExistAndNotDecoded(const fw_detail fw);
+        bool getSectionAddress(const char* type, const fw_detail fw, uint32_t* address_buf, const uint8_t max_len, uint8_t* section_count);
         void getFirmwareInfo(fw_detail* fw);
-        bool readFileBuffer(const char* folderName, const char* fileName, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
-        bool writeChunkFirmwareFile(const char* firmwareName, const char* fileName, uint8_t* fileData, size_t len, const bool fw_on_sd);
-        bool writeChunkELFFile(const char* firmwareName, uint8_t* fileData, size_t len, const bool fw_on_sd);
-        void cleanELF(const fw_detail fw);
+        bool updateChipName(fw_detail* fw);
+        bool readFileBuffer(const char* filePath, size_t offset, size_t readAmount, uint8_t* buffer, size_t* actualRead, const bool fw_on_sd);
+        bool readLineBuffer(const char* filePath, size_t offset, uint8_t* buffer, size_t bufferLen, size_t* actualRead, const bool fw_on_sd);
+        bool appendChunkToFile(const char* filePath, uint8_t* fileData, size_t len, const bool fw_on_sd);
+        void cleanRawFile(const char* filePath, bool fw_on_sd);
         void getUsage();
         
 };
